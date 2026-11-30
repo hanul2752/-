@@ -31,7 +31,7 @@ public final class KmaRequest {
     }
 
     public static String endpoint(String str, String str2, String str3, ZonedDateTime zonedDateTime, int[] iArr) throws IOException {
-        if (!str3.equals("getUltraSrtNcst") && !str3.equals("getUltraSrtFcst")) {
+        if (!str3.equals("getUltraSrtNcst") && !str3.equals("getUltraSrtFcst") && !str3.equals("getVilageFcst")) {
             throw new IOException("지원하지 않는 날씨 요청입니다");
         }
         if (iArr == null || iArr.length != 2 || iArr[0] < 1 || iArr[0] > 300 || iArr[1] < 1 || iArr[1] > 300) {
@@ -50,7 +50,7 @@ public final class KmaRequest {
                 throw new IOException("날씨 서버 주소 설정을 확인해 주세요");
             }
         }
-        return "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/" + str3 + "?serviceKey=" + URLEncoder.encode(normalizeKey(str), "UTF-8") + "&pageNo=1&numOfRows=1000&dataType=JSON" + str4;
+        return "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/" + str3 + "?serviceKey=" + URLEncoder.encode(normalizeKey(str), "UTF-8") + "&pageNo=1&numOfRows=" + (str3.equals("getVilageFcst") ? 1500 : 1000) + "&dataType=JSON" + str4;
     }
 
     public static String xmlCode(String str) {
