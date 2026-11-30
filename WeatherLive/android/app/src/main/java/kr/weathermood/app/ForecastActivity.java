@@ -345,7 +345,7 @@ public class ForecastActivity extends Activity {
                         + "\n\n공공데이터포털에서 ‘기상청_중기예보 조회서비스’ 활용신청이 승인됐는지 확인하고, ☰ 설정 → ‘인증키 등록’의 중기예보 칸에 그 인증키를 넣어 주세요.")
                     : "기상청 주간 전망 글이 아직 없습니다.";
         }
-        TextView t = text(text.replace("○", "\n●").trim(), 15, TEXT);
+        TextView t = text(text.replace("\r", "").replace("○", "●").replaceAll("\n{2,}", "\n").trim(), 15, TEXT);
         t.setLineSpacing(0, 1.25f);
         outlook.addView(t);
         content.addView(outlook, new LinearLayout.LayoutParams(-1, -2));

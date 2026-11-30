@@ -75,8 +75,9 @@ final class WeeklyDays {
                 }
             }
         }
-        // Use the short-term data only for days it covers well (not a few hours of a last day).
-        if (count < 12 || pm == null) {
+        // Use the short-term data only for days it covers well: hourly for the first days,
+        // three-hourly (8 a day) further out, but not a few hours of a last day.
+        if (count < 6 || am == null || pm == null) {
             return null;
         }
         Day d = new Day();
