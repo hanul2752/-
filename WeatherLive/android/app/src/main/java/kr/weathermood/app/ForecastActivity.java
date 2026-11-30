@@ -35,7 +35,7 @@ public class ForecastActivity extends Activity {
     private static final String[] TABS = {"시간별예보", "주간예보", "전국날씨", "미세먼지"};
     private static final String[] LATER = {"", "",
             "전국날씨(도시별 날씨·특보·레이더·위성)는 0.79에서 추가됩니다.",
-            "미세먼지·자외선은 0.78에서 추가됩니다.\n공공데이터포털에서 ‘한국환경공단_에어코리아_대기오염정보’, ‘측정소정보’, ‘기상청_생활기상지수 조회서비스’ 활용신청이 필요합니다."};
+            ""};
 
     private SharedPreferences prefs;
     private EffectsView effects;
@@ -59,9 +59,13 @@ public class ForecastActivity extends Activity {
         if (key.equals("nx") || key.equals("ny") || key.equals("weatherAt")) {
             ForecastRepository.refresh(this, false);
             WeeklyRepository.refresh(this, false);
+            AirRepository.refresh(this, false);
             PlaceName.update(this);
         }
-        if (key.equals("weeklyAt") || key.equals("weeklyError") || key.equals("forecastAt") || key.equals("forecastError") || key.equals("weatherAt") || key.equals("placeName")
+        if (key.equals("placeAdmin")) {
+            AirRepository.refresh(this, false);
+        }
+        if (key.equals("airAt") || key.equals("weeklyAt") || key.equals("weeklyError") || key.equals("forecastAt") || key.equals("forecastError") || key.equals("weatherAt") || key.equals("placeName")
                 || key.equals("status") || key.equals("weatherError") || key.equals("apiKey")) {
             handler.post(this::render);
         }
@@ -145,6 +149,7 @@ public class ForecastActivity extends Activity {
             }
             ForecastRepository.refresh(this, false);
             WeeklyRepository.refresh(this, false);
+            AirRepository.refresh(this, false);
             PlaceName.update(this);
         }
         render();
@@ -187,6 +192,7 @@ public class ForecastActivity extends Activity {
         }
         ForecastRepository.refresh(this, true);
         WeeklyRepository.refresh(this, true);
+        AirRepository.refresh(this, true);
         render();
     }
 
@@ -198,7 +204,7 @@ public class ForecastActivity extends Activity {
             tabButtons[i].setTextColor(i == tab ? TEXT : MUTED);
         }
         page.removeAllViews();
-        if (tab >= 2) {
+        if (tab == 2) {
             page.addView(notice(LATER[tab], false));
             return;
         }
@@ -210,7 +216,112 @@ public class ForecastActivity extends Activity {
             page.addView(notice("현재 위치의 예보를 보려면 위치 권한이 필요해요.\n권한을 허용한 뒤 다시 열어 주세요.", false));
             return;
         }
-        page.addView(tab == 0 ? hourlyPage() : weeklyPage());
+        page.addView(tab == 0 ? hourlyPage() : tab == 1 ? weeklyPage() : airPage());
+    }
+
+    private static final String[] AIR_MESSAGES = {"공기가 깨끗해요", "대기가 평범한 상태예요", "공기가 좋지 않아요. 바깥 활동을 줄여 주세요", "공기가 매우 나빠요. 외출을 삼가 주세요"};
+
+    private View airPage() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(12), dp(8), dp(12), dp(12));
+        scroll.addView(content);
+        JSONObject data = AirRepository.load(this);
+        JSONObject air = data != null ? data.optJSONObject("air") : null;
+
+        LinearLayout summary = new LinearLayout(this);
+        summary.setGravity(Gravity.CENTER_VERTICAL);
+        summary.setBackground(round(CARD, 18));
+        summary.setPadding(dp(16), dp(16), dp(16), dp(16));
+        int grade = -1;
+        if (air != null) {
+            try {
+                grade = Integer.parseInt(air.optString("khaiGrade", "")) - 1;
+            } catch (NumberFormatException e) {
+                grade = -1;
+            }
+            if (grade < 0 || grade > 3) {
+                grade = Math.max(AirBarsView.grade(AirBarsView.ITEMS[0], AirBarsView.value(air, "pm10Value")),
+                        AirBarsView.grade(AirBarsView.ITEMS[1], AirBarsView.value(air, "pm25Value")));
+            }
+        }
+        TextView badge = text(grade >= 0 ? AirBarsView.GRADES[grade] : "-", 30, -1);
+        badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(round(grade >= 0 ? AirBarsView.COLORS[grade] : 0x55FFFFFF, 10));
+        summary.addView(badge, new LinearLayout.LayoutParams(dp(120), dp(76)));
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setPadding(dp(14), 0, 0, 0);
+        String airError = data != null ? data.optString("airError", "") : "";
+        String headline;
+        if (!ApiKeys.key(prefs, ApiKeys.AIR).isEmpty() && data == null) {
+            headline = "미세먼지를 불러오는 중입니다…";
+        } else if (air == null) {
+            headline = "미세먼지를 불러오지 못했습니다\n" + airError
+                    + "\n\n공공데이터포털에서 ‘에어코리아 대기오염정보’와 ‘측정소정보’ 활용신청을 확인하고, 필요하면 ☰ 설정 → ‘인증키 등록’에 넣어 주세요.";
+        } else {
+            headline = grade >= 0 ? AIR_MESSAGES[grade] : "측정값이 없습니다";
+        }
+        TextView h = text(headline, 16, TEXT);
+        h.setLineSpacing(0, 1.2f);
+        info.addView(h);
+        if (air != null) {
+            info.addView(text(air.optString("dataTime", "") + " 측정 · " + data.optString("station", "") + " 측정소", 13, MUTED));
+        }
+        summary.addView(info, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        content.addView(summary, new LinearLayout.LayoutParams(-1, -2));
+
+        if (air != null) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(round(CARD, 18));
+            card.setPadding(dp(4), dp(12), dp(4), dp(10));
+            AirBarsView bars = new AirBarsView(this);
+            bars.setAir(air);
+            card.addView(bars, new LinearLayout.LayoutParams(-1, -2));
+            TextView legend = text("● 좋음  ● 보통  ● 나쁨  ● 매우나쁨   ·   기준: 환경부 대기환경기준", 12, MUTED);
+            android.text.SpannableString span = new android.text.SpannableString(legend.getText());
+            int at = 0;
+            for (int i = 0; i < 4; i++) {
+                at = span.toString().indexOf('●', at);
+                span.setSpan(new android.text.style.ForegroundColorSpan(AirBarsView.COLORS[i]), at, at + 1, 0);
+                at++;
+            }
+            legend.setText(span);
+            legend.setPadding(dp(12), dp(4), 0, 0);
+            card.addView(legend);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = dp(10);
+            content.addView(card, lp);
+        }
+
+        LinearLayout uvCard = new LinearLayout(this);
+        uvCard.setOrientation(LinearLayout.VERTICAL);
+        uvCard.setBackground(round(CARD, 18));
+        uvCard.setPadding(dp(16), dp(14), dp(16), dp(14));
+        int uv = data != null ? AirRepository.uvNow(data.optJSONObject("uv"), data.optString("uvIssue", ""), Instant.now()) : -1;
+        String uvError = data != null ? data.optString("uvError", "") : "";
+        TextView uvText;
+        if (uv >= 0) {
+            uvText = text("자외선 지수 " + uv + " · " + AirRepository.uvGrade(uv), 18, TEXT);
+        } else if (!uvError.isEmpty()) {
+            uvText = text("자외선 지수를 불러오지 못했습니다\n" + uvError
+                    + "\n\n공공데이터포털에서 ‘기상청_생활기상지수 조회서비스’ 활용신청을 확인해 주세요.", 14, TEXT);
+        } else {
+            uvText = text(data == null ? "자외선 지수를 불러오는 중입니다…" : "지금 시간의 자외선 지수가 없습니다", 15, TEXT);
+        }
+        uvText.setLineSpacing(0, 1.2f);
+        uvCard.addView(uvText);
+        if (uv >= 0) {
+            uvCard.addView(text(PlaceName.admin(prefs) + " · 기상청 생활기상지수", 12, MUTED));
+        }
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, -2);
+        ulp.topMargin = dp(10);
+        content.addView(uvCard, ulp);
+        return scroll;
     }
 
     private View weeklyPage() {
