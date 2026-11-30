@@ -1,6 +1,10 @@
 package kr.weathermood.app;
 
+import android.content.Context;
 import android.content.SharedPreferences;
+import android.text.SpannableStringBuilder;
+import android.text.style.ForegroundColorSpan;
+import org.json.JSONObject;
 
 /**
  * Service keys from data.go.kr, one per service. A service without its own key
@@ -43,5 +47,59 @@ final class ApiKeys {
     static String key(SharedPreferences prefs, Service service) {
         String own = own(prefs, service);
         return own.isEmpty() ? own(prefs, SHORT) : own;
+    }
+
+    static final int OK = 0xFF5CC85C;
+    static final int FAIL = 0xFFE5534B;
+    static final int UNKNOWN = 0xFF8A97A6;
+
+    /**
+     * Last known result per service: {color, text}. Based on the most recent
+     * request of each service, so it shows "확인 전" until one has run.
+     */
+    static String[] status(Context context, SharedPreferences prefs, Service service) {
+        boolean own = !own(prefs, service).isEmpty();
+        if (key(prefs, service).isEmpty()) {
+            return new String[]{String.valueOf(UNKNOWN), "미등록"};
+        }
+        String suffix = own || service == SHORT ? "" : " (단기예보 키 사용)";
+        String error;
+        boolean done;
+        if (service == SHORT) {
+            error = prefs.getString("weatherError", "");
+            done = prefs.contains("weatherAt") || !error.isEmpty();
+        } else if (service == MID) {
+            error = prefs.getString("weeklyError", "");
+            done = WeeklyRepository.load(context) != null || !error.isEmpty();
+        } else {
+            JSONObject air = AirRepository.load(context);
+            error = air == null ? "" : air.optString(service == AIR ? "airError" : "uvError", "");
+            done = air != null;
+        }
+        if (!done) {
+            return new String[]{String.valueOf(UNKNOWN), "확인 전" + suffix};
+        }
+        if (error.isEmpty()) {
+            return new String[]{String.valueOf(OK), "정상" + suffix};
+        }
+        String shown = error.contains("(코드 30)") ? "등록되지 않은 키 · 활용신청을 확인해 주세요 (코드 30)" : error.replaceFirst("^[^·]*· ", "");
+        return new String[]{String.valueOf(FAIL), shown + suffix};
+    }
+
+    /** One line per service: "● 단기예보 · 정상". */
+    static CharSequence statusText(Context context, SharedPreferences prefs) {
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        for (Service service : ALL) {
+            String[] st = status(context, prefs, service);
+            if (sb.length() > 0) {
+                sb.append("\n");
+            }
+            int at = sb.length();
+            sb.append("●");
+            sb.setSpan(new ForegroundColorSpan(Integer.parseInt(st[0])), at, at + 1, 0);
+            String name = service.title.replaceFirst(" \\(.*$", "");
+            sb.append(" ").append(name).append(" 인증키 · ").append(st[1]);
+        }
+        return sb;
     }
 }

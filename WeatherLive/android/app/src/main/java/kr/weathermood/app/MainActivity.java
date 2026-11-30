@@ -73,6 +73,7 @@ public final class MainActivity extends Activity {
     private ImageView previewPhoto;
     private Button randomMode;
     private TextView refreshInfo;
+    private TextView keyStatus;
     private Runnable releaseBackCallback;
     private TextView status;
     private TextView summary;
@@ -184,7 +185,12 @@ public final class MainActivity extends Activity {
         linearLayout2.setOrientation(1);
         row.addView(linearLayout2, new LinearLayout.LayoutParams(0, -2, 1.0f));
         text("WEATHER, IN MOTION", 10, MUTED, linearLayout2);
-        text("날씨라이브", 28, TEXT, linearLayout2).setTypeface(Typeface.create("sans-serif-medium", 0));
+        TextView title = text("", 28, TEXT, linearLayout2);
+        title.setTypeface(Typeface.create("sans-serif-medium", 0));
+        android.text.SpannableStringBuilder titleText = new android.text.SpannableStringBuilder("날씨라이브  v" + BuildConfig.VERSION_NAME);
+        titleText.setSpan(new android.text.style.RelativeSizeSpan(0.5f), 5, titleText.length(), 0);
+        titleText.setSpan(new android.text.style.ForegroundColorSpan(MUTED), 5, titleText.length(), 0);
+        title.setText(titleText);
         Button button = button("닫기", false, row);
         LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(dp(80.0f), dp(48.0f));
         layoutParams2.setMargins(dp(8.0f), 0, 0, 0);
@@ -321,6 +327,7 @@ public final class MainActivity extends Activity {
         this.status = text("", 12, MUTED, card3);
         this.locationStatus = text("", 12, MUTED, card3);
         this.refreshInfo = text("", 12, MUTED, card3);
+        this.keyStatus = text("", 12, TEXT, card3);
         LinearLayout row5 = row(card3);
         if (!WeatherRepository.usesRelay()) {
             Button button6 = button("인증키 등록", false, row5);
@@ -463,6 +470,9 @@ public final class MainActivity extends Activity {
         String str;
         if (this.status == null) {
             return;
+        }
+        if (this.keyStatus != null) {
+            this.keyStatus.setText(ApiKeys.statusText(this, this.prefs));
         }
         boolean z = true;
         if (this.keyLamp != null) {
@@ -666,6 +676,8 @@ public final class MainActivity extends Activity {
             if (midChanged || !ApiKeys.key(this.prefs, ApiKeys.MID).isEmpty()) {
                 WeeklyRepository.refresh(this, true);
             }
+            AirRepository.refresh(this, true);
+            updateStatus();
         }).setNegativeButton("취소", (DialogInterface.OnClickListener) null).show();
     }
 
@@ -703,6 +715,8 @@ public final class MainActivity extends Activity {
         if (WeatherRepository.configured(this.prefs) && WeatherRepository.hasLocation(this)) {
             WeatherRepository.refresh(this, true);
         }
+        WeeklyRepository.refresh(this, false);
+        AirRepository.refresh(this, false);
         if (!WallpaperSessionService.running) {
             this.prefs.edit().putLong("nextWeatherAt", System.currentTimeMillis() + PowerPolicy.weatherInterval(false, false)).apply();
         }
