@@ -21,8 +21,8 @@ android {
         applicationId "kr.weathermood.live"
         minSdk 26
         targetSdk 35
-        versionCode 74
-        versionName "0.74.0"
+        versionCode 75
+        versionName "0.75.0"
     }
 
     signingConfigs {
@@ -65,3 +65,10 @@ android.lint {
     abortOnError false
     checkReleaseBuilds false
 }
+
+dependencies {
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "org.json:json:20240303"
+}
+
+android.testOptions.unitTests.returnDefaultValues = true

@@ -1,0 +1,402 @@
+package kr.weathermood.app;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.WindowInsets;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+import org.json.JSONObject;
+
+/** First screen: forecast tabs over the live weather effects. Settings open from the menu. */
+public class ForecastActivity extends Activity {
+    private static final int TEXT = HourlyChartView.TEXT;
+    private static final int MUTED = HourlyChartView.MUTED;
+    private static final int TEMP = 0xFFE8C95A;
+    private static final int CARD = 0x80141E2A;
+    private static final String[] TABS = {"시간별예보", "주간예보", "전국날씨", "미세먼지"};
+    private static final String[] LATER = {"", "주간예보는 다음 업데이트(0.76.0)에서 추가됩니다.\n공공데이터포털에서 ‘기상청_중기예보 조회서비스’ 활용신청을 해 두시면 바로 사용할 수 있습니다.",
+            "전국날씨(도시별 날씨·특보·레이더·위성)는 0.78.0에서 추가됩니다.",
+            "미세먼지·자외선은 0.77.0에서 추가됩니다.\n공공데이터포털에서 ‘한국환경공단_에어코리아_대기오염정보’, ‘측정소정보’, ‘기상청_생활기상지수 조회서비스’ 활용신청이 필요합니다."};
+
+    private SharedPreferences prefs;
+    private EffectsView effects;
+    private TextView place;
+    private FrameLayout page;
+    private final Button[] tabButtons = new Button[TABS.length];
+    private int tab;
+    private boolean askedLocation;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable minuteTick = new Runnable() {
+        @Override
+        public void run() {
+            render();
+            handler.postDelayed(this, 60000L);
+        }
+    };
+    private final SharedPreferences.OnSharedPreferenceChangeListener changes = (p, key) -> {
+        if (key == null) {
+            return;
+        }
+        if (key.equals("nx") || key.equals("ny") || key.equals("weatherAt")) {
+            ForecastRepository.refresh(this, false);
+            PlaceName.update(this);
+        }
+        if (key.equals("forecastAt") || key.equals("forecastError") || key.equals("weatherAt") || key.equals("placeName")
+                || key.equals("status") || key.equals("weatherError") || key.equals("apiKey")) {
+            handler.post(this::render);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        prefs = Settings.get(this);
+        tab = savedInstanceState != null ? savedInstanceState.getInt("tab", 0) : 0;
+        getWindow().setBackgroundDrawable(new ColorDrawable(-16051680));
+        getWindow().setStatusBarColor(-16051680);
+        getWindow().setNavigationBarColor(-16051680);
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{-16051680, -15456717, -16051680}));
+        effects = new EffectsView(this);
+        root.addView(effects, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        root.addView(column, new FrameLayout.LayoutParams(-1, -1));
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top = insets.getSystemWindowInsetTop();
+            int bottom = insets.getSystemWindowInsetBottom();
+            column.setPadding(0, top, 0, bottom);
+            return insets;
+        });
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(8), dp(4), dp(8), dp(4));
+        Button menu = button("☰");
+        menu.setContentDescription("설정");
+        menu.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
+        bar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(44)));
+        place = text("", 20, TEXT);
+        place.setTypeface(Typeface.DEFAULT_BOLD);
+        place.setPadding(dp(14), 0, 0, 0);
+        bar.addView(place, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        column.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+
+        page = new FrameLayout(this);
+        column.addView(page, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+
+        LinearLayout nav = new LinearLayout(this);
+        nav.setPadding(dp(8), dp(6), dp(8), dp(6));
+        for (int i = 0; i < TABS.length; i++) {
+            final int index = i;
+            Button b = button(TABS[i]);
+            b.setTextSize(13);
+            b.setOnClickListener(v -> {
+                tab = index;
+                render();
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1.0f);
+            lp.setMargins(dp(4), 0, dp(4), 0);
+            nav.addView(b, lp);
+            tabButtons[i] = b;
+        }
+        column.addView(nav, new LinearLayout.LayoutParams(-1, -2));
+        setContentView(root);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        prefs.registerOnSharedPreferenceChangeListener(changes);
+        effects.start();
+        if (WeatherRepository.configured(prefs)) {
+            if (!WeatherRepository.hasLocation(this)) {
+                if (askedLocation) {
+                    render();
+                    handler.postDelayed(minuteTick, 60000L);
+                    return;
+                }
+                askedLocation = true;
+                requestPermissions(new String[]{"android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION"}, 10);
+            } else {
+                WeatherRepository.refresh(this, false);
+            }
+            ForecastRepository.refresh(this, false);
+            PlaceName.update(this);
+        }
+        render();
+        handler.postDelayed(minuteTick, 60000L);
+    }
+
+    @Override
+    protected void onPause() {
+        handler.removeCallbacks(minuteTick);
+        prefs.unregisterOnSharedPreferenceChangeListener(changes);
+        effects.stop();
+        WeatherRepository.stopForegroundLocation();
+        super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        effects.close();
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt("tab", tab);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 10 && WeatherRepository.hasLocation(this)) {
+            WeatherRepository.refresh(this, true);
+        }
+        render();
+    }
+
+    private void refreshNow() {
+        if (WeatherRepository.configured(prefs) && WeatherRepository.hasLocation(this)) {
+            WeatherRepository.refresh(this, true);
+        }
+        ForecastRepository.refresh(this, true);
+        render();
+    }
+
+    private void render() {
+        String name = PlaceName.cached(prefs);
+        place.setText(name.isEmpty() ? "현재 위치" : name);
+        for (int i = 0; i < tabButtons.length; i++) {
+            tabButtons[i].setActivated(i == tab);
+            tabButtons[i].setTextColor(i == tab ? TEXT : MUTED);
+        }
+        page.removeAllViews();
+        if (tab != 0) {
+            page.addView(notice(LATER[tab], false));
+            return;
+        }
+        if (!WeatherRepository.configured(prefs)) {
+            page.addView(notice("기상청 인증키를 등록하면 예보를 볼 수 있어요.\n왼쪽 위 ☰ 설정에서 ‘인증키 등록’을 눌러 주세요.", true));
+            return;
+        }
+        if (!WeatherRepository.hasLocation(this)) {
+            page.addView(notice("현재 위치의 예보를 보려면 위치 권한이 필요해요.\n권한을 허용한 뒤 다시 열어 주세요.", false));
+            return;
+        }
+        page.addView(hourlyPage());
+    }
+
+    private View hourlyPage() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(12), dp(8), dp(12), dp(12));
+        scroll.addView(content);
+
+        // Current conditions.
+        LinearLayout now = new LinearLayout(this);
+        now.setGravity(Gravity.CENTER_VERTICAL);
+        boolean haveNow = prefs.contains("weatherAt");
+        float temp = prefs.getFloat("observedTemp", prefs.getFloat("temp", 0.0f));
+        TextView big = text(haveNow ? String.format(Locale.KOREA, "%.1f°", temp) : "--°", 72, TEMP);
+        big.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        now.addView(big, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.setGravity(Gravity.END);
+        int code = prefs.getInt("code", -1);
+        TextView sky = text(haveNow ? WeatherRules.description(code) : "", 20, TEXT);
+        sky.setGravity(Gravity.END);
+        side.addView(sky);
+        Button refresh = button("새로고침");
+        refresh.setOnClickListener(v -> refreshNow());
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-2, dp(40));
+        rp.topMargin = dp(8);
+        side.addView(refresh, rp);
+        now.addView(side, new LinearLayout.LayoutParams(-2, -2));
+        content.addView(now);
+
+        TextView details = text(currentDetails(), 14, TEXT);
+        details.setPadding(0, dp(4), 0, dp(10));
+        content.addView(details);
+
+        // Hourly table.
+        JSONObject forecast = ForecastRepository.load(this);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(CARD, 18));
+        card.setPadding(dp(6), dp(10), dp(6), dp(10));
+        if (forecast == null) {
+            String error = prefs.getString("forecastError", "");
+            card.addView(text(error.isEmpty() ? "예보를 불러오는 중입니다…" : "예보를 불러오지 못했습니다 · " + error, 15, TEXT));
+        } else {
+            ZonedDateTime n = Instant.now().atZone(KmaLogic.KST);
+            String nowStamp = KmaLogic.date(n) + n.format(DateTimeFormatter.ofPattern("HH")) + "00";
+            LinearLayout row = new LinearLayout(this);
+            HourlyChartView labels = new HourlyChartView(this, true);
+            row.addView(labels);
+            HorizontalScrollView hs = new HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            HourlyChartView chart = new HourlyChartView(this, false);
+            chart.setHours(forecast.optJSONArray("hours"), nowStamp, KmaLogic.date(n));
+            hs.addView(chart);
+            row.addView(hs, new LinearLayout.LayoutParams(0, -2, 1.0f));
+            card.addView(row);
+            String base = forecast.optString("base");
+            if (base.length() == 12) {
+                TextView source = text("기상청 단기예보 · " + base.substring(4, 6) + "/" + base.substring(6, 8) + " " + base.substring(8, 10) + ":" + base.substring(10) + " 발표", 12, MUTED);
+                source.setPadding(dp(8), dp(6), 0, 0);
+                card.addView(source);
+            }
+        }
+        content.addView(card, new LinearLayout.LayoutParams(-1, -2));
+
+        String status = prefs.getString("weatherError", "");
+        if (!status.isEmpty()) {
+            TextView s = text(status, 12, MUTED);
+            s.setPadding(dp(4), dp(8), dp(4), 0);
+            content.addView(s);
+        }
+        return scroll;
+    }
+
+    private String currentDetails() {
+        StringBuilder sb = new StringBuilder();
+        JSONObject today = todayRange();
+        if (today != null) {
+            sb.append(String.format(Locale.KOREA, "최고 %d° / 최저 %d°", Math.round(today.optDouble("TMX")), Math.round(today.optDouble("TMN"))));
+        }
+        if (prefs.contains("weatherAt")) {
+            if (sb.length() > 0) {
+                sb.append("  ·  ");
+            }
+            sb.append(String.format(Locale.KOREA, "바람 %.1fm/s %s", prefs.getFloat("wind", 0.0f), HourlyChartView.direction(prefs.getFloat("windDirection", 0.0f))));
+        }
+        if (prefs.contains("lat")) {
+            ZonedDateTime[] sun = SunTimes.of(LocalDate.now(KmaLogic.KST), prefs.getFloat("lat", 0.0f), prefs.getFloat("lon", 0.0f), KmaLogic.KST);
+            if (sun != null) {
+                DateTimeFormatter f = DateTimeFormatter.ofPattern("HH:mm");
+                sb.append("\n일출 ").append(sun[0].format(f)).append("  ·  일몰 ").append(sun[1].format(f));
+            }
+        }
+        long at = prefs.getLong("weatherAt", 0L);
+        if (at > 0) {
+            sb.append("  ·  ").append(Instant.ofEpochMilli(at).atZone(KmaLogic.KST).format(DateTimeFormatter.ofPattern("HH:mm"))).append(" 갱신");
+        }
+        return sb.toString();
+    }
+
+    /** Today's high and low: the forecast's TMX/TMN, or the hourly range when those are missing. */
+    private JSONObject todayRange() {
+        JSONObject forecast = ForecastRepository.load(this);
+        if (forecast == null) {
+            return null;
+        }
+        String date = KmaLogic.date(Instant.now().atZone(KmaLogic.KST));
+        JSONObject day = forecast.optJSONObject("days") != null ? forecast.optJSONObject("days").optJSONObject(date) : null;
+        double hi = day != null ? day.optDouble("TMX", Double.NaN) : Double.NaN;
+        double lo = day != null ? day.optDouble("TMN", Double.NaN) : Double.NaN;
+        if (Double.isNaN(hi) || Double.isNaN(lo)) {
+            double h = -Double.MAX_VALUE;
+            double l = Double.MAX_VALUE;
+            org.json.JSONArray hours = forecast.optJSONArray("hours");
+            for (int i = 0; hours != null && i < hours.length(); i++) {
+                JSONObject o = hours.optJSONObject(i);
+                if (o != null && o.optString("t").startsWith(date) && o.has("TMP")) {
+                    h = Math.max(h, o.optDouble("TMP"));
+                    l = Math.min(l, o.optDouble("TMP"));
+                }
+            }
+            if (h == -Double.MAX_VALUE) {
+                return null;
+            }
+            hi = Double.isNaN(hi) ? h : hi;
+            lo = Double.isNaN(lo) ? l : lo;
+        }
+        try {
+            return new JSONObject().put("TMX", hi).put("TMN", lo);
+        } catch (org.json.JSONException e) {
+            return null;
+        }
+    }
+
+    private View notice(String message, boolean settingsButton) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(dp(20), dp(20), dp(20), dp(20));
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(CARD, 18));
+        card.setPadding(dp(20), dp(20), dp(20), dp(20));
+        TextView t = text(message, 16, TEXT);
+        t.setLineSpacing(0, 1.2f);
+        card.addView(t);
+        if (settingsButton) {
+            Button open = button("설정 열기");
+            open.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(44));
+            lp.topMargin = dp(14);
+            card.addView(open, lp);
+        }
+        box.addView(card, new LinearLayout.LayoutParams(-1, -2));
+        return box;
+    }
+
+    private TextView text(String s, int sp, int color) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setShadowLayer(dp(3), 0, dp(1), Color.argb(140, 0, 0, 0));
+        return t;
+    }
+
+    private Button button(String label) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextColor(TEXT);
+        b.setTextSize(15);
+        b.setPadding(dp(10), 0, dp(10), 0);
+        b.setBackground(GlassButtonBackground.create(getResources().getDisplayMetrics().density));
+        b.setStateListAnimator(null);
+        return b;
+    }
+
+    private GradientDrawable round(int color, int radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setCornerRadius(dp(radiusDp));
+        return g;
+    }
+
+    private int dp(float v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+}

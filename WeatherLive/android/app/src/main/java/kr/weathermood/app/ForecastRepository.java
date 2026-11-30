@@ -141,7 +141,7 @@ final class ForecastRepository {
      *  "hours": [{"t": "yyyyMMddHHmm", "TMP", "SKY", "PTY", "POP", "PCP", "SNO", "REH", "WSD"}],
      *  "days": {"yyyyMMdd": {"TMN", "TMX"}}}
      */
-    private static JSONObject build(JSONArray items, ZonedDateTime base, int[] grid) throws JSONException {
+    static JSONObject build(JSONArray items, ZonedDateTime base, int[] grid) throws JSONException {
         TreeMap<String, JSONObject> hours = new TreeMap<>();
         TreeMap<String, JSONObject> days = new TreeMap<>();
         for (int i = 0; i < items.length(); i++) {

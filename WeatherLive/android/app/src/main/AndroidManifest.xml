@@ -29,13 +29,17 @@
         android:roundIcon="@mipmap/app_launcher"
         android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
-            android:name="kr.weathermood.app.MainActivity"
-            android:exported="true"
-            android:enableOnBackInvokedCallback="true">
+            android:name="kr.weathermood.app.ForecastActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+        </activity>
+        <activity
+            android:name="kr.weathermood.app.MainActivity"
+            android:exported="true"
+            android:enableOnBackInvokedCallback="true">
         </activity>
         <activity
             android:name="kr.weathermood.app.WallpaperSetupActivity"

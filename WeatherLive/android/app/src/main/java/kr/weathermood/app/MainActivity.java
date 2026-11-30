@@ -185,11 +185,11 @@ public final class MainActivity extends Activity {
         row.addView(linearLayout2, new LinearLayout.LayoutParams(0, -2, 1.0f));
         text("WEATHER, IN MOTION", 10, MUTED, linearLayout2);
         text("날씨라이브", 28, TEXT, linearLayout2).setTypeface(Typeface.create("sans-serif-medium", 0));
-        Button button = button("앱 종료", false, row);
+        Button button = button("닫기", false, row);
         LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(dp(80.0f), dp(48.0f));
         layoutParams2.setMargins(dp(8.0f), 0, 0, 0);
         button.setLayoutParams(layoutParams2);
-        button.setContentDescription("앱 화면 종료 · ON 효과는 유지");
+        button.setContentDescription("설정 닫기 · ON 효과는 유지");
         button.setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda11
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -719,7 +719,8 @@ public final class MainActivity extends Activity {
     }
 
     public void backHint() {
-        toast("설정 화면은 ‘앱 종료’ 버튼으로 닫아 주세요. ON 효과는 유지됩니다.");
+        // Settings now sit on top of the forecast screen: back returns there.
+        finish();
     }
 
     @TargetApi(33)
