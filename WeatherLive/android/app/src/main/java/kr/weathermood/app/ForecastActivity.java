@@ -253,7 +253,19 @@ public class ForecastActivity extends Activity {
         card.setPadding(dp(6), dp(10), dp(6), dp(10));
         if (forecast == null) {
             String error = prefs.getString("forecastError", "");
-            card.addView(text(error.isEmpty() ? "예보를 불러오는 중입니다…" : "예보를 불러오지 못했습니다 · " + error, 15, TEXT));
+            String weatherError = prefs.getString("weatherError", "");
+            String message;
+            if (!error.isEmpty()) {
+                message = "예보를 불러오지 못했습니다\n" + error;
+            } else if (!prefs.contains("nx") && !weatherError.isEmpty()) {
+                message = "기상청 연결에 실패해 예보를 불러오지 못했습니다\n" + weatherError + "\n\n☰ 설정에서 인증키를 확인한 뒤 ‘새로고침’을 눌러 주세요.";
+            } else {
+                message = "예보를 불러오는 중입니다…";
+            }
+            TextView m = text(message, 15, TEXT);
+            m.setLineSpacing(0, 1.2f);
+            m.setPadding(dp(8), dp(4), dp(8), dp(4));
+            card.addView(m);
         } else {
             ZonedDateTime n = Instant.now().atZone(KmaLogic.KST);
             String nowStamp = KmaLogic.date(n) + n.format(DateTimeFormatter.ofPattern("HH")) + "00";
@@ -277,7 +289,7 @@ public class ForecastActivity extends Activity {
         content.addView(card, new LinearLayout.LayoutParams(-1, -2));
 
         String status = prefs.getString("weatherError", "");
-        if (!status.isEmpty()) {
+        if (!status.isEmpty() && forecast != null) {
             TextView s = text(status, 12, MUTED);
             s.setPadding(dp(4), dp(8), dp(4), 0);
             content.addView(s);

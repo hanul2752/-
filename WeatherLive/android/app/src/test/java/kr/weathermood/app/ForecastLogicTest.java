@@ -98,4 +98,18 @@ public class ForecastLogicTest {
         assertTrue(url, url.startsWith("https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?"));
         assertTrue(url, url.contains("numOfRows=1500") && url.contains("base_date=20261130") && url.contains("base_time=1400") && url.contains("nx=67&ny=106"));
     }
+
+    @Test
+    public void reportsUnregisteredKeyFromGatewayJson() {
+        String body = "{\n  \"OpenAPI_ServiceResponse\": {\n    \"cmmMsgHeader\": {\n      \"errMsg\": \"SERVICE_KEY_IS_NOT_REGISTERED_ERROR\",\n      \"returnAuthMsg\": \"등록되지 않은 서비스키\",\n      \"returnReasonCode\": \"30\"\n    }\n  }\n}";
+        try {
+            KmaResponse.parse(body, 403, "getUltraSrtNcst", kst(2026, 11, 30, 14, 0), new int[]{67, 106}, kst(2026, 11, 30, 14, 20).toInstant());
+            org.junit.Assert.fail("expected failure");
+        } catch (KmaRequest.Failure e) {
+            assertEquals("30", e.code);
+            assertTrue(e.getMessage(), e.getMessage().contains("일반 인증키와 해당 서비스 활용신청 상태를 확인해 주세요") && e.getMessage().contains("코드 30"));
+        } catch (java.io.IOException e) {
+            org.junit.Assert.fail("wrong exception " + e);
+        }
+    }
 }

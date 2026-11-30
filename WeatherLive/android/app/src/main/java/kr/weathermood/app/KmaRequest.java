@@ -54,8 +54,16 @@ public final class KmaRequest {
     }
 
     public static String xmlCode(String str) {
+        // XML (<returnReasonCode>30</returnReasonCode>) or the gateway's JSON error
+        // ({"OpenAPI_ServiceResponse":{"cmmMsgHeader":{"returnReasonCode":"30"}}}).
         Matcher matcher = Pattern.compile("<(?:returnReasonCode|resultCode)>\\s*([0-9]{1,2})\\s*</(?:returnReasonCode|resultCode)>").matcher(str);
-        return matcher.find() ? String.format(Locale.ROOT, "%02d", Integer.valueOf(Integer.parseInt(matcher.group(1)))) : "";
+        if (!matcher.find()) {
+            matcher = Pattern.compile("\"returnReasonCode\"\\s*:\\s*\"?\\s*([0-9]{1,2})").matcher(str);
+            if (!matcher.find()) {
+                return "";
+            }
+        }
+        return String.format(Locale.ROOT, "%02d", Integer.valueOf(Integer.parseInt(matcher.group(1))));
     }
 
     public static final class Failure extends IOException {
