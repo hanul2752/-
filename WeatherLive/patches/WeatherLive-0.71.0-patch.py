@@ -28,7 +28,10 @@ def update_dex(data):
         1209 6e20 8401 9500
         1306 0900 1309 0d00 1227 6e57 8001 6529
         130a 1800 1a07 0000
+        1305 0b00
     """)
+    # v5 must hold text size 11 for the later text() calls, as in 0.70.0.
+    # Leaving the OFF button in v5 makes ART reject MainActivity at launch.
     # Reuse the detached frost-temperature callback for the power button.
     replace(0x112B4,0x11300,"""
         7110 2f04 0200 0a00 3800 0d00
