@@ -33,3 +33,9 @@ jadx가 제대로 복원하지 못한 메서드는 원본 바이트코드와 대
 홈 화면 감지(`ForegroundGate`, `HomeEffectsService`), 번개 모양(`LightningGeometry`),
 태양·효과 선택(`MoodRenderer`), 아이콘(`EffectIcon`), 배경화면 그리기(`WallpaperViewport`, `MoodWallpaperService`),
 사진 저장(`WallpaperSetupActivity`, `LockScreenSettingsActivity`), 에셋 로딩 등.
+
+## 주간예보 지역 코드
+
+`app/src/main/assets/kma-mid-ta-regions.csv`는 기상청 중기기온예보 구역(도시) 코드와 좌표입니다.
+공개 저장소 devchoi-lab/aircheck-server의 `mid-region-latlon.csv`에서 가져왔고, 좌표가 청주 시내로 잘못 들어간 영동(11C10402)은 영동군청 좌표로 고쳤습니다.
+앱은 현재 위치에서 가장 가까운 도시를 골라 기온 예보에 쓰고, 그 도시의 권역으로 육상예보와 주간 전망을 가져옵니다.

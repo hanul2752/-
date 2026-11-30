@@ -33,9 +33,9 @@ public class ForecastActivity extends Activity {
     private static final int TEMP = 0xFFE8C95A;
     private static final int CARD = 0x80141E2A;
     private static final String[] TABS = {"시간별예보", "주간예보", "전국날씨", "미세먼지"};
-    private static final String[] LATER = {"", "주간예보는 다음 업데이트(0.76.0)에서 추가됩니다.\n공공데이터포털에서 ‘기상청_중기예보 조회서비스’ 활용신청을 해 두시면 바로 사용할 수 있습니다.",
-            "전국날씨(도시별 날씨·특보·레이더·위성)는 0.78.0에서 추가됩니다.",
-            "미세먼지·자외선은 0.77.0에서 추가됩니다.\n공공데이터포털에서 ‘한국환경공단_에어코리아_대기오염정보’, ‘측정소정보’, ‘기상청_생활기상지수 조회서비스’ 활용신청이 필요합니다."};
+    private static final String[] LATER = {"", "",
+            "전국날씨(도시별 날씨·특보·레이더·위성)는 0.78에서 추가됩니다.",
+            "미세먼지·자외선은 0.77에서 추가됩니다.\n공공데이터포털에서 ‘한국환경공단_에어코리아_대기오염정보’, ‘측정소정보’, ‘기상청_생활기상지수 조회서비스’ 활용신청이 필요합니다."};
 
     private SharedPreferences prefs;
     private EffectsView effects;
@@ -58,9 +58,10 @@ public class ForecastActivity extends Activity {
         }
         if (key.equals("nx") || key.equals("ny") || key.equals("weatherAt")) {
             ForecastRepository.refresh(this, false);
+            WeeklyRepository.refresh(this, false);
             PlaceName.update(this);
         }
-        if (key.equals("forecastAt") || key.equals("forecastError") || key.equals("weatherAt") || key.equals("placeName")
+        if (key.equals("weeklyAt") || key.equals("weeklyError") || key.equals("forecastAt") || key.equals("forecastError") || key.equals("weatherAt") || key.equals("placeName")
                 || key.equals("status") || key.equals("weatherError") || key.equals("apiKey")) {
             handler.post(this::render);
         }
@@ -143,6 +144,7 @@ public class ForecastActivity extends Activity {
                 WeatherRepository.refresh(this, false);
             }
             ForecastRepository.refresh(this, false);
+            WeeklyRepository.refresh(this, false);
             PlaceName.update(this);
         }
         render();
@@ -184,6 +186,7 @@ public class ForecastActivity extends Activity {
             WeatherRepository.refresh(this, true);
         }
         ForecastRepository.refresh(this, true);
+        WeeklyRepository.refresh(this, true);
         render();
     }
 
@@ -195,7 +198,7 @@ public class ForecastActivity extends Activity {
             tabButtons[i].setTextColor(i == tab ? TEXT : MUTED);
         }
         page.removeAllViews();
-        if (tab != 0) {
+        if (tab >= 2) {
             page.addView(notice(LATER[tab], false));
             return;
         }
@@ -207,7 +210,64 @@ public class ForecastActivity extends Activity {
             page.addView(notice("현재 위치의 예보를 보려면 위치 권한이 필요해요.\n권한을 허용한 뒤 다시 열어 주세요.", false));
             return;
         }
-        page.addView(hourlyPage());
+        page.addView(tab == 0 ? hourlyPage() : weeklyPage());
+    }
+
+    private View weeklyPage() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(12), dp(8), dp(12), dp(12));
+        scroll.addView(content);
+        JSONObject weekly = WeeklyRepository.load(this);
+        String error = prefs.getString("weeklyError", "");
+
+        LinearLayout outlook = new LinearLayout(this);
+        outlook.setOrientation(LinearLayout.VERTICAL);
+        outlook.setBackground(round(CARD, 18));
+        outlook.setPadding(dp(16), dp(14), dp(16), dp(14));
+        String text = weekly != null ? weekly.optString("outlook", "").trim() : "";
+        if (text.isEmpty()) {
+            text = weekly == null
+                    ? (error.isEmpty() ? "주간예보를 불러오는 중입니다…" : "주간예보를 불러오지 못했습니다\n" + error
+                        + "\n\n공공데이터포털에서 ‘기상청_중기예보 조회서비스’ 활용신청이 승인됐는지 확인해 주세요.")
+                    : "기상청 주간 전망 글이 아직 없습니다.";
+        }
+        TextView t = text(text.replace("○", "\n●").trim(), 15, TEXT);
+        t.setLineSpacing(0, 1.25f);
+        outlook.addView(t);
+        content.addView(outlook, new LinearLayout.LayoutParams(-1, -2));
+
+        LocalDate today = LocalDate.now(KmaLogic.KST);
+        java.util.List<WeeklyDays.Day> days = WeeklyDays.build(ForecastRepository.load(this), weekly, today);
+        if (!days.isEmpty()) {
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(round(CARD, 18));
+            card.setPadding(dp(4), dp(10), dp(4), dp(10));
+            HorizontalScrollView hs = new HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            WeeklyChartView chart = new WeeklyChartView(this);
+            chart.setDays(days, today);
+            hs.addView(chart);
+            card.addView(hs);
+            StringBuilder source = new StringBuilder("기상청 단기예보");
+            if (weekly != null && weekly.optString("tmFc").length() == 12) {
+                String tm = weekly.optString("tmFc");
+                source.append(" + 중기예보(").append(weekly.optString("city")).append(") ")
+                        .append(tm, 4, 6).append("/").append(tm, 6, 8).append(" ").append(tm, 8, 10).append(":00 발표");
+            } else if (!error.isEmpty() && weekly == null) {
+                source.append(" · 중기예보 연결 실패");
+            }
+            TextView src = text(source.toString(), 12, MUTED);
+            src.setPadding(dp(10), dp(6), 0, 0);
+            card.addView(src);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.topMargin = dp(10);
+            content.addView(card, lp);
+        }
+        return scroll;
     }
 
     private View hourlyPage() {
