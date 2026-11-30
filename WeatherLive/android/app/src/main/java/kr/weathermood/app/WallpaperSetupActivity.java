@@ -393,8 +393,9 @@ public final class WallpaperSetupActivity extends Activity {
                 }
             }).show();
         } else {
-            setResult(-1);
-            finish();
+            // Already the wallpaper on this screen. Foldables keep a separate
+            // wallpaper for the cover screen, so still offer the system picker.
+            new AlertDialog.Builder(this).setTitle("사진·구도 적용됨").setMessage("현재 화면에 적용했습니다. 접은 화면(커버 화면)처럼 아직 적용하지 않은 화면이 있으면, 그 화면에서 시스템 선택 화면을 열어 적용하세요.").setNegativeButton("완료", this::m36lambda$10$krweathermoodappWallpaperSetupActivity).setPositiveButton("시스템 선택 화면 열기", this::m37lambda$11$krweathermoodappWallpaperSetupActivity).show();
         }
     }
 
