@@ -80,6 +80,12 @@ final class ApiKeys {
             return new String[]{String.valueOf(UNKNOWN), "확인 전" + suffix};
         }
         if (error.isEmpty()) {
+            if (service == AIR) {
+                JSONObject air = AirRepository.load(context);
+                if (air != null && !air.optString("stationNote").isEmpty()) {
+                    return new String[]{String.valueOf(OK), "정상 · 측정소정보는 미승인이라 시·도 측정소 중 가까운 곳을 직접 찾음" + suffix};
+                }
+            }
             return new String[]{String.valueOf(OK), "정상" + suffix};
         }
         String shown = error.contains("(코드 30)") ? "등록되지 않은 키 · 활용신청을 확인해 주세요 (코드 30)" : error.replaceFirst("^[^·]*· ", "");

@@ -81,4 +81,13 @@ public class AirLogicTest {
         assertEquals(198236.2, s[0], 1.0);
         assertEquals(451564.6, s[1], 1.0);
     }
+
+    @Test
+    public void airKoreaProvinceNames() {
+        assertEquals("충북", AirRepository.sidoShort("충청북도"));
+        assertEquals("경기", AirRepository.sidoShort("경기도"));
+        assertEquals("전북", AirRepository.sidoShort("전북특별자치도"));
+        assertEquals("세종", AirRepository.sidoShort("세종특별자치시"));
+        assertEquals("", AirRepository.sidoShort(null));
+    }
 }

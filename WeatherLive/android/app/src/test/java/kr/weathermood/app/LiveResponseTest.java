@@ -46,6 +46,13 @@ public class LiveResponseTest {
             System.out.println(d.date + " AM " + d.amText + "/" + d.amPop + "% PM " + d.pmText + "/" + d.pmPop + "% max " + d.max + " min " + d.min);
         }
         assertTrue("days " + days.size(), days.size() >= 10);
+        if (new File(dir, "sido.json").exists()) {
+            JSONArray sido = AirRepository.items(read(dir, "sido"), 200, "미세먼지");
+            System.out.println("sido stations " + sido.length() + " first " + sido.getJSONObject(0).optString("stationName"));
+            assertTrue(sido.length() > 5 && !sido.getJSONObject(0).optString("stationName").isEmpty());
+            JSONObject uv = AirRepository.items(read(dir, "uv"), 200, "자외선").getJSONObject(0);
+            assertTrue(uv.has("h0"));
+        }
         for (WeeklyDays.Day d : days) {
             assertTrue(d.date + " has temps", !Double.isNaN(d.max) && !Double.isNaN(d.min));
         }

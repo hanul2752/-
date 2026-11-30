@@ -28,6 +28,7 @@ import org.json.JSONObject;
 final class AirRepository {
     private static final String AIR = "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty";
     private static final String STATIONS = "https://apis.data.go.kr/B552584/MsrstnInfoInqireSvc/getNearbyMsrstnList";
+    private static final String SIDO = "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty";
     private static final String UV = "https://apis.data.go.kr/1360000/LivingWthrIdxServiceV5/getUVIdxV5";
     private static final long REFRESH_MS = 30 * 60 * 1000L;
     private static final AtomicBoolean busy = new AtomicBoolean();
@@ -72,23 +73,7 @@ final class AirRepository {
                 result.put("lat", lat).put("lon", lon).put("fetchedAt", System.currentTimeMillis());
                 String airError = "";
                 try {
-                    String key = ApiKeys.key(prefs, ApiKeys.AIR);
-                    String station = current != null && !force
-                            && Math.abs(current.optDouble("lat") - lat) < 0.01 && Math.abs(current.optDouble("lon") - lon) < 0.01
-                            ? current.optString("station", "") : "";
-                    if (station.isEmpty()) {
-                        double[] tm = Tm.fromWgs84(lat, lon);
-                        JSONObject nearest = items(get(STATIONS + "?serviceKey=" + enc(key) + "&returnType=json&ver=1.1"
-                                + String.format(Locale.ROOT, "&tmX=%.3f&tmY=%.3f", tm[0], tm[1])), "측정소").getJSONObject(0);
-                        station = nearest.getString("stationName");
-                        result.put("stationAddr", nearest.optString("addr", ""));
-                    } else {
-                        result.put("stationAddr", current.optString("stationAddr", ""));
-                    }
-                    result.put("station", station);
-                    JSONObject air = items(get(AIR + "?serviceKey=" + enc(key) + "&returnType=json&numOfRows=1&pageNo=1&dataTerm=DAILY&ver=1.3&stationName="
-                            + URLEncoder.encode(station, "UTF-8")), "미세먼지").getJSONObject(0);
-                    result.put("air", air);
+                    fetchAir(app, prefs, lat, lon, force ? null : current, result);
                 } catch (IOException | JSONException e) {
                     airError = e instanceof IOException ? e.getMessage() : "미세먼지 응답 형식을 확인해 주세요";
                 }
@@ -130,6 +115,119 @@ final class AirRepository {
                 busy.set(false);
             }
         }, "air").start();
+    }
+
+    /** Nearest station via 측정소정보; without it, the nearest station of the province via 대기오염정보 only. */
+    private static void fetchAir(Context app, SharedPreferences prefs, double lat, double lon, JSONObject current, JSONObject result)
+            throws IOException, JSONException {
+        String key = ApiKeys.key(prefs, ApiKeys.AIR);
+        boolean samePlace = current != null && Math.abs(current.optDouble("lat") - lat) < 0.01 && Math.abs(current.optDouble("lon") - lon) < 0.01;
+        String station = samePlace && current.optBoolean("nearby", false) ? current.optString("station", "") : "";
+        String stationError = "";
+        if (station.isEmpty()) {
+            try {
+                double[] tm = Tm.fromWgs84(lat, lon);
+                JSONObject nearest = items(get(STATIONS + "?serviceKey=" + enc(key) + "&returnType=json&ver=1.1"
+                        + String.format(Locale.ROOT, "&tmX=%.3f&tmY=%.3f", tm[0], tm[1])), "측정소").getJSONObject(0);
+                station = nearest.getString("stationName");
+                result.put("stationAddr", nearest.optString("addr", ""));
+            } catch (IOException e) {
+                stationError = e.getMessage();
+            }
+        } else {
+            result.put("stationAddr", current.optString("stationAddr", ""));
+        }
+        if (!station.isEmpty()) {
+            result.put("station", station).put("nearby", true);
+            JSONObject air = items(get(AIR + "?serviceKey=" + enc(key) + "&returnType=json&numOfRows=1&pageNo=1&dataTerm=DAILY&ver=1.3&stationName="
+                    + URLEncoder.encode(station, "UTF-8")), "미세먼지").getJSONObject(0);
+            result.put("air", air);
+            return;
+        }
+        // Fallback: every station of the province, then the closest one by geocoding its name.
+        String sido = sidoShort(PlaceName.admin(prefs));
+        if (sido.isEmpty()) {
+            throw new IOException(stationError.isEmpty() ? "미세먼지 · 시·도를 확인하지 못했습니다" : stationError);
+        }
+        JSONArray list = items(get(SIDO + "?serviceKey=" + enc(key) + "&returnType=json&numOfRows=200&pageNo=1&ver=1.3&sidoName="
+                + URLEncoder.encode(sido, "UTF-8")), "미세먼지");
+        JSONObject places = stationPlaces(app);
+        JSONObject best = null;
+        double bestKm = Double.MAX_VALUE;
+        boolean placesChanged = false;
+        for (int i = 0; i < list.length(); i++) {
+            JSONObject item = list.getJSONObject(i);
+            String name = item.optString("stationName");
+            if (name.isEmpty() || item.optString("pm10Value", "-").equals("-") && item.optString("pm25Value", "-").equals("-")) {
+                continue;
+            }
+            String placeKey = sido + " " + name;
+            if (!places.has(placeKey)) {
+                places.put(placeKey, geocode(app, placeKey));
+                placesChanged = true;
+            }
+            JSONArray ll = places.optJSONArray(placeKey);
+            if (ll == null || ll.length() != 2) {
+                continue;
+            }
+            double km = WeeklyRepository.distanceKm(lat, lon, ll.getDouble(0), ll.getDouble(1));
+            if (km < bestKm) {
+                bestKm = km;
+                best = item;
+            }
+        }
+        if (placesChanged) {
+            Files.write(new File(app.getFilesDir(), "air-stations.json").toPath(), places.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        if (best == null) {
+            throw new IOException(stationError.isEmpty() ? "미세먼지 · 가까운 측정소를 찾지 못했습니다" : stationError);
+        }
+        result.put("station", best.getString("stationName")).put("nearby", false)
+                .put("stationAddr", "").put("stationNote", "측정소정보 미사용 · " + sido + " 측정소 중 가장 가까운 곳")
+                .put("air", best);
+    }
+
+    private static JSONObject stationPlaces(Context app) {
+        try {
+            return new JSONObject(new String(Files.readAllBytes(new File(app.getFilesDir(), "air-stations.json").toPath()), StandardCharsets.UTF_8));
+        } catch (IOException | JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    /** [lat, lon] for a station name such as "충북 복대동", or JSONObject.NULL when not found. */
+    private static Object geocode(Context app, String query) {
+        if (!android.location.Geocoder.isPresent()) {
+            return JSONObject.NULL;
+        }
+        try {
+            java.util.List<android.location.Address> found = new android.location.Geocoder(app, Locale.KOREA).getFromLocationName(query, 1);
+            if (found == null || found.isEmpty()) {
+                return JSONObject.NULL;
+            }
+            return new JSONArray().put(found.get(0).getLatitude()).put(found.get(0).getLongitude());
+        } catch (IOException | IllegalArgumentException | JSONException e) {
+            return JSONObject.NULL;
+        }
+    }
+
+    /** AirKorea province name ("충북") from the geocoder's admin area. */
+    static String sidoShort(String admin) {
+        if (admin == null) {
+            return "";
+        }
+        String[][] map = {
+            {"서울", "서울"}, {"부산", "부산"}, {"대구", "대구"}, {"인천", "인천"}, {"광주", "광주"}, {"대전", "대전"},
+            {"울산", "울산"}, {"세종", "세종"}, {"경기", "경기"}, {"강원", "강원"}, {"충청북", "충북"}, {"충북", "충북"},
+            {"충청남", "충남"}, {"충남", "충남"}, {"전북", "전북"}, {"전라북", "전북"}, {"전라남", "전남"}, {"전남", "전남"},
+            {"경상북", "경북"}, {"경북", "경북"}, {"경상남", "경남"}, {"경남", "경남"}, {"제주", "제주"},
+        };
+        for (String[] m : map) {
+            if (admin.contains(m[0])) {
+                return m[1];
+            }
+        }
+        return "";
     }
 
     static String uvUrl(String key, String area, ZonedDateTime issue) throws IOException {

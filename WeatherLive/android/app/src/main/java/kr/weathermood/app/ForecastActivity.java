@@ -270,6 +270,9 @@ public class ForecastActivity extends Activity {
         info.addView(h);
         if (air != null) {
             info.addView(text(air.optString("dataTime", "") + " 측정 · " + data.optString("station", "") + " 측정소", 13, MUTED));
+            if (!data.optString("stationNote").isEmpty()) {
+                info.addView(text(data.optString("stationNote"), 12, MUTED));
+            }
         }
         summary.addView(info, new LinearLayout.LayoutParams(0, -2, 1.0f));
         content.addView(summary, new LinearLayout.LayoutParams(-1, -2));
