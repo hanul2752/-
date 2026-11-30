@@ -607,32 +607,66 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** One field per data.go.kr service; an empty field shows which key is used instead. */
     private void showKey() {
-        final EditText editText = new EditText(this);
-        editText.setSingleLine();
-        editText.setInputType(129);
-        editText.setHint("기상청 일반 인증키");
-        editText.setText(this.prefs.getString("apiKey", ""));
-        new AlertDialog.Builder(this).setTitle("기상청 인증키 · 시험판용").setMessage("공공데이터포털 기상청 단기예보 조회서비스의 일반 인증키를 등록해 주세요. 이 휴대폰에만 보관합니다.").setView(editText).setPositiveButton("저장·연결", new DialogInterface.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda5
-            @Override // android.content.DialogInterface.OnClickListener
-            public final void onClick(DialogInterface dialogInterface, int i) {
-                MainActivity.this.m18lambda$16$krweathermoodappMainActivity(editText, dialogInterface, i);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20.0f), dp(8.0f), dp(20.0f), 0);
+        TextView intro = new TextView(this);
+        intro.setText("공공데이터포털에서 서비스마다 활용신청한 일반 인증키(Decoding)를 넣어 주세요. 이 휴대폰에만 보관합니다.");
+        intro.setTextSize(14);
+        box.addView(intro);
+        final EditText[] fields = new EditText[ApiKeys.ALL.length];
+        for (int i = 0; i < ApiKeys.ALL.length; i++) {
+            final ApiKeys.Service service = ApiKeys.ALL[i];
+            TextView title = new TextView(this);
+            title.setText(service.title);
+            title.setTextSize(15);
+            title.setTypeface(Typeface.DEFAULT_BOLD);
+            title.setPadding(0, dp(16.0f), 0, dp(2.0f));
+            box.addView(title);
+            LinearLayout line = new LinearLayout(this);
+            line.setGravity(16);
+            EditText field = new EditText(this);
+            field.setSingleLine();
+            field.setInputType(129);
+            field.setHint(service.hint);
+            field.setText(ApiKeys.own(this.prefs, service));
+            line.addView(field, new LinearLayout.LayoutParams(0, -2, 1.0f));
+            Button page = new Button(this);
+            page.setText("발급");
+            page.setAllCaps(false);
+            page.setOnClickListener(v -> {
+                try {
+                    startActivity(new Intent("android.intent.action.VIEW", Uri.parse(service.page)));
+                } catch (ActivityNotFoundException e) {
+                    toast("브라우저를 찾지 못했어요.");
+                }
+            });
+            line.addView(page, new LinearLayout.LayoutParams(-2, -2));
+            box.addView(line);
+            fields[i] = field;
+        }
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        new AlertDialog.Builder(this).setTitle("기상청 인증키 등록").setView(scroll).setPositiveButton("저장·연결", (dialog, which) -> {
+            SharedPreferences.Editor edit = this.prefs.edit();
+            boolean midChanged = false;
+            for (int i = 0; i < ApiKeys.ALL.length; i++) {
+                String value = fields[i].getText().toString().trim();
+                if (ApiKeys.ALL[i] == ApiKeys.MID && !value.equals(ApiKeys.own(this.prefs, ApiKeys.MID))) {
+                    midChanged = true;
+                }
+                edit.putString(ApiKeys.ALL[i].pref, value);
             }
-        }).setNeutralButton("발급 페이지", new DialogInterface.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda6
-            @Override // android.content.DialogInterface.OnClickListener
-            public final void onClick(DialogInterface dialogInterface, int i) {
-                MainActivity.this.m19lambda$17$krweathermoodappMainActivity(dialogInterface, i);
+            edit.putLong("attemptAt", 0L).remove("weeklyError").apply();
+            if (!ApiKeys.own(this.prefs, ApiKeys.SHORT).isEmpty()) {
+                connectWeather();
+            }
+            if (midChanged || !ApiKeys.key(this.prefs, ApiKeys.MID).isEmpty()) {
+                WeeklyRepository.refresh(this, true);
             }
         }).setNegativeButton("취소", (DialogInterface.OnClickListener) null).show();
-    }
-
-    /* renamed from: lambda$16$kr-weathermood-app-MainActivity, reason: not valid java name */
-    /* synthetic */ void m18lambda$16$krweathermoodappMainActivity(EditText editText, DialogInterface dialogInterface, int i) {
-        this.prefs.edit().putString("apiKey", editText.getText().toString().trim()).putLong("attemptAt", 0L).apply();
-        if (editText.getText().toString().trim().isEmpty()) {
-            return;
-        }
-        connectWeather();
     }
 
     /* renamed from: lambda$17$kr-weathermood-app-MainActivity, reason: not valid java name */

@@ -143,7 +143,7 @@ final class WeeklyRepository {
     static void refresh(Context context, boolean force) {
         Context app = context.getApplicationContext();
         SharedPreferences prefs = Settings.get(app);
-        if (!WeatherRepository.configured(prefs) || !prefs.contains("lat")) {
+        if (ApiKeys.key(prefs, ApiKeys.MID).isEmpty() || !prefs.contains("lat")) {
             return;
         }
         double lat = prefs.getFloat("lat", 0.0f);
@@ -161,7 +161,7 @@ final class WeeklyRepository {
         }
         new Thread(() -> {
             try {
-                String key = prefs.getString("apiKey", "").trim();
+                String key = ApiKeys.key(prefs, ApiKeys.MID);
                 String[] city = nearestCity(app, lat, lon);
                 String land = landRegion(city[0]);
                 ZonedDateTime used = tmFc;

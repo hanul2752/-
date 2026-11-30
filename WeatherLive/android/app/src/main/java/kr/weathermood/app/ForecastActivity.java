@@ -34,8 +34,8 @@ public class ForecastActivity extends Activity {
     private static final int CARD = 0x80141E2A;
     private static final String[] TABS = {"시간별예보", "주간예보", "전국날씨", "미세먼지"};
     private static final String[] LATER = {"", "",
-            "전국날씨(도시별 날씨·특보·레이더·위성)는 0.78에서 추가됩니다.",
-            "미세먼지·자외선은 0.77에서 추가됩니다.\n공공데이터포털에서 ‘한국환경공단_에어코리아_대기오염정보’, ‘측정소정보’, ‘기상청_생활기상지수 조회서비스’ 활용신청이 필요합니다."};
+            "전국날씨(도시별 날씨·특보·레이더·위성)는 0.79에서 추가됩니다.",
+            "미세먼지·자외선은 0.78에서 추가됩니다.\n공공데이터포털에서 ‘한국환경공단_에어코리아_대기오염정보’, ‘측정소정보’, ‘기상청_생활기상지수 조회서비스’ 활용신청이 필요합니다."};
 
     private SharedPreferences prefs;
     private EffectsView effects;
@@ -231,7 +231,7 @@ public class ForecastActivity extends Activity {
         if (text.isEmpty()) {
             text = weekly == null
                     ? (error.isEmpty() ? "주간예보를 불러오는 중입니다…" : "주간예보를 불러오지 못했습니다\n" + error
-                        + "\n\n공공데이터포털에서 ‘기상청_중기예보 조회서비스’ 활용신청이 승인됐는지 확인해 주세요.")
+                        + "\n\n공공데이터포털에서 ‘기상청_중기예보 조회서비스’ 활용신청이 승인됐는지 확인하고, ☰ 설정 → ‘인증키 등록’의 중기예보 칸에 그 인증키를 넣어 주세요.")
                     : "기상청 주간 전망 글이 아직 없습니다.";
         }
         TextView t = text(text.replace("○", "\n●").trim(), 15, TEXT);
