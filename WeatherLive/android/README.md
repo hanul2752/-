@@ -39,3 +39,8 @@ jadx가 제대로 복원하지 못한 메서드는 원본 바이트코드와 대
 `app/src/main/assets/kma-mid-ta-regions.csv`는 기상청 중기기온예보 구역(도시) 코드와 좌표입니다.
 공개 저장소 devchoi-lab/aircheck-server의 `mid-region-latlon.csv`에서 가져왔고, 좌표가 청주 시내로 잘못 들어간 영동(11C10402)은 영동군청 좌표로 고쳤습니다.
 앱은 현재 위치에서 가장 가까운 도시를 골라 기온 예보에 쓰고, 그 도시의 권역으로 육상예보와 주간 전망을 가져옵니다.
+
+## 전국날씨 지도
+
+`app/src/main/assets/kr-outline.txt`는 Natural Earth 1:50m 국가 경계(퍼블릭 도메인)에서 대한민국 부분만 뽑은 해안선입니다.
+도시 20곳의 현재 기온은 초단기실황, 하늘 상태는 초단기예보 첫 시간 값입니다.

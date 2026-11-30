@@ -226,7 +226,7 @@ final class WeatherRepository {
         busy.set(false);
     }
 
-    private static JSONArray request(String str, String str2, ZonedDateTime zonedDateTime, int[] iArr) throws Exception {
+    static JSONArray request(String str, String str2, ZonedDateTime zonedDateTime, int[] iArr) throws Exception {
         String str3 = "";
         HttpURLConnection httpURLConnection = (HttpURLConnection) new URL(KmaRequest.endpoint(str, "", str2, zonedDateTime, iArr)).openConnection();
         try {

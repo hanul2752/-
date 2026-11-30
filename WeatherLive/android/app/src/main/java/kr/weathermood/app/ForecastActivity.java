@@ -62,6 +62,9 @@ public class ForecastActivity extends Activity {
             AirRepository.refresh(this, false);
             PlaceName.update(this);
         }
+        if (key.equals("nationalAt") && tab == 2) {
+            handler.post(this::render);
+        }
         if (key.equals("placeAdmin")) {
             AirRepository.refresh(this, false);
         }
@@ -193,6 +196,9 @@ public class ForecastActivity extends Activity {
         ForecastRepository.refresh(this, true);
         WeeklyRepository.refresh(this, true);
         AirRepository.refresh(this, true);
+        if (tab == 2) {
+            NationalRepository.refresh(this, true);
+        }
         render();
     }
 
@@ -205,7 +211,8 @@ public class ForecastActivity extends Activity {
         }
         page.removeAllViews();
         if (tab == 2) {
-            page.addView(notice(LATER[tab], false));
+            NationalRepository.refresh(this, false);
+            page.addView(nationalPage());
             return;
         }
         if (!WeatherRepository.configured(prefs)) {
@@ -217,6 +224,37 @@ public class ForecastActivity extends Activity {
             return;
         }
         page.addView(tab == 0 ? hourlyPage() : tab == 1 ? weeklyPage() : airPage());
+    }
+
+    private View nationalPage() {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(12), dp(8), dp(12), dp(12));
+        JSONObject data = NationalRepository.load(this);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(CARD, 18));
+        card.setPadding(dp(6), dp(8), dp(6), dp(8));
+        if (data == null) {
+            TextView t = text(WeatherRepository.configured(prefs) ? "전국 날씨를 불러오는 중입니다…" : "기상청 인증키를 등록하면 전국 날씨를 볼 수 있어요.", 15, TEXT);
+            t.setPadding(dp(10), dp(10), dp(10), dp(10));
+            card.addView(t);
+            content.addView(card, new LinearLayout.LayoutParams(-1, -2));
+        } else {
+            NationalMapView map = new NationalMapView(this);
+            map.setCities(data.optJSONArray("cities"));
+            card.addView(map, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+            String at = Instant.ofEpochMilli(data.optLong("fetchedAt")).atZone(KmaLogic.KST).format(DateTimeFormatter.ofPattern("MM/dd HH:mm"));
+            String error = data.optString("error", "");
+            TextView src = text("기상청 초단기실황·예보 · " + at + " 기준" + (error.isEmpty() ? "" : " · 일부 도시 실패: " + error), 12, MUTED);
+            src.setPadding(dp(10), dp(4), dp(10), 0);
+            card.addView(src);
+            content.addView(card, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+        }
+        TextView later = text("기상특보·레이더·위성 영상은 공공데이터포털에서 ‘기상청_기상특보 조회서비스’, ‘기상청_레이더영상 조회서비스’, ‘기상청_위성영상 조회서비스’ 활용신청 후 추가됩니다.", 12, MUTED);
+        later.setPadding(dp(6), dp(8), dp(6), 0);
+        content.addView(later);
+        return content;
     }
 
     private static final String[] AIR_MESSAGES = {"공기가 깨끗해요", "대기가 평범한 상태예요", "공기가 좋지 않아요. 바깥 활동을 줄여 주세요", "공기가 매우 나빠요. 외출을 삼가 주세요"};
