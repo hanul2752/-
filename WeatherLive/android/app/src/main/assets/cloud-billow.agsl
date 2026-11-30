@@ -1,0 +1,78 @@
+uniform shader volume;
+uniform float2 viewport;
+uniform float cloudTime;
+uniform float coverage;
+uniform float storm;
+uniform float flash;
+
+float2 slicePoint(float2 xy, float index) {
+    return float2(mod(index, 8.0) * 82.0, floor(index / 8.0) * 46.0) + xy + 1.5;
+}
+
+float3 volumeAt(float3 p) {
+    float3 w = (p - float3(-14.0, -3.0, -7.0)) / float3(28.0, 13.0, 23.0);
+    if (w.x < 0.0 || w.y < 0.0 || w.z < 0.0 || w.x > 1.0 || w.y > 1.0 || w.z > 1.0) {
+        return float3(0.0, 1.0, 1.0);
+    }
+    float3 i = w * float3(79.0, 43.0, 111.0);
+    float z = floor(i.z);
+    float3 nearSlice = float3(volume.eval(slicePoint(i.xy, z)).rgb);
+    float3 farSlice = float3(volume.eval(slicePoint(i.xy, min(z + 1.0, 111.0))).rgb);
+    return mix(nearSlice, farSlice, fract(i.z));
+}
+
+float scattering(float angle, float anisotropy) {
+    return (1.0 - anisotropy * anisotropy)
+        / pow(1.0 + anisotropy * anisotropy - 2.0 * anisotropy * angle, 1.5);
+}
+
+half4 main(float2 point) {
+    float2 uv = (point / viewport - 0.5) * float2(0.79, -0.93);
+    uv.y *= clamp(viewport.y / (viewport.x * 1.45), 0.76, 1.26);
+    float3 origin = float3(sin(cloudTime * 0.05) * 1.2, 0.2, -18.0 + sin(cloudTime * 0.031) * 0.8);
+    float3 forward = normalize(float3(0.0, 1.46, 2.0) - origin);
+    float3 right = normalize(cross(float3(0.0, 1.0, 0.0), forward));
+    float3 up = cross(forward, right);
+    float3 ray = normalize(forward * 1.15 + right * uv.x + up * uv.y);
+    float3 sun = normalize(mix(float3(-0.4, 0.55, 0.7), float3(0.1, 0.6, 0.7), storm));
+    float3 light = mix(float3(1.0, 0.98, 0.95), float3(0.62, 0.82, 0.84), storm);
+    float3 shadow = mix(float3(0.34, 0.42, 0.58), float3(0.02, 0.06, 0.08), storm);
+    float3 top = mix(float3(0.2, 0.44, 0.86), float3(0.03, 0.1, 0.12), storm);
+    float angle = dot(ray, sun);
+    float phase = mix(scattering(angle, -0.2), scattering(angle, 0.72), 0.3);
+    float jitter = fract(52.9829189 * fract(dot(point, float2(0.06711056, 0.00583715))));
+    float3 accum = float3(0.0);
+    float alpha = 0.0;
+    float stepSize = 0.54;
+    float distance = max((-7.0 - origin.z) / ray.z, 0.0) + (0.4 + 0.20 * jitter) * stepSize;
+    float end = (16.0 - origin.z) / ray.z;
+    for (int i = 0; i < 48; ++i) {
+        if (distance > end || alpha > 0.985) break;
+        float3 p = origin + ray * distance;
+        float3 samplePoint = p;
+        samplePoint.x /= coverage;
+        samplePoint.y = (p.y + 1.25) / coverage - 1.25;
+        samplePoint.z /= coverage;
+        samplePoint.x += 0.16 * sin(p.y * 0.9 + p.z * 0.55 + cloudTime * 0.25);
+        samplePoint.y += 0.12 * sin(p.x * 0.8 + p.z * 0.7 + cloudTime * 0.19);
+        float3 values = volumeAt(samplePoint);
+        float absorbed = 1.0 - exp(-values.r * stepSize * 3.0);
+        if (absorbed > 0.004) {
+            float transmission = mix(values.g, values.b, storm);
+            float3 ambient = mix(shadow, top * 0.6 + light * 0.12, clamp((p.y + 1.2) / 4.5, 0.0, 1.0));
+            float3 color = ambient * 0.55 + light * transmission * (0.3 + 0.34 * phase);
+            color = mix(color, float3(0.91, 0.96, 1.0), flash * 0.7);
+            float contribution = (1.0 - alpha) * absorbed;
+            accum += color * contribution;
+            alpha += contribution;
+        }
+        distance += stepSize;
+    }
+    float3 col = clamp(accum / max(alpha, 0.0001), 0.0, 1.0);
+    col = mix(col, col * col * (3.0 - 2.0 * col), 0.5);
+    // A cloud can reach the edge of its viewport as it turns. Fade that edge smoothly.
+    float2 local = point / viewport;
+    float2 margin = min(local, 1.0 - local);
+    alpha *= smoothstep(0.0, 0.075, min(margin.x, margin.y));
+    return half4(half3(col * alpha), half(alpha));
+}
