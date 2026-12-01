@@ -3,6 +3,10 @@ package kr.weathermood.app;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Matrix;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -43,6 +47,11 @@ final class FramePlayerView extends LinearLayout {
     private int loaded;
     private int failed;
     private boolean playing = true;
+    /** Zoom (1 = fit) and pan in view pixels, kept while frames change. */
+    private float zoom = 1f;
+    private float panX;
+    private float panY;
+    private final Matrix matrix = new Matrix();
     private volatile boolean closed;
     private final Runnable tick = new Runnable() {
         @Override
@@ -75,8 +84,47 @@ final class FramePlayerView extends LinearLayout {
         dir = new File(context.getCacheDir(), "frames");
 
         image = new ImageView(context);
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setScaleType(ImageView.ScaleType.MATRIX);
         image.setAdjustViewBounds(false);
+        image.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> applyMatrix());
+        ScaleGestureDetector scaler = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScale(ScaleGestureDetector g) {
+                zoomAt(g.getScaleFactor(), g.getFocusX(), g.getFocusY());
+                return true;
+            }
+        });
+        GestureDetector gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
+                if (zoom > 1f) {
+                    panX -= dx;
+                    panY -= dy;
+                    applyMatrix();
+                }
+                return true;
+            }
+
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                if (zoom > 1f) {
+                    zoom = 1f;
+                    panX = 0;
+                    panY = 0;
+                    applyMatrix();
+                } else {
+                    zoomAt(2.5f, e.getX(), e.getY());
+                }
+                return true;
+            }
+        });
+        image.setOnTouchListener((v, e) -> {
+            scaler.onTouchEvent(e);
+            gestures.onTouchEvent(e);
+            // Keep the page and tabs from taking the gesture while zoomed.
+            v.getParent().requestDisallowInterceptTouchEvent(zoom > 1f || e.getPointerCount() > 1);
+            return true;
+        });
         addView(image, new LayoutParams(-1, 0, 1.0f));
 
         LinearLayout controls = new LinearLayout(context);
@@ -123,6 +171,41 @@ final class FramePlayerView extends LinearLayout {
         }
     }
 
+    /** Scales by {@code factor} around a point of the view, between fit and 6x. */
+    private void zoomAt(float factor, float fx, float fy) {
+        float next = Math.max(1f, Math.min(6f, zoom * factor));
+        float f = next / zoom;
+        float cx = image.getWidth() / 2f;
+        float cy = image.getHeight() / 2f;
+        // Point under the finger stays put: centre-relative pan scales with the zoom.
+        panX = (panX - (fx - cx)) * f + (fx - cx);
+        panY = (panY - (fy - cy)) * f + (fy - cy);
+        zoom = next;
+        applyMatrix();
+    }
+
+    /** Fit-centre times the zoom, panned and clamped so the image stays on screen. */
+    private void applyMatrix() {
+        android.graphics.drawable.Drawable dr = image.getDrawable();
+        int vw = image.getWidth();
+        int vh = image.getHeight();
+        if (dr == null || vw == 0 || vh == 0 || dr.getIntrinsicWidth() <= 0) {
+            return;
+        }
+        float iw = dr.getIntrinsicWidth();
+        float ih = dr.getIntrinsicHeight();
+        float scale = Math.min(vw / iw, vh / ih) * zoom;
+        float w = iw * scale;
+        float h = ih * scale;
+        float maxX = Math.max(0, (w - vw) / 2);
+        float maxY = Math.max(0, (h - vh) / 2);
+        panX = Math.max(-maxX, Math.min(maxX, panX));
+        panY = Math.max(-maxY, Math.min(maxY, panY));
+        matrix.setScale(scale, scale);
+        matrix.postTranslate((vw - w) / 2 + panX, (vh - h) / 2 + panY);
+        image.setImageMatrix(matrix);
+    }
+
     private void setPlaying(boolean on) {
         playing = on;
         play.setText(on ? "❚❚" : "▶");
@@ -147,6 +230,7 @@ final class FramePlayerView extends LinearLayout {
         seek.setProgress(i);
         if (bitmaps[i] != null) {
             image.setImageBitmap(bitmaps[i]);
+            applyMatrix();
         }
         updateLabel();
     }
@@ -186,6 +270,7 @@ final class FramePlayerView extends LinearLayout {
                         loaded++;
                         if (at == index) {
                             image.setImageBitmap(bitmap);
+                            applyMatrix();
                         }
                     }
                     updateLabel();

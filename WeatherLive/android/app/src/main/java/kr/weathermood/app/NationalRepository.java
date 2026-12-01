@@ -115,6 +115,10 @@ final class NationalRepository {
                     c.put("temp", o.getDouble("obsrValue"));
                 } else if (o.optString("category").equals("PTY")) {
                     c.put("pty", o.optInt("obsrValue"));
+                } else if (o.optString("category").equals("VEC")) {
+                    c.put("vec", o.getDouble("obsrValue"));
+                } else if (o.optString("category").equals("WSD")) {
+                    c.put("wsd", o.getDouble("obsrValue"));
                 }
             }
             JSONArray fcst = withFallback(key, "getUltraSrtFcst", KmaLogic.base(now, true), grid);
