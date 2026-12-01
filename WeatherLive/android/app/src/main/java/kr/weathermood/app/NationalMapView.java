@@ -6,10 +6,6 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.view.View;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -18,9 +14,8 @@ import org.json.JSONObject;
 
 /** South Korea outline with a small card (name, icon, temperature) per city. */
 final class NationalMapView extends View {
-    private static final double LON0 = 125.9, LON1 = 131.0, LAT0 = 33.0, LAT1 = 38.75;
     private final float d;
-    private final List<double[][]> outline = new ArrayList<>();
+    private final List<double[][]> outline;
     private final Paint land = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint card = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -35,24 +30,7 @@ final class NationalMapView extends View {
         land.setColor(0x40FFFFFF);
         card.setColor(0xCC10161F);
         text.setTextAlign(Paint.Align.CENTER);
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(context.getAssets().open("kr-outline.txt"), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = in.readLine()) != null) {
-                if (line.startsWith("#") || line.trim().isEmpty()) {
-                    continue;
-                }
-                String[] pts = line.trim().split(" ");
-                double[][] poly = new double[pts.length][2];
-                for (int i = 0; i < pts.length; i++) {
-                    String[] xy = pts[i].split(",");
-                    poly[i][0] = Double.parseDouble(xy[0]);
-                    poly[i][1] = Double.parseDouble(xy[1]);
-                }
-                outline.add(poly);
-            }
-        } catch (IOException | NumberFormatException e) {
-            // Draw the cities without an outline.
-        }
+        outline = KoreaMap.outline(context);
     }
 
     void setCities(JSONArray list) {
@@ -69,44 +47,10 @@ final class NationalMapView extends View {
         invalidate();
     }
 
-    /** Map area keeping the shape (longitude scaled by cos(latitude)). */
-    private float[] frame() {
-        float w = getWidth();
-        float h = getHeight();
-        double kx = Math.cos(Math.toRadians(36.0));
-        double spanX = (LON1 - LON0) * kx;
-        double spanY = LAT1 - LAT0;
-        float scale = (float) Math.min(w / spanX, h / spanY);
-        float offX = (float) ((w - spanX * scale) / 2);
-        float offY = (float) ((h - spanY * scale) / 2);
-        return new float[]{scale, offX, offY, (float) kx};
-    }
-
-    private float x(double lon, float[] f) {
-        return f[1] + (float) ((lon - LON0) * f[3] * f[0]);
-    }
-
-    private float y(double lat, float[] f) {
-        return f[2] + (float) ((LAT1 - lat) * f[0]);
-    }
-
     @Override
     protected void onDraw(Canvas canvas) {
-        float[] f = frame();
-        for (double[][] poly : outline) {
-            path.reset();
-            for (int i = 0; i < poly.length; i++) {
-                float px = x(poly[i][0], f);
-                float py = y(poly[i][1], f);
-                if (i == 0) {
-                    path.moveTo(px, py);
-                } else {
-                    path.lineTo(px, py);
-                }
-            }
-            path.close();
-            canvas.drawPath(path, land);
-        }
+        KoreaMap f = new KoreaMap(getWidth(), getHeight());
+        f.drawOutline(canvas, outline, land, path);
         // Smaller cards on narrow screens such as a folded cover screen.
         float k = Math.max(0.8f, Math.min(1.0f, getWidth() / (440 * d)));
         float cw = 54 * d * k;
@@ -134,12 +78,11 @@ final class NationalMapView extends View {
     }
 
     /** City card centres, nudged apart so cards do not overlap. */
-    private float[][] layout(float[] f, float cw, float ch) {
+    private float[][] layout(KoreaMap f, float cw, float ch) {
         int n = cities.size();
         float[][] p = new float[n][2];
         for (int i = 0; i < n; i++) {
-            p[i][0] = x(cities.get(i).optDouble("lon"), f);
-            p[i][1] = y(cities.get(i).optDouble("lat"), f);
+            p[i] = f.xy(cities.get(i).optDouble("lon"), cities.get(i).optDouble("lat"));
         }
         float gap = 4 * d;
         for (int iter = 0; iter < 80; iter++) {

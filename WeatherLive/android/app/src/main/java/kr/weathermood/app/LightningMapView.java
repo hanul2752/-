@@ -50,8 +50,9 @@ final class LightningMapView extends View {
             if (s == null) {
                 continue;
             }
-            float x = map.x(s.optDouble("lon"));
-            float y = map.y(s.optDouble("lat"));
+            float[] xy = map.xy(s.optDouble("lon"), s.optDouble("lat"));
+            float x = xy[0];
+            float y = xy[1];
             if (x < 0 || y < 0 || x > getWidth() || y > getHeight()) {
                 continue;
             }

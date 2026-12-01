@@ -61,7 +61,8 @@ final class WindMapView extends View {
                 continue;
             }
             double[] uv = uv(c.optDouble("vec"), c.optDouble("wsd"));
-            points.add(new double[]{c.optDouble("lon"), c.optDouble("lat"), uv[0], uv[1], c.optDouble("wsd")});
+            double[] at = KoreaMap.adjust(c.optDouble("lon"), c.optDouble("lat"));
+            points.add(new double[]{at[0], at[1], uv[0], uv[1], c.optDouble("wsd")});
             names.add(c.optString("name"));
         }
         buildField();

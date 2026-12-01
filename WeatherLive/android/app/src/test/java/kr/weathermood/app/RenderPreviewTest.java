@@ -91,7 +91,7 @@ public class RenderPreviewTest {
         Object[][] c = {{"서울", 37.57, 126.98, 315, 4.0}, {"인천", 37.46, 126.71, 300, 6.5}, {"춘천", 37.88, 127.73, 290, 2.0}, {"강릉", 37.75, 128.88, 270, 7.5},
                 {"대전", 36.35, 127.38, 320, 3.0}, {"청주", 36.64, 127.49, 310, 2.5}, {"전주", 35.82, 127.15, 330, 3.5}, {"광주", 35.16, 126.85, 340, 4.0},
                 {"대구", 35.87, 128.6, 290, 2.0}, {"부산", 35.18, 129.08, 300, 8.0}, {"울산", 35.54, 129.31, 290, 6.0}, {"제주", 33.5, 126.53, 350, 10.5},
-                {"목포", 34.81, 126.39, 345, 9.0}, {"안동", 36.57, 128.73, 285, 1.5}, {"포항", 36.02, 129.37, 280, 5.0}};
+                {"목포", 34.81, 126.39, 345, 9.0}, {"안동", 36.57, 128.73, 285, 1.5}, {"포항", 36.02, 129.37, 280, 5.0}, {"울릉도", 37.51, 130.86, 270, 9.0}};
         JSONArray cities = new JSONArray();
         for (Object[] o : c) {
             cities.put(new JSONObject().put("name", o[0]).put("lat", o[1]).put("lon", o[2]).put("vec", o[3]).put("wsd", o[4]));
@@ -110,6 +110,28 @@ public class RenderPreviewTest {
             v.draw(canvas);
         }
         save(b, "wind.png");
+    }
+
+    @Test
+    public void renderNational() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null);
+        Application app = RuntimeEnvironment.getApplication();
+        JSONArray cities = new JSONArray();
+        int i = 0;
+        for (Object[] c : NationalRepository.CITIES) {
+            cities.put(new JSONObject().put("name", c[0]).put("lat", c[1]).put("lon", c[2]).put("temp", 8 + (i++ % 7)).put("sky", 1).put("pty", 0));
+        }
+        float dens = app.getResources().getDisplayMetrics().density;
+        int w = Math.round(380 * dens);
+        int h = Math.round(560 * dens);
+        NationalMapView v = new NationalMapView(app);
+        v.setCities(cities);
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        b.eraseColor(0xFF0E1622);
+        v.draw(new Canvas(b));
+        save(b, "national.png");
     }
 
     private static void shot(ForecastActivity a, String name) throws Exception {
