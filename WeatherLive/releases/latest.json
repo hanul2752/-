@@ -1,7 +1,7 @@
 {
-  "versionCode": 97,
-  "versionName": "0.96",
-  "apk": "WeatherLive-0.96.apk",
-  "sha256": "17c7555b99ef3728950c8949164774c4f546bce0fb6a6e0484a5176882e07fb1",
-  "notes": "4×3 시계+시간별+주간 위젯, 위젯 시간별은 2일치까지"
+  "versionCode": 98,
+  "versionName": "0.97",
+  "apk": "WeatherLive-0.97.apk",
+  "sha256": "bcd17fa3099842c4e17dd51143e0d4766bfb659ab44653b5b063199744860238",
+  "notes": "위젯 목록에 실제 위젯 미리보기"
 }

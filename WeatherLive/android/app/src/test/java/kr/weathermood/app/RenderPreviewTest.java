@@ -170,68 +170,109 @@ public class RenderPreviewTest {
         Application app = seed("rain");
         Settings.get(app).edit().putBoolean("wallpaperEnabled", true).putInt("widgetOpacity", Integer.parseInt(System.getenv().getOrDefault("OPACITY", "60"))).apply();
         WidgetRenderer r = new WidgetRenderer(app);
-        float d = app.getResources().getDisplayMetrics().density;
         int[] kinds = {WidgetProvider.CLOCK_NOW, WidgetProvider.HOURS, WidgetProvider.DAYS, WidgetProvider.CLOCK_HOURS, WidgetProvider.CLOCK_DAYS, WidgetProvider.CLOCK_BOTH};
         String[] names = {"w_clock_now", "w_hours", "w_days", "w_clock_hours", "w_clock_days", "w_clock_both"};
-        java.time.LocalDate today = java.time.LocalDate.now(KmaLogic.KST);
         for (int i = 0; i < kinds.length; i++) {
             boolean tall = kinds[i] == WidgetProvider.CLOCK_HOURS || kinds[i] == WidgetProvider.CLOCK_DAYS;
-            int w = Math.round(360 * d);
-            int h = Math.round((kinds[i] == WidgetProvider.CLOCK_BOTH ? 290 : tall ? 200 : 110) * d);
-            android.widget.RemoteViews rv = WidgetProvider.build(app, kinds[i], 1, r, w, h);
-            android.app.Activity act = Robolectric.buildActivity(android.app.Activity.class).setup().get();
-            android.widget.FrameLayout host = new android.widget.FrameLayout(act);
-            act.setContentView(host);
-            ShadowLooper.idleMainLooper();
-            View v;
-            try {
-                v = rv.apply(app, host);
-            } catch (RuntimeException e) {
-                throw new AssertionError("apply " + names[i], e);
-            }
-            host.addView(v);
-            ShadowLooper.idleMainLooper();
-            host.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
-            host.layout(0, 0, w, h);
-            Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            b.eraseColor(0xFF3A5A70);
-            Canvas c = new Canvas(b);
-            host.draw(c);
-            for (int li = 0; li < 2; li++) {
-            View list = host.findViewById(li == 0 ? R.id.widget_list : R.id.widget_list2);
-            if (list != null) {
-                // Rows as the list would show them (first rows), drawn where the list is.
-                android.widget.LinearLayout rows = new android.widget.LinearLayout(app);
-                rows.setOrientation(android.widget.LinearLayout.VERTICAL);
-                JSONObject forecast = ForecastRepository.load(app);
-                boolean days = kinds[i] == WidgetProvider.DAYS || kinds[i] == WidgetProvider.CLOCK_DAYS || li == 1;
-                if (days) {
-                    for (WeeklyDays.Day[] row : WidgetRows.dayRows(WeeklyDays.build(forecast, WeeklyRepository.load(app), today))) {
-                        rows.addView(WidgetRows.dayRow(app, row, today).apply(app, rows));
-                    }
-                } else {
-                    String now = WidgetRows.nowStamp();
-                    for (JSONObject[] row : WidgetRows.hourRows(forecast, now)) {
-                        rows.addView(WidgetRows.hourRow(app, row, now).apply(app, rows));
-                    }
-                }
-                int[] at = new int[2];
-                int lw = list.getWidth();
-                rows.measure(View.MeasureSpec.makeMeasureSpec(lw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-                rows.layout(0, 0, lw, rows.getMeasuredHeight());
-                float top = 0;
-                for (View p = list; p != host; p = (View) p.getParent()) {
-                    top += p.getTop();
-                }
-                c.save();
-                c.clipRect(0, top, w, top + list.getHeight());
-                c.translate(list.getLeft(), top);
-                rows.draw(c);
-                c.restore();
-            }
-            }
+            Bitmap b = widgetImage(app, r, kinds[i], 360, kinds[i] == WidgetProvider.CLOCK_BOTH ? 290 : tall ? 200 : 110, 0xFF3A5A70, false);
             save(b, names[i] + ".png");
         }
+    }
+
+    /** Widget picker previews (Korean, a fixed time, a full week) written into the app's resources. */
+    @Test
+    @Config(sdk = 34, qualifiers = "ko-rKR-w411dp-h891dp-xxhdpi")
+    public void renderWidgetPreviews() throws Exception {
+        String out = System.getenv("PREVIEW_RES");
+        assumeTrue(out != null && System.getenv("LIVE_DIR") != null);
+        Application app = seed("sun");
+        String live = System.getenv("LIVE_DIR");
+        JSONObject land = new JSONObject(new String(Files.readAllBytes(Paths.get(live, "land.json")), StandardCharsets.UTF_8))
+                .getJSONObject("response").getJSONObject("body").getJSONObject("items").getJSONArray("item").getJSONObject(0);
+        JSONObject ta = new JSONObject(new String(Files.readAllBytes(Paths.get(live, "ta.json")), StandardCharsets.UTF_8))
+                .getJSONObject("response").getJSONObject("body").getJSONObject("items").getJSONArray("item").getJSONObject(0);
+        String today = java.time.LocalDate.now(KmaLogic.KST).format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+        Files.write(WeeklyRepository.file(app).toPath(), new JSONObject().put("tmFc", today + "0600").put("fetchedAt", System.currentTimeMillis())
+                .put("land", land).put("ta", ta).toString().getBytes(StandardCharsets.UTF_8));
+        Settings.get(app).edit().putBoolean("wallpaperEnabled", true).putInt("widgetOpacity", 85).putInt("code", 0).apply();
+        WidgetRenderer r = new WidgetRenderer(app);
+        Object[][] list = {{WidgetProvider.SMALL, "small", 180, 90}, {WidgetProvider.HOURS, "hours", 340, 105}, {WidgetProvider.DAYS, "days", 340, 105},
+                {WidgetProvider.CLOCK_NOW, "clock_now", 340, 105}, {WidgetProvider.CLOCK_HOURS, "clock_hours", 340, 200},
+                {WidgetProvider.CLOCK_DAYS, "clock_days", 340, 200}, {WidgetProvider.CLOCK_BOTH, "clock_both", 340, 290}};
+        for (Object[] o : list) {
+            Bitmap b = widgetImage(app, r, (Integer) o[0], (Integer) o[2], (Integer) o[3], 0x00000000, true);
+            Bitmap small = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * 0.62f), Math.round(b.getHeight() * 0.62f), true);
+            try (FileOutputStream f = new FileOutputStream(new File(out, "widget_preview_" + o[1] + ".png"))) {
+                small.compress(Bitmap.CompressFormat.PNG, 100, f);
+            }
+        }
+    }
+
+    /** One widget drawn through its real layout, with its list rows drawn where the lists are. */
+    private static Bitmap widgetImage(Application app, WidgetRenderer r, int kind, int wDp, int hDp, int backdrop, boolean fixedClock) throws Exception {
+        float d = app.getResources().getDisplayMetrics().density;
+        int w = Math.round(wDp * d);
+        int h = Math.round(hDp * d);
+        java.time.LocalDate today = java.time.LocalDate.now(KmaLogic.KST);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        b.eraseColor(backdrop);
+        Canvas c = new Canvas(b);
+        if (kind == WidgetProvider.SMALL) {
+            c.drawBitmap(r.render(WidgetRenderer.SMALL, w, h), 0, 0, null);
+            return b;
+        }
+        android.widget.RemoteViews rv = WidgetProvider.build(app, kind, 1, r, w, h);
+        android.app.Activity act = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+        android.widget.FrameLayout host = new android.widget.FrameLayout(act);
+        act.setContentView(host);
+        ShadowLooper.idleMainLooper();
+        View v = rv.apply(app, host);
+        host.addView(v);
+        if (fixedClock && host.findViewById(R.id.clock_time) != null) {
+            android.widget.TextClock time = host.findViewById(R.id.clock_time);
+            android.widget.TextClock date = host.findViewById(R.id.clock_date);
+            time.setFormat12Hour("'3:23'");
+            time.setFormat24Hour("'3:23'");
+            date.setFormat12Hour("'12월 1일 (화) 오후'");
+            date.setFormat24Hour("'12월 1일 (화) 오후'");
+        }
+        ShadowLooper.idleMainLooper();
+        host.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        host.layout(0, 0, w, h);
+        host.draw(c);
+        for (int li = 0; li < 2; li++) {
+            View list = host.findViewById(li == 0 ? R.id.widget_list : R.id.widget_list2);
+            if (list == null) {
+                continue;
+            }
+            android.widget.LinearLayout rows = new android.widget.LinearLayout(app);
+            rows.setOrientation(android.widget.LinearLayout.VERTICAL);
+            JSONObject forecast = ForecastRepository.load(app);
+            boolean days = kind == WidgetProvider.DAYS || kind == WidgetProvider.CLOCK_DAYS || li == 1;
+            if (days) {
+                for (WeeklyDays.Day[] row : WidgetRows.dayRows(WeeklyDays.build(forecast, WeeklyRepository.load(app), today))) {
+                    rows.addView(WidgetRows.dayRow(app, row, today).apply(app, rows));
+                }
+            } else {
+                String now = WidgetRows.nowStamp();
+                for (JSONObject[] row : WidgetRows.hourRows(forecast, now)) {
+                    rows.addView(WidgetRows.hourRow(app, row, now).apply(app, rows));
+                }
+            }
+            int lw = list.getWidth();
+            rows.measure(View.MeasureSpec.makeMeasureSpec(lw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            rows.layout(0, 0, lw, rows.getMeasuredHeight());
+            float top = 0;
+            for (View p = list; p != host; p = (View) p.getParent()) {
+                top += p.getTop();
+            }
+            c.save();
+            c.clipRect(0, top, w, top + list.getHeight());
+            c.translate(list.getLeft(), top);
+            rows.draw(c);
+            c.restore();
+        }
+        return b;
     }
 
     @Test

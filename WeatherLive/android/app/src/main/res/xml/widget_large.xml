@@ -9,6 +9,6 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_clock_rows"
-    android:previewImage="@drawable/app_icon"
+    android:previewImage="@drawable/widget_preview_clock_hours"
     android:description="@string/widget_large"
     android:widgetCategory="home_screen" />
