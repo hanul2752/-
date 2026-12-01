@@ -1,7 +1,7 @@
 {
-  "versionCode": 106,
-  "versionName": "1.0.5",
-  "apk": "WeatherLive-1.0.5.apk",
-  "sha256": "27869225458e5ac0f7be512534dbfc6d18acbaaa6ebf0febc08e9d5e0b0271eb",
-  "notes": "버전 표시를 1.0.5처럼 세 자리로"
+  "versionCode": 107,
+  "versionName": "1.0.6",
+  "apk": "WeatherLive-1.0.6.apk",
+  "sha256": "9d850ac946bdf09e2073587f83ded8a3ef953a105d8fc2e98949aa3782ea3fe3",
+  "notes": "글자 크게·굵게, 날씨라이브 버튼 이름 표시, 상세보기, 위젯 7칸, 구름→흐림"
 }

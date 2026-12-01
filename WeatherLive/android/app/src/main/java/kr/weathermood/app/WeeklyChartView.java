@@ -154,7 +154,7 @@ final class WeeklyChartView extends View {
     }
 
     private void draw(Canvas canvas, String s, float x, float y, float sp, int color) {
-        text.setTextSize(sp * getResources().getDisplayMetrics().scaledDensity);
+        text.setTextSize(sp * 1.12f * getResources().getDisplayMetrics().scaledDensity);
         text.setColor(color);
         canvas.drawText(s, x, y, text);
     }

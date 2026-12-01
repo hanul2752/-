@@ -161,7 +161,7 @@ final class FramePlayerView extends LinearLayout {
         controls.addView(seek, new LayoutParams(0, -2, 1.0f));
         label = new TextView(context);
         label.setTextColor(mutedColor);
-        label.setTextSize(13);
+        label.setTextSize(15);
         label.setPadding(Math.round(6 * d), 0, Math.round(6 * d), 0);
         controls.addView(label, new LayoutParams(-2, -2));
         addView(controls, new LayoutParams(-1, -2));

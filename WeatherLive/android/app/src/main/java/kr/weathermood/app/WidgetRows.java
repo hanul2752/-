@@ -21,15 +21,15 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Rows of six hours or six days for the scrolling widgets (drag up and down for the next row). */
+/** Rows of seven hours or seven days for the scrolling widgets (drag up and down for the next row). */
 final class WidgetRows {
-    static final int PER_ROW = 6;
+    static final int PER_ROW = 7;
     /** Hourly rows cover two days from now. */
-    static final int MAX_HOURS = 48;
-    private static final int[] LABEL = {R.id.c0_label, R.id.c1_label, R.id.c2_label, R.id.c3_label, R.id.c4_label, R.id.c5_label};
-    private static final int[] ICON = {R.id.c0_icon, R.id.c1_icon, R.id.c2_icon, R.id.c3_icon, R.id.c4_icon, R.id.c5_icon};
-    private static final int[] TEMP = {R.id.c0_temp, R.id.c1_temp, R.id.c2_temp, R.id.c3_temp, R.id.c4_temp, R.id.c5_temp};
-    private static final int[] POP = {R.id.c0_pop, R.id.c1_pop, R.id.c2_pop, R.id.c3_pop, R.id.c4_pop, R.id.c5_pop};
+    static final int MAX_HOURS = 49;
+    private static final int[] LABEL = {R.id.c0_label, R.id.c1_label, R.id.c2_label, R.id.c3_label, R.id.c4_label, R.id.c5_label, R.id.c6_label};
+    private static final int[] ICON = {R.id.c0_icon, R.id.c1_icon, R.id.c2_icon, R.id.c3_icon, R.id.c4_icon, R.id.c5_icon, R.id.c6_icon};
+    private static final int[] TEMP = {R.id.c0_temp, R.id.c1_temp, R.id.c2_temp, R.id.c3_temp, R.id.c4_temp, R.id.c5_temp, R.id.c6_temp};
+    private static final int[] POP = {R.id.c0_pop, R.id.c1_pop, R.id.c2_pop, R.id.c3_pop, R.id.c4_pop, R.id.c5_pop, R.id.c6_pop};
     private static final int RAIN = 0xFF8EC3F5;
     private static final int SOFT = 0xFFB9C6D3;
     private static final int GOLD = 0xFFE8D29A;

@@ -303,7 +303,7 @@ final class WindMapView extends View {
             step();
             drawTrails(canvas);
         }
-        text.setTextSize(11 * getResources().getDisplayMetrics().scaledDensity);
+        text.setTextSize(13 * getResources().getDisplayMetrics().scaledDensity);
         for (int i = 0; i < points.size(); i++) {
             double[] p = points.get(i);
             float x = map.x(p[0]);

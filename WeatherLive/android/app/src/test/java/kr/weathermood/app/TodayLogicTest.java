@@ -46,8 +46,9 @@ public class TodayLogicTest {
             hours.put(new JSONObject().put("t", t.plusHours(i).format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmm"))).put("TMP", 3));
         }
         java.util.List<JSONObject[]> rows = WidgetRows.hourRows(new JSONObject().put("hours", hours), "202612010500");
-        assertEquals(8, rows.size());
-        assertEquals("202612030400", rows.get(7)[5].getString("t"));
+        assertEquals(7, rows.size());
+        assertEquals(7, rows.get(0).length);
+        assertEquals("202612030500", rows.get(6)[6].getString("t"));
     }
 
     @Test

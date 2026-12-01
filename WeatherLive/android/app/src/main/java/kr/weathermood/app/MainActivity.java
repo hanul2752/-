@@ -300,8 +300,9 @@ public final class MainActivity extends Activity {
                 final String str = WeatherRules.EFFECTS[i6];
                 Button tile = new Button(this);
                 tile.setText(WeatherRules.NAMES[i6].replace("태양 ", "").replace("가을 ", ""));
+                tile.setMaxLines(1);
                 tile.setAllCaps(false);
-                tile.setTextSize(11.0f);
+                tile.setTextSize(13.0f);
                 tile.setStateListAnimator(null);
                 tile.setPadding(0, dp(8.0f), 0, dp(6.0f));
                 tile.setBackground(stateBg(0x24E8D29A, 0x00000000, GOLD, 0x1AFFFFFF, 14));
@@ -331,11 +332,11 @@ public final class MainActivity extends Activity {
         TextView widgetName = new TextView(this);
         widgetName.setText("위젯 배경 불투명도");
         widgetName.setTextColor(TEXT);
-        widgetName.setTextSize(14.0f);
+        widgetName.setTextSize(16.0f);
         widgetRow.addView(widgetName, new LinearLayout.LayoutParams(0, dp(34.0f), 1.0f));
         final TextView widgetLabel = new TextView(this);
         widgetLabel.setTextColor(GOLD);
-        widgetLabel.setTextSize(14.0f);
+        widgetLabel.setTextSize(16.0f);
         widgetLabel.setTypeface(Typeface.create("sans-serif-medium", 0));
         widgetRow.addView(widgetLabel);
         android.widget.SeekBar widgetBar = new android.widget.SeekBar(this);
@@ -915,12 +916,12 @@ public final class MainActivity extends Activity {
         TextView textView = new TextView(this);
         textView.setText(str);
         textView.setTextColor(TEXT);
-        textView.setTextSize(14.0f);
+        textView.setTextSize(16.0f);
         row.addView(textView, new LinearLayout.LayoutParams(0, dp(34.0f), 1.0f));
         final TextView textView2 = new TextView(this);
         textView2.setText(String.format(Locale.KOREA, "%d%%", Integer.valueOf(transparencyLevel)));
         textView2.setTextColor(ACCENT);
-        textView2.setTextSize(14.0f);
+        textView2.setTextSize(16.0f);
         textView2.setTypeface(Typeface.create("sans-serif-medium", 0));
         row.addView(textView2);
         SeekBar seekBar = new SeekBar(this);
@@ -980,7 +981,8 @@ public final class MainActivity extends Activity {
     private TextView text(String str, int i, int i2, LinearLayout linearLayout) {
         TextView textView = new TextView(this);
         textView.setText(str);
-        textView.setTextSize(i);
+        // Small text is raised for easy reading.
+        textView.setTextSize(i <= 13 ? i + 2 : i <= 15 ? i + 1 : i);
         textView.setTextColor(i2);
         textView.setPadding(0, dp(4.0f), 0, dp(4.0f));
         textView.setFontFeatureSettings("kern");
@@ -1033,7 +1035,7 @@ public final class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(13.0f);
+        b.setTextSize(15.0f);
         b.setStateListAnimator(null);
         b.setPadding(0, 0, 0, 0);
         b.setBackground(stateBg(GOLD, 0x00000000, 0, 0, 18));
@@ -1047,7 +1049,7 @@ public final class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(label);
         b.setAllCaps(false);
-        b.setTextSize(14.0f);
+        b.setTextSize(16.0f);
         b.setTextColor(TEXT);
         b.setGravity(8388627);
         b.setStateListAnimator(null);

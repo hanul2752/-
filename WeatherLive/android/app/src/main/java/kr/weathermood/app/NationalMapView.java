@@ -63,7 +63,7 @@ final class NationalMapView extends View {
             float top = pos[i][1] - ch / 2;
             rect.set(cx - cw / 2, top, cx + cw / 2, top + ch);
             canvas.drawRoundRect(rect, 8 * d, 8 * d, card);
-            text.setTextSize(12 * sp);
+            text.setTextSize(13 * sp);
             text.setColor(HourlyChartView.TEXT);
             canvas.drawText(c.optString("name"), cx, top + 15 * d * k, text);
             EffectIcon icon = icons.get(i);
@@ -71,7 +71,7 @@ final class NationalMapView extends View {
             int iconTop = Math.round(top + 19 * d * k);
             icon.setBounds(Math.round(cx - s / 2f), iconTop, Math.round(cx + s / 2f), iconTop + s);
             icon.draw(canvas);
-            text.setTextSize(14 * sp);
+            text.setTextSize(15 * sp);
             text.setColor(0xFFF0D9A0);
             canvas.drawText(c.has("temp") ? String.format(Locale.KOREA, "%.1f°", c.optDouble("temp")) : "-", cx, top + 59 * d * k, text);
         }

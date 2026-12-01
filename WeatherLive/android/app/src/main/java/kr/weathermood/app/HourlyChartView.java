@@ -164,7 +164,7 @@ final class HourlyChartView extends View {
     }
 
     private void draw(Canvas canvas, String s, float x, float y, float sp, int color, boolean bold) {
-        text.setTextSize(sp * getResources().getDisplayMetrics().scaledDensity);
+        text.setTextSize(sp * 1.12f * getResources().getDisplayMetrics().scaledDensity);
         text.setColor(color);
         text.setTypeface(bold ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
         canvas.drawText(s, x, y, text);

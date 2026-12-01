@@ -92,7 +92,7 @@ final class AirBarsView extends View {
             float top = r * ROW * d;
             double v = value(air, item.field);
             int g = grade(item, v);
-            text.setTextSize(15 * sp);
+            text.setTextSize(16 * sp);
             text.setColor(HourlyChartView.TEXT);
             text.setTextAlign(Paint.Align.LEFT);
             canvas.drawText(item.name, pad, top + 22 * d, text);
@@ -124,7 +124,7 @@ final class AirBarsView extends View {
                     canvas.drawRoundRect(rect, 3 * d, 3 * d, bar);
                 }
             }
-            text.setTextSize(11 * sp);
+            text.setTextSize(13 * sp);
             text.setColor(HourlyChartView.MUTED);
             text.setTextAlign(Paint.Align.CENTER);
             for (int s = 0; s < 3; s++) {

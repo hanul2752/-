@@ -35,7 +35,7 @@ public class ForecastActivity extends Activity {
     private static final String[] TABS = {"오늘", "주간", "전국", "대기", "영상"};
     private static final int[] TAB_ICONS = {NavIconView.TODAY, NavIconView.WEEK, NavIconView.MAP, NavIconView.AIR, NavIconView.MEDIA};
     private static final int GOLD = 0xFFE8D29A;
-    private static final int SOFT = 0xFFB9C6D3;
+    private static final int SOFT = 0xFFC9D4DF;
     private static final int RAIN = 0xFF7FB8F0;
     private static final int GLASS = 0xB8141E2C;
 
@@ -150,10 +150,20 @@ public class ForecastActivity extends Activity {
         middle.setPadding(dp(8), 0, dp(8), 0);
         middle.addView(pill, new LinearLayout.LayoutParams(-2, dp(40)));
         bar.addView(middle, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        FrameLayout menu = iconButton(NavIconView.MENU, TEXT, 0x14FFFFFF, "날씨라이브 설정");
-        menu.setTooltipText("날씨라이브 설정");
+        // Settings: a labelled pill so it reads as "날씨라이브" at a glance.
+        LinearLayout menu = new LinearLayout(this);
+        menu.setGravity(Gravity.CENTER_VERTICAL);
+        menu.setPadding(dp(12), 0, dp(14), 0);
+        menu.setBackground(round(0x14FFFFFF, 22));
+        menu.setClickable(true);
+        menu.setContentDescription("날씨라이브 설정");
+        menu.addView(new NavIconView(this, NavIconView.MENU, TEXT), new LinearLayout.LayoutParams(dp(18), dp(18)));
+        TextView menuText = text("날씨라이브", 14, TEXT);
+        menuText.setTypeface(Typeface.DEFAULT_BOLD);
+        menuText.setPadding(dp(6), 0, 0, 0);
+        menu.addView(menuText);
         menu.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
-        bar.addView(menu, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        bar.addView(menu, new LinearLayout.LayoutParams(-2, dp(44)));
         column.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         dots = new LinearLayout(this);
         dots.setGravity(Gravity.CENTER);
@@ -193,7 +203,8 @@ public class ForecastActivity extends Activity {
             item.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
             TextView label = new TextView(this);
             label.setText(TABS[i]);
-            label.setTextSize(11);
+            label.setTextSize(13);
+            label.setTypeface(Typeface.DEFAULT_BOLD);
             label.setGravity(Gravity.CENTER);
             label.setPadding(0, dp(2), 0, 0);
             item.addView(label, new LinearLayout.LayoutParams(-2, -2));
@@ -506,7 +517,7 @@ public class ForecastActivity extends Activity {
             final int index = i;
             TextView b = new TextView(this);
             b.setText(names[i]);
-            b.setTextSize(14);
+            b.setTextSize(16);
             b.setGravity(Gravity.CENTER);
             b.setTextColor(i == media ? 0xFF0E1622 : 0xFFB9C6D3);
             b.setTypeface(i == media ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
@@ -950,7 +961,8 @@ public class ForecastActivity extends Activity {
     private TextView chip(String s, int fg, int bg) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(13);
+        t.setTextSize(15);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setTextColor(fg);
         t.setPadding(dp(12), dp(6), dp(12), dp(6));
         t.setBackground(round(bg, 14));
@@ -1087,7 +1099,7 @@ public class ForecastActivity extends Activity {
             LinearLayout head = new LinearLayout(this);
             head.setPadding(dp(4), 0, dp(4), dp(10));
             head.addView(text(TodayLogic.summary(hours, nowStamp), 13, SOFT), new LinearLayout.LayoutParams(0, -2, 1.0f));
-            TextView more = text("자세히", 13, GOLD);
+            TextView more = text("상세보기", 13, GOLD);
             more.setOnClickListener(v -> showHourlyTable(forecast));
             more.setPadding(dp(8), 0, 0, 0);
             head.addView(more);
@@ -1123,7 +1135,7 @@ public class ForecastActivity extends Activity {
                 popText.setPadding(0, dp(4), 0, 0);
                 col.addView(popText);
                 col.addView(ctext(TodayLogic.amount(h), 11, SOFT));
-                strip.addView(col, new LinearLayout.LayoutParams(dp(54), -2));
+                strip.addView(col, new LinearLayout.LayoutParams(dp(60), -2));
                 count++;
             }
             hs.addView(strip);
@@ -1245,7 +1257,7 @@ public class ForecastActivity extends Activity {
         chart.setHours(forecast.optJSONArray("hours"), nowStamp, KmaLogic.date(n));
         hs.addView(chart);
         row.addView(hs, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("시간별 자세히").setView(row)
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("시간별 상세보기").setView(row)
                 .setPositiveButton("닫기", null).show();
     }
 
@@ -1305,10 +1317,14 @@ public class ForecastActivity extends Activity {
         return box;
     }
 
+    /** Text sized for easy reading: small sizes are raised and set in medium weight. */
     private TextView text(String s, int sp, int color) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(sp);
+        t.setTextSize(sp <= 18 ? sp + 2 : sp);
+        if (sp <= 18) {
+            t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        }
         t.setTextColor(color);
         t.setShadowLayer(dp(3), 0, dp(1), Color.argb(140, 0, 0, 0));
         return t;
