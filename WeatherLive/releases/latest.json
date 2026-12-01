@@ -1,7 +1,7 @@
 {
-  "versionCode": 108,
-  "versionName": "1.0.7",
-  "apk": "WeatherLive-1.0.7.apk",
-  "sha256": "16d25cb7bf8248e2022f7971422a2f68b56b186d13fe9d47688fdd0eac0f1dea",
-  "notes": "효과 이름 변경, 미세먼지 나쁨 배경 물들임, 글자 크기 설정, 자외선 없음 이유 표시"
+  "versionCode": 109,
+  "versionName": "1.0.8",
+  "apk": "WeatherLive-1.0.8.apk",
+  "sha256": "db82378f7de51b1fa55d5ea6a969d943d724fe511d0d83e3ba52f1dcb14affdc",
+  "notes": "미세먼지 화면 물들임 제거(칩 색만 등급별)"
 }

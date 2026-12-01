@@ -47,7 +47,6 @@ public class ForecastActivity extends Activity {
     private final NavIconView[] tabIcons = new NavIconView[TABS.length];
     private final TextView[] tabLabels = new TextView[TABS.length];
     private LinearLayout dots;
-    private View airTint;
     private int tab;
     /** 0 radar, 1 satellite. */
     private int media;
@@ -114,9 +113,6 @@ public class ForecastActivity extends Activity {
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{-16051680, -15456717, -16051680}));
         effects = new EffectsView(this);
         root.addView(effects, new FrameLayout.LayoutParams(-1, -1));
-        // Air quality tint: a soft glow from the top on bad (yellow) and very bad (red) days.
-        airTint = new View(this);
-        root.addView(airTint, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -315,7 +311,6 @@ public class ForecastActivity extends Activity {
             tabLabels[i].setTextColor(c);
         }
         renderDots();
-        renderAirTint();
         for (TextView l : tabLabels) {
             l.setTextSize(11 + 2 * Settings.textStep(prefs));
         }
@@ -812,18 +807,6 @@ public class ForecastActivity extends Activity {
         ForecastRepository.refresh(this, p, force);
         WeeklyRepository.refresh(this, p, force);
         AirRepository.refresh(this, p, force);
-    }
-
-    private void renderAirTint() {
-        Places.Place p = Places.active(this);
-        JSONObject data = p == null ? null : AirRepository.load(this, p);
-        int grade = airGrade(data == null ? null : data.optJSONObject("air"));
-        if (grade < 2) {
-            airTint.setBackground(null);
-            return;
-        }
-        int top = grade == 2 ? 0x40F5C242 : 0x55E5534B;
-        airTint.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, (top & 0x00FFFFFF) | 0x14000000, 0x00000000}));
     }
 
     /** Why there is no UV number: still loading, not connected, or night. */
