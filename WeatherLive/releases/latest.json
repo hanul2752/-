@@ -1,7 +1,7 @@
 {
-  "versionCode": 95,
-  "versionName": "0.94",
-  "apk": "WeatherLive-0.94.apk",
-  "sha256": "3a04810c629e4bb46814618dacbd6e7be6918ee151f4309a1ae0a1c40c24821c",
-  "notes": "위젯 6종(시계·시간별·주간), 위아래로 넘겨 더 보기, 미세먼지 표시"
+  "versionCode": 96,
+  "versionName": "0.95",
+  "apk": "WeatherLive-0.95.apk",
+  "sha256": "00831e41157731d9e23df353a956fc404ded0c2368d757c4f732254c7930c08d",
+  "notes": "설정에서 위젯 배경 불투명도 조절"
 }

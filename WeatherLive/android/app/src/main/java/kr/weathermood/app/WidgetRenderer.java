@@ -118,28 +118,37 @@ final class WidgetRenderer {
         return bmp;
     }
 
+    /** Widget background opacity in percent (setting "widgetOpacity"; 60 by default). */
+    static int opacity(SharedPreferences prefs) {
+        return Math.max(0, Math.min(100, prefs.getInt("widgetOpacity", 60)));
+    }
+
     private void drawBackground(Canvas c, int w, int h) {
         float r = 22 * d;
         Path clip = new Path();
         clip.addRoundRect(0, 0, w, h, r, r, Path.Direction.CW);
         c.save();
         c.clipPath(clip);
+        int alpha = Math.round(opacity(prefs) * 2.55f);
         Paint bg = new Paint();
         if (wallpaperEffect(prefs)) {
             // The wallpaper already shows the effect: a see-through glass card lets it continue behind the widget.
-            bg.setColor(0x990E1622);
+            bg.setColor((alpha << 24) | 0x0E1622);
             c.drawRect(0, 0, w, h, bg);
             Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
             edge.setStyle(Paint.Style.STROKE);
             edge.setStrokeWidth(Math.max(1, d));
-            edge.setColor(0x1FFFFFFF);
+            edge.setColor(Math.min(0x1F, alpha / 5) << 24 | 0xFFFFFF);
             c.drawRoundRect(d / 2, d / 2, w - d / 2, h - d / 2, r, r, edge);
         } else {
+            // Effect drawn inside the widget; the whole picture follows the opacity setting.
+            c.saveLayerAlpha(0, 0, w, h, alpha);
             bg.setShader(new LinearGradient(0, 0, 0, h, 0xFF1A2B40, 0xFF0E1622, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, bg);
             drawEffect(c, w, h);
             bg.setShader(new LinearGradient(0, 0, w, 0, 0x990B111A, 0x400B111A, Shader.TileMode.CLAMP));
             c.drawRect(0, 0, w, h, bg);
+            c.restore();
         }
         c.restore();
     }

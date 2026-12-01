@@ -19,6 +19,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFB9C6D3"
             android:textSize="11sp" />
 
@@ -35,6 +38,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
             android:textSize="13sp" />
 
@@ -43,6 +49,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
             android:textSize="10sp" />
     </LinearLayout>
@@ -59,6 +68,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFB9C6D3"
             android:textSize="11sp" />
 
@@ -75,6 +87,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
             android:textSize="13sp" />
 
@@ -83,6 +98,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
             android:textSize="10sp" />
     </LinearLayout>
@@ -99,6 +117,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFB9C6D3"
             android:textSize="11sp" />
 
@@ -115,6 +136,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
             android:textSize="13sp" />
 
@@ -123,6 +147,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
             android:textSize="10sp" />
     </LinearLayout>
@@ -139,6 +166,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFB9C6D3"
             android:textSize="11sp" />
 
@@ -155,6 +185,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
             android:textSize="13sp" />
 
@@ -163,6 +196,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
             android:textSize="10sp" />
     </LinearLayout>
@@ -179,6 +215,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFB9C6D3"
             android:textSize="11sp" />
 
@@ -195,6 +234,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
             android:textSize="13sp" />
 
@@ -203,6 +245,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
             android:textSize="10sp" />
     </LinearLayout>
@@ -219,6 +264,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFB9C6D3"
             android:textSize="11sp" />
 
@@ -235,6 +283,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
             android:textSize="13sp" />
 
@@ -243,6 +294,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:maxLines="1"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
             android:textSize="10sp" />
     </LinearLayout>

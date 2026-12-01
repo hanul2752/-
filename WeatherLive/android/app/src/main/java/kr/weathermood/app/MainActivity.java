@@ -322,6 +322,33 @@ public final class MainActivity extends Activity {
             i2 = 18;
         }
         space(this.content, 16);
+        LinearLayout widgetCard = card(this.content);
+        text("위젯", i2, TEXT, widgetCard);
+        final TextView widgetLabel = text("", 12, MUTED, widgetCard);
+        android.widget.SeekBar widgetBar = new android.widget.SeekBar(this);
+        widgetBar.setMax(100);
+        widgetBar.setProgress(WidgetRenderer.opacity(this.prefs));
+        widgetLabel.setText("배경 불투명도 " + widgetBar.getProgress() + "% · 0%는 완전히 투명");
+        widgetBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
+                widgetLabel.setText("배경 불투명도 " + value + "% · 0%는 완전히 투명");
+                if (fromUser) {
+                    MainActivity.this.prefs.edit().putInt("widgetOpacity", value).apply();
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar bar) {
+                WidgetProvider.updateAll(MainActivity.this);
+            }
+        });
+        widgetCard.addView(widgetBar, new LinearLayout.LayoutParams(-1, -2));
+        space(this.content, 16);
         LinearLayout card3 = card(this.content);
         text("지금의 날씨", i2, TEXT, card3);
         this.status = text("", 12, MUTED, card3);

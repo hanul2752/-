@@ -33,6 +33,9 @@
             android:paddingStart="14dp"
             android:paddingEnd="16dp"
             android:paddingBottom="5dp"
+            android:shadowColor="#99000000"
+            android:shadowDy="1"
+            android:shadowRadius="3"
             android:textColor="#FFB9C6D3"
             android:textSize="10sp" />
     </LinearLayout>

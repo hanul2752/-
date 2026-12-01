@@ -168,7 +168,7 @@ public class RenderPreviewTest {
     public void renderWidgetKinds() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
         Application app = seed("rain");
-        Settings.get(app).edit().putBoolean("wallpaperEnabled", true).apply();
+        Settings.get(app).edit().putBoolean("wallpaperEnabled", true).putInt("widgetOpacity", Integer.parseInt(System.getenv().getOrDefault("OPACITY", "60"))).apply();
         WidgetRenderer r = new WidgetRenderer(app);
         float d = app.getResources().getDisplayMetrics().density;
         int[] kinds = {WidgetProvider.CLOCK_NOW, WidgetProvider.HOURS, WidgetProvider.DAYS, WidgetProvider.CLOCK_HOURS, WidgetProvider.CLOCK_DAYS};
