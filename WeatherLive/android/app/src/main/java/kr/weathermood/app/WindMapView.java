@@ -121,6 +121,7 @@ final class WindMapView extends View {
                 gv[j * gw + i] = (float) uv[1];
             }
         }
+        spacing = 3.2f * d;
         int n = Math.round(Math.min(520, getWidth() * getHeight() / (850 * d * d)));
         px = new float[n];
         py = new float[n];
@@ -150,7 +151,9 @@ final class WindMapView extends View {
         len[k] = 0;
     }
 
-    private static final int TAIL = 40;
+    private static final int TAIL = 34;
+    /** Distance between recorded tail points. */
+    private float spacing;
     private static final int[] COLORS = {0xFFBFD9FF, 0xFF7FE0C8, 0xFFF0E06A, 0xFFF59A4A, 0xFFF0545A};
     private int[] life;
     /** Last TAIL positions per particle (ring buffer), newest at head. */
@@ -191,7 +194,7 @@ final class WindMapView extends View {
         for (int p = 0; p < px.length; p++) {
             if (age[p] > life[p] || px[p] < -20 || py[p] < -20 || px[p] > getWidth() + 20 || py[p] > getHeight() + 20) {
                 // Ending: the tail retracts into the head, then the particle starts again elsewhere.
-                len[p] -= 2;
+                len[p] -= 1;
                 if (len[p] <= 1) {
                     respawn(p);
                 }
@@ -199,13 +202,20 @@ final class WindMapView extends View {
             }
             age[p]++;
             wind(px[p], py[p], uvTmp);
-            px[p] += uvTmp[0] * k;
-            py[p] -= uvTmp[1] * k;
-            speed[p] = (float) Math.hypot(uvTmp[0], uvTmp[1]);
-            head[p] = (head[p] + 1) % TAIL;
+            float sp = (float) Math.hypot(uvTmp[0], uvTmp[1]);
+            speed[p] = sp;
+            // Light air still drifts visibly; direction always follows the field.
+            float boost = sp > 0.01f ? Math.max(sp, 1.6f) / sp : 0;
+            px[p] += uvTmp[0] * k * boost;
+            py[p] -= uvTmp[1] * k * boost;
+            // Tail points are spaced by distance, not by frame, so slow wind keeps a long tail.
+            int prev = (head[p] - 1 + TAIL) % TAIL;
+            if (len[p] < 2 || Math.hypot(px[p] - hist[p][prev * 2], py[p] - hist[p][prev * 2 + 1]) >= spacing) {
+                head[p] = (head[p] + 1) % TAIL;
+                len[p] = Math.min(TAIL, len[p] + 1);
+            }
             hist[p][head[p] * 2] = px[p];
             hist[p][head[p] * 2 + 1] = py[p];
-            len[p] = Math.min(TAIL, len[p] + 1);
         }
     }
 
@@ -267,7 +277,7 @@ final class WindMapView extends View {
             }
         }
         line.setStrokeCap(Paint.Cap.ROUND);
-        line.setStrokeWidth(3.2f * d);
+        line.setStrokeWidth(2.4f * d);
         for (int c = 0; c < COLORS.length; c++) {
             if (tipCounts[c] > 0) {
                 line.setColor(blendWhite(COLORS[c]));

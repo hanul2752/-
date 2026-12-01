@@ -1,7 +1,7 @@
 {
-  "versionCode": 93,
-  "versionName": "0.92",
-  "apk": "WeatherLive-0.92.apk",
-  "sha256": "d10f21be2b19f6b5b551395fed7df9b0eb260551d53607e9a05f1b76eddce4a6",
-  "notes": "지도 확대: 제주·울릉도를 가깝게 배치"
+  "versionCode": 94,
+  "versionName": "0.93",
+  "apk": "WeatherLive-0.93.apk",
+  "sha256": "819271c418b61ef522c625457149d7065956cc8f3df7e7eaf8224cb7459351fc",
+  "notes": "바람 지도: 약한 바람에서도 긴 꼬리"
 }
