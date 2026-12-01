@@ -109,11 +109,22 @@ final class WidgetRenderer {
         c.save();
         c.clipPath(clip);
         Paint bg = new Paint();
-        bg.setShader(new LinearGradient(0, 0, 0, h, 0xFF1A2B40, 0xFF0E1622, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h, bg);
-        drawEffect(c, w, h);
-        bg.setShader(new LinearGradient(0, 0, w, 0, 0x990B111A, 0x400B111A, Shader.TileMode.CLAMP));
-        c.drawRect(0, 0, w, h, bg);
+        if (wallpaperEffect(prefs)) {
+            // The wallpaper already shows the effect: a see-through glass card lets it continue behind the widget.
+            bg.setColor(0x990E1622);
+            c.drawRect(0, 0, w, h, bg);
+            Paint edge = new Paint(Paint.ANTI_ALIAS_FLAG);
+            edge.setStyle(Paint.Style.STROKE);
+            edge.setStrokeWidth(Math.max(1, d));
+            edge.setColor(0x1FFFFFFF);
+            c.drawRoundRect(d / 2, d / 2, w - d / 2, h - d / 2, r, r, edge);
+        } else {
+            bg.setShader(new LinearGradient(0, 0, 0, h, 0xFF1A2B40, 0xFF0E1622, Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, h, bg);
+            drawEffect(c, w, h);
+            bg.setShader(new LinearGradient(0, 0, w, 0, 0x990B111A, 0x400B111A, Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, h, bg);
+        }
         c.restore();
         Data x = data();
         if (kind == LARGE) {
@@ -130,6 +141,11 @@ final class WidgetRenderer {
             drawRow(c, x, 0, 0, w, h, kind == MEDIUM);
         }
         return bmp;
+    }
+
+    /** True when the live wallpaper or the home screen overlay already draws the effect. */
+    static boolean wallpaperEffect(SharedPreferences prefs) {
+        return prefs.getBoolean("wallpaperEnabled", false) || prefs.getBoolean("overlayEnabled", false);
     }
 
     /** A still frame of the app's current background effect, after letting particles spread. */

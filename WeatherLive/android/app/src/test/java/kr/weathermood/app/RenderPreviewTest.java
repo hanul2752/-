@@ -69,6 +69,49 @@ public class RenderPreviewTest {
         save(r.render(WidgetRenderer.SMALL, Math.round(170 * d), Math.round(90 * d)), "widget_small.png");
         save(r.render(WidgetRenderer.MEDIUM, Math.round(360 * d), Math.round(90 * d)), "widget_medium.png");
         save(r.render(WidgetRenderer.LARGE, Math.round(360 * d), Math.round(190 * d)), "widget_large.png");
+        Settings.get(app).edit().putBoolean("wallpaperEnabled", true).apply();
+        save(r.render(WidgetRenderer.LARGE, Math.round(360 * d), Math.round(190 * d)), "widget_large_glass.png");
+    }
+
+    @Test
+    public void renderMedia() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
+        Application app = seed("sun");
+        org.robolectric.Shadows.shadowOf(app).grantPermissions("android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION");
+        ForecastActivity a = Robolectric.buildActivity(ForecastActivity.class).setup().get();
+        ViewGroupClick.click(a.getWindow().getDecorView(), "영상");
+        ShadowLooper.idleMainLooper();
+        shot(a, "media.png");
+    }
+
+    private static void shot(ForecastActivity a, String name) throws Exception {
+        View root = a.getWindow().getDecorView();
+        int w = root.getResources().getDisplayMetrics().widthPixels;
+        int h = root.getResources().getDisplayMetrics().heightPixels;
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(b));
+        save(b, name);
+    }
+
+    /** Clicks the first view whose content description is the given text. */
+    static final class ViewGroupClick {
+        static boolean click(View v, String desc) {
+            if (desc.contentEquals(v.getContentDescription() == null ? "" : v.getContentDescription())) {
+                v.performClick();
+                return true;
+            }
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) {
+                    if (click(g.getChildAt(i), desc)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
     }
 
     @Test

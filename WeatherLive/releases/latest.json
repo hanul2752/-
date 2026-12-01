@@ -1,7 +1,7 @@
 {
-  "versionCode": 90,
-  "versionName": "0.89",
-  "apk": "WeatherLive-0.89.apk",
-  "sha256": "e773bf1fda53596de34527964c65e85370823891abe29ccbe1727cc62c748987",
-  "notes": "홈 화면 위젯 3종(2×1, 4×1, 4×2) 추가, 오늘 화면 가운데 정렬"
+  "versionCode": 91,
+  "versionName": "0.90",
+  "apk": "WeatherLive-0.90.apk",
+  "sha256": "6b90387e67a7647ed9347669ac9ee9cc22d36b2869d4880033a316ac00df25b2",
+  "notes": "위젯이 배경화면 효과와 이어지는 유리 카드로, 영상 탭 버튼 새 디자인"
 }

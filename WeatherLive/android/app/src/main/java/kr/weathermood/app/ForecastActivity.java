@@ -494,25 +494,36 @@ public class ForecastActivity extends Activity {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(12), dp(8), dp(12), dp(12));
+        // Segmented pill: the selected item is gold, like the bottom menu.
         LinearLayout switcher = new LinearLayout(this);
+        GradientDrawable sw = round(0xE6141E2C, 22);
+        sw.setStroke(dp(1), 0x1AFFFFFF);
+        switcher.setBackground(sw);
+        switcher.setPadding(dp(4), dp(4), dp(4), dp(4));
         String[] names = {"레이더", "위성", "낙뢰", "바람"};
         for (int i = 0; i < names.length; i++) {
             final int index = i;
-            Button b = button(names[i]);
+            TextView b = new TextView(this);
+            b.setText(names[i]);
             b.setTextSize(14);
-            b.setActivated(i == media);
-            b.setTextColor(i == media ? TEXT : MUTED);
+            b.setGravity(Gravity.CENTER);
+            b.setTextColor(i == media ? 0xFF0E1622 : 0xFFB9C6D3);
+            b.setTypeface(i == media ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
+            if (i == media) {
+                b.setBackground(round(GOLD, 18));
+            }
+            b.setClickable(true);
             b.setOnClickListener(v -> {
                 if (media != index) {
                     media = index;
                     render();
                 }
             });
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(40), 1.0f);
-            lp.setMargins(dp(4), 0, dp(4), dp(8));
-            switcher.addView(b, lp);
+            switcher.addView(b, new LinearLayout.LayoutParams(0, dp(36), 1.0f));
         }
-        content.addView(switcher, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams swLp = new LinearLayout.LayoutParams(-1, -2);
+        swLp.bottomMargin = dp(10);
+        content.addView(switcher, swLp);
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
