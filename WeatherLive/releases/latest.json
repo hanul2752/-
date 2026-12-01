@@ -1,7 +1,7 @@
 {
-  "versionCode": 102,
-  "versionName": "1.01",
-  "apk": "WeatherLive-1.01.apk",
-  "sha256": "74ede372b146fc43fbc5f432205b2a867a658b9af27c6a48df067c710db2a649",
-  "notes": "날씨라이브 설정 화면 새 디자인"
+  "versionCode": 103,
+  "versionName": "1.02",
+  "apk": "WeatherLive-1.02.apk",
+  "sha256": "03b91e5956db52610d79ede417347b36bfbdb17a94b875b62c2f02d5e3bce367",
+  "notes": "설정 설명 문구 한 줄로"
 }

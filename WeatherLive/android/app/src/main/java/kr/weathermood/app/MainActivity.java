@@ -210,7 +210,7 @@ public final class MainActivity extends Activity {
         powerText.setOrientation(1);
         power.addView(powerText, new LinearLayout.LayoutParams(0, -2, 1.0f));
         text("날씨라이브 효과", 15, TEXT, powerText).setTypeface(Typeface.create("sans-serif-medium", 0));
-        text("홈·잠금화면에서 날씨에 따라 효과가 자동으로 바뀌어요", 12, MUTED, powerText);
+        text("홈·잠금화면에 날씨에 따라 효과가 자동으로 바뀌어요", 12, MUTED, powerText);
         Button button4 = new Button(this);
         button4.setAllCaps(false);
         button4.setTextSize(12.0f);
