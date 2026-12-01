@@ -1,7 +1,7 @@
 {
-  "versionCode": 109,
-  "versionName": "1.0.8",
-  "apk": "WeatherLive-1.0.8.apk",
-  "sha256": "db82378f7de51b1fa55d5ea6a969d943d724fe511d0d83e3ba52f1dcb14affdc",
-  "notes": "미세먼지 화면 물들임 제거(칩 색만 등급별)"
+  "versionCode": 110,
+  "versionName": "1.0.9",
+  "apk": "WeatherLive-1.0.9.apk",
+  "sha256": "6578258977bf995b68c3ce3cf1687c3949ed7d89ad5e64c2b7a25db15f0318af",
+  "notes": "설정 메뉴(앱 설정·날씨라이브 탭), 글자 크기 작게 추가"
 }

@@ -145,6 +145,21 @@ public class RenderPreviewTest {
         save(b, name);
     }
 
+    private static boolean clickText(View v, String text) {
+        if (v instanceof android.widget.TextView && text.contentEquals(((android.widget.TextView) v).getText())) {
+            v.performClick();
+            return true;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) {
+                if (clickText(((android.view.ViewGroup) v).getChildAt(i), text)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** Clicks the first view whose content description is the given text. */
     static final class ViewGroupClick {
         static boolean click(View v, String desc) {
@@ -306,6 +321,10 @@ public class RenderPreviewTest {
         org.robolectric.Shadows.shadowOf(app).grantPermissions("android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION");
         MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
         ShadowLooper.idleMainLooper();
+        if (System.getenv("LIVE_TAB") != null) {
+            clickText(a.getWindow().getDecorView(), "날씨라이브");
+            ShadowLooper.idleMainLooper();
+        }
         View root = a.getWindow().getDecorView();
         int w = root.getResources().getDisplayMetrics().widthPixels;
         int h = 9000;

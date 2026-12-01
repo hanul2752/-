@@ -74,6 +74,7 @@ public final class MainActivity extends Activity {
     private Button randomMode;
     private TextView refreshInfo;
     private TextView keyStatus;
+    private boolean liveTabShown;
     private Runnable releaseBackCallback;
     private TextView status;
     private TextView summary;
@@ -188,7 +189,7 @@ public final class MainActivity extends Activity {
         });
         header.addView(back, new LinearLayout.LayoutParams(dp(44.0f), dp(44.0f)));
         TextView title = new TextView(this);
-        title.setText("날씨라이브 설정");
+        title.setText("설정");
         title.setTextSize(17.0f);
         title.setTextColor(TEXT);
         title.setGravity(17);
@@ -202,8 +203,145 @@ public final class MainActivity extends Activity {
         header.addView(version, new LinearLayout.LayoutParams(dp(44.0f), -2));
         space(this.content, 14);
 
+        // Tabs: 앱 설정 first, then 날씨라이브 (the live effects).
+        LinearLayout tabs = row(this.content);
+        tabs.setBackground(round(0x0FFFFFFF, 22));
+        tabs.setPadding(dp(4.0f), dp(4.0f), dp(4.0f), dp(4.0f));
+        final Button appTab = segment("앱 설정", tabs);
+        final Button liveTab = segment("날씨라이브", tabs);
+        space(this.content, 14);
+        final LinearLayout appPage = new LinearLayout(this);
+        appPage.setOrientation(1);
+        this.content.addView(appPage, new LinearLayout.LayoutParams(-1, -2));
+        final LinearLayout livePage = new LinearLayout(this);
+        livePage.setOrientation(1);
+        this.content.addView(livePage, new LinearLayout.LayoutParams(-1, -2));
+        final boolean startLive = bundle != null && bundle.getBoolean("liveTab", false);
+        this.liveTabShown = startLive;
+        appTab.setActivated(!startLive);
+        liveTab.setActivated(startLive);
+        appPage.setVisibility(startLive ? 8 : 0);
+        livePage.setVisibility(startLive ? 0 : 8);
+        View.OnClickListener tabClick = new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                boolean live = view == liveTab;
+                MainActivity.this.liveTabShown = live;
+                appTab.setActivated(!live);
+                liveTab.setActivated(live);
+                appPage.setVisibility(live ? 8 : 0);
+                livePage.setVisibility(live ? 0 : 8);
+            }
+        };
+        appTab.setOnClickListener(tabClick);
+        liveTab.setOnClickListener(tabClick);
+
+        // ---- 앱 설정 ----
+        // Text size for this app: 작게 / 보통 / 크게 / 아주 크게 (steps -1..2).
+        LinearLayout sizeCard = card(appPage);
+        text("글자 크기", 13, MUTED, sizeCard);
+        LinearLayout sizes = row(sizeCard);
+        sizes.setBackground(round(0x0FFFFFFF, 22));
+        sizes.setPadding(dp(4.0f), dp(4.0f), dp(4.0f), dp(4.0f));
+        String[] sizeNames = {"작게", "보통", "크게", "아주 크게"};
+        for (int k = 0; k < sizeNames.length; k++) {
+            final int step = k - 1;
+            Button b = segment(sizeNames[k], sizes);
+            b.setActivated(Settings.textStep(this.prefs) == step);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    if (Settings.textStep(MainActivity.this.prefs) != step) {
+                        MainActivity.this.prefs.edit().putInt("textStep", step).apply();
+                        MainActivity.this.recreate();
+                    }
+                }
+            });
+        }
+        space(appPage, 12);
+
+        // Widget.
+        LinearLayout widgetCard = card(appPage);
+        text("위젯", 13, MUTED, widgetCard);
+        LinearLayout widgetRow = row(widgetCard);
+        TextView widgetName = new TextView(this);
+        widgetName.setText("위젯 배경 불투명도");
+        widgetName.setTextColor(TEXT);
+        widgetName.setTextSize(16.0f);
+        widgetRow.addView(widgetName, new LinearLayout.LayoutParams(0, dp(34.0f), 1.0f));
+        final TextView widgetLabel = new TextView(this);
+        widgetLabel.setTextColor(GOLD);
+        widgetLabel.setTextSize(16.0f);
+        widgetLabel.setTypeface(Typeface.create("sans-serif-medium", 0));
+        widgetRow.addView(widgetLabel);
+        android.widget.SeekBar widgetBar = new android.widget.SeekBar(this);
+        widgetBar.setMax(100);
+        widgetBar.setProgress(WidgetRenderer.opacity(this.prefs));
+        widgetBar.setContentDescription("위젯 배경 불투명도");
+        widgetBar.setProgressTintList(ColorStateList.valueOf(GOLD));
+        widgetBar.setThumbTintList(ColorStateList.valueOf(GOLD));
+        widgetBar.setProgressBackgroundTintList(ColorStateList.valueOf(-13352106));
+        widgetLabel.setText(WidgetRenderer.opacity(this.prefs) + "%");
+        widgetBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
+                widgetLabel.setText(value + "%");
+                if (fromUser) {
+                    MainActivity.this.prefs.edit().putInt("widgetOpacity", value).apply();
+                }
+            }
+
+            @Override
+            public void onStartTrackingTouch(android.widget.SeekBar bar) {
+            }
+
+            @Override
+            public void onStopTrackingTouch(android.widget.SeekBar bar) {
+                WidgetProvider.updateAll(MainActivity.this);
+            }
+        });
+        widgetCard.addView(widgetBar, new LinearLayout.LayoutParams(-1, dp(44.0f)));
+        text("0%에서도 배경이 살짝 보여요.", 11, MUTED, widgetCard);
+        space(appPage, 12);
+
+
+        // Weather data and keys.
+        LinearLayout card3 = card(appPage);
+        text("지금의 날씨", 13, MUTED, card3);
+        this.status = text("", 13, TEXT, card3);
+        this.locationStatus = text("", 12, MUTED, card3);
+        this.refreshInfo = text("", 12, MUTED, card3);
+        this.keyStatus = text("", 12, TEXT, card3);
+        space(card3, 6);
+        if (!WeatherRepository.usesRelay()) {
+            divider(card3);
+            Button button6 = listRow("인증키 등록", card3);
+            this.keyLamp = button6;
+            button6.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    MainActivity.this.m14lambda$12$krweathermoodappMainActivity(view);
+                }
+            });
+        }
+        divider(card3);
+        listRow("위치·날씨 새로고침", card3).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                MainActivity.this.m26lambda$6$krweathermoodappMainActivity(view);
+            }
+        });
+        divider(card3);
+        listRow("권한·개인정보 안내", card3).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                MainActivity.this.m15lambda$13$krweathermoodappMainActivity(view);
+            }
+        });
+
+        // ---- 날씨라이브 ----
         // On/off.
-        LinearLayout power = card(this.content);
+        LinearLayout power = card(livePage);
         power.setOrientation(0);
         power.setGravity(16);
         LinearLayout powerText = new LinearLayout(this);
@@ -232,13 +370,13 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams powerLp = new LinearLayout.LayoutParams(dp(64.0f), dp(32.0f));
         powerLp.setMargins(dp(10.0f), 0, 0, 0);
         power.addView(button4, powerLp);
-        space(this.content, 12);
+        space(livePage, 12);
 
         // Live preview.
         FrameLayout frameLayout = new FrameLayout(this);
         frameLayout.setBackground(round(-14664376, 20));
         frameLayout.setClipToOutline(true);
-        this.content.addView(frameLayout, new LinearLayout.LayoutParams(-1, dp(170.0f)));
+        livePage.addView(frameLayout, new LinearLayout.LayoutParams(-1, dp(170.0f)));
         this.previewPhoto = new ImageView(this);
         this.previewPhoto.setScaleType(ImageView.ScaleType.MATRIX);
         frameLayout.addView(this.previewPhoto, new FrameLayout.LayoutParams(-1, -1));
@@ -259,10 +397,10 @@ public final class MainActivity extends Activity {
         this.summary = text("", 18, TEXT, linearLayout3);
         this.summary.setTypeface(Typeface.create("sans-serif-medium", 0));
         this.summary.setShadowLayer(dp(3.0f), 0.0f, dp(1.0f), -16777216);
-        space(this.content, 12);
+        space(livePage, 12);
 
         // Effect choice: mode segments and the effect tiles.
-        LinearLayout card2 = card(this.content);
+        LinearLayout card2 = card(livePage);
         text("효과 고르기", 13, MUTED, card2);
         LinearLayout segments = row(card2);
         segments.setBackground(round(0x0FFFFFFF, 22));
@@ -324,79 +462,18 @@ public final class MainActivity extends Activity {
                 row4.addView(tile, tlp);
             }
         }
-        space(this.content, 12);
-
-        // Text size for this app.
-        LinearLayout sizeCard = card(this.content);
-        text("글자 크기", 13, MUTED, sizeCard);
-        LinearLayout sizes = row(sizeCard);
-        sizes.setBackground(round(0x0FFFFFFF, 22));
-        sizes.setPadding(dp(4.0f), dp(4.0f), dp(4.0f), dp(4.0f));
-        String[] sizeNames = {"보통", "크게", "아주 크게"};
-        for (int k = 0; k < sizeNames.length; k++) {
-            final int step = k;
-            Button b = segment(sizeNames[k], sizes);
-            b.setActivated(Settings.textStep(this.prefs) == k);
-            b.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    if (Settings.textStep(MainActivity.this.prefs) != step) {
-                        MainActivity.this.prefs.edit().putInt("textStep", step).apply();
-                        MainActivity.this.recreate();
-                    }
-                }
-            });
-        }
-        space(this.content, 12);
+        space(livePage, 12);
 
         // Sliders.
-        LinearLayout card = card(this.content);
+        LinearLayout card = card(livePage);
         slider("효과의 양", "amount", 45, card);
         slider("움직임 속도", "speed", 45, card);
         slider("효과 투명도", "transparency", 50, card);
-        LinearLayout widgetRow = row(card);
-        TextView widgetName = new TextView(this);
-        widgetName.setText("위젯 배경 불투명도");
-        widgetName.setTextColor(TEXT);
-        widgetName.setTextSize(16.0f);
-        widgetRow.addView(widgetName, new LinearLayout.LayoutParams(0, dp(34.0f), 1.0f));
-        final TextView widgetLabel = new TextView(this);
-        widgetLabel.setTextColor(GOLD);
-        widgetLabel.setTextSize(16.0f);
-        widgetLabel.setTypeface(Typeface.create("sans-serif-medium", 0));
-        widgetRow.addView(widgetLabel);
-        android.widget.SeekBar widgetBar = new android.widget.SeekBar(this);
-        widgetBar.setMax(100);
-        widgetBar.setProgress(WidgetRenderer.opacity(this.prefs));
-        widgetBar.setContentDescription("위젯 배경 불투명도");
-        widgetBar.setProgressTintList(ColorStateList.valueOf(GOLD));
-        widgetBar.setThumbTintList(ColorStateList.valueOf(GOLD));
-        widgetBar.setProgressBackgroundTintList(ColorStateList.valueOf(-13352106));
-        widgetLabel.setText(WidgetRenderer.opacity(this.prefs) + "%");
-        widgetBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
-                widgetLabel.setText(value + "%");
-                if (fromUser) {
-                    MainActivity.this.prefs.edit().putInt("widgetOpacity", value).apply();
-                }
-            }
+        text("효과 투명도를 낮추면 선명해져요.", 11, MUTED, card);
+        space(livePage, 12);
 
-            @Override
-            public void onStartTrackingTouch(android.widget.SeekBar bar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(android.widget.SeekBar bar) {
-                WidgetProvider.updateAll(MainActivity.this);
-            }
-        });
-        card.addView(widgetBar, new LinearLayout.LayoutParams(-1, dp(44.0f)));
-        text("효과 투명도를 낮추면 선명해져요. 위젯 불투명도 0%에서도 배경이 살짝 보여요.", 11, MUTED, card);
-        space(this.content, 12);
-
-        // Shortcuts.
-        LinearLayout links = card(this.content);
+        // Live effects on the phone: wallpaper, battery, defaults.
+        LinearLayout links = card(livePage);
         links.setPadding(dp(16.0f), dp(4.0f), dp(16.0f), dp(4.0f));
         Button button2 = listRow("홈·잠금화면에 적용", links);
         this.enable = button2;
@@ -408,59 +485,24 @@ public final class MainActivity extends Activity {
         });
         this.homeStatus = text("", 12, MUTED, links);
         this.homeStatus.setPadding(0, 0, 0, dp(8.0f));
-        divider(links);
-        listRow("위치·날씨 새로고침", links).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                MainActivity.this.m26lambda$6$krweathermoodappMainActivity(view);
-            }
-        });
-        space(this.content, 12);
-
-        // Weather, keys and device.
-        LinearLayout card3 = card(this.content);
-        text("지금의 날씨", 13, MUTED, card3);
-        this.status = text("", 13, TEXT, card3);
-        this.locationStatus = text("", 12, MUTED, card3);
-        this.refreshInfo = text("", 12, MUTED, card3);
-        this.keyStatus = text("", 12, TEXT, card3);
-        space(card3, 6);
-        if (!WeatherRepository.usesRelay()) {
-            divider(card3);
-            Button button6 = listRow("인증키 등록", card3);
-            this.keyLamp = button6;
-            button6.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-                    MainActivity.this.m14lambda$12$krweathermoodappMainActivity(view);
-                }
-            });
-        }
         View.OnClickListener onClickListener = new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 MainActivity.this.m21lambda$19$krweathermoodappMainActivity(view);
             }
         };
-        divider(card3);
-        Button button7 = listRow("배터리 절약 모드 · 권장", card3);
+        divider(links);
+        Button button7 = listRow("배터리 절약 모드 · 권장", links);
         this.frostMinus = button7;
         button7.setTag("eco");
         button7.setOnClickListener(onClickListener);
-        divider(card3);
-        Button button8 = listRow("배터리·발열 자동 품질 조절", card3);
+        divider(links);
+        Button button8 = listRow("배터리·발열 자동 품질 조절", links);
         this.frostPlus = button8;
         button8.setTag("adaptiveQuality");
         button8.setOnClickListener(onClickListener);
-        divider(card3);
-        listRow("권한·개인정보 안내", card3).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                MainActivity.this.m15lambda$13$krweathermoodappMainActivity(view);
-            }
-        });
-        divider(card3);
-        listRow("효과 설정 기본값 복원", card3).setOnClickListener(new View.OnClickListener() {
+        divider(links);
+        listRow("효과 설정 기본값 복원", links).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 MainActivity.this.m16lambda$14$krweathermoodappMainActivity(view);
@@ -838,6 +880,7 @@ public final class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle bundle) {
         super.onSaveInstanceState(bundle);
         bundle.putBoolean("pendingEnable", this.pendingEnable);
+        bundle.putBoolean("liveTab", this.liveTabShown);
     }
 
     @Override // android.app.Activity
@@ -1009,7 +1052,7 @@ public final class MainActivity extends Activity {
         textView.setText(str);
         // Small text is raised for easy reading.
         int step = Settings.textStep(this.prefs);
-        textView.setTextSize(i <= 13 ? i + 2 * step : i <= 15 ? i + step : i);
+        textView.setTextSize(Math.max(10, i <= 13 ? i + 2 * step : i <= 15 ? i + step : i));
         textView.setTextColor(i2);
         textView.setPadding(0, dp(4.0f), 0, dp(4.0f));
         textView.setFontFeatureSettings("kern");

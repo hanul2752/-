@@ -150,15 +150,15 @@ public class ForecastActivity extends Activity {
         middle.setPadding(dp(8), 0, dp(8), 0);
         middle.addView(pill, new LinearLayout.LayoutParams(-2, dp(40)));
         bar.addView(middle, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        // Settings: a labelled pill so it reads as "날씨라이브" at a glance.
+        // Settings: a labelled pill (앱 설정 and 날씨라이브 effects inside).
         LinearLayout menu = new LinearLayout(this);
         menu.setGravity(Gravity.CENTER_VERTICAL);
         menu.setPadding(dp(12), 0, dp(14), 0);
         menu.setBackground(round(0x14FFFFFF, 22));
         menu.setClickable(true);
-        menu.setContentDescription("날씨라이브 설정");
+        menu.setContentDescription("설정");
         menu.addView(new NavIconView(this, NavIconView.MENU, TEXT), new LinearLayout.LayoutParams(dp(18), dp(18)));
-        TextView menuText = text("날씨라이브", 14, TEXT);
+        TextView menuText = text("설정", 14, TEXT);
         menuText.setTypeface(Typeface.DEFAULT_BOLD);
         menuText.setPadding(dp(6), 0, 0, 0);
         menu.addView(menuText);
@@ -312,7 +312,7 @@ public class ForecastActivity extends Activity {
         }
         renderDots();
         for (TextView l : tabLabels) {
-            l.setTextSize(11 + 2 * Settings.textStep(prefs));
+            l.setTextSize(Math.max(10, 11 + 2 * Settings.textStep(prefs)));
         }
         page.removeAllViews();
         if (tab == 2) {
@@ -330,7 +330,7 @@ public class ForecastActivity extends Activity {
             return;
         }
         if (!WeatherRepository.configured(prefs)) {
-            page.addView(notice("기상청 인증키를 등록하면 예보를 볼 수 있어요.\n오른쪽 위 ☰ 날씨라이브 설정에서 ‘인증키 등록’을 눌러 주세요.", true));
+            page.addView(notice("기상청 인증키를 등록하면 예보를 볼 수 있어요.\n오른쪽 위 ☰ 설정에서 ‘인증키 등록’을 눌러 주세요.", true));
             return;
         }
         if (Places.active(this) == null) {
@@ -636,7 +636,7 @@ public class ForecastActivity extends Activity {
             headline = "미세먼지를 불러오는 중입니다…";
         } else if (air == null) {
             headline = "미세먼지를 불러오지 못했습니다\n" + airError
-                    + "\n\n공공데이터포털에서 ‘에어코리아 대기오염정보’와 ‘측정소정보’ 활용신청을 확인하고, 필요하면 ☰ 날씨라이브 설정 → ‘인증키 등록’에 넣어 주세요.";
+                    + "\n\n공공데이터포털에서 ‘에어코리아 대기오염정보’와 ‘측정소정보’ 활용신청을 확인하고, 필요하면 ☰ 설정 → ‘인증키 등록’에 넣어 주세요.";
         } else {
             headline = grade >= 0 ? AIR_MESSAGES[grade] : "측정값이 없습니다";
         }
@@ -722,7 +722,7 @@ public class ForecastActivity extends Activity {
         if (text.isEmpty()) {
             text = weekly == null
                     ? (error.isEmpty() ? "주간예보를 불러오는 중입니다…" : "주간예보를 불러오지 못했습니다\n" + error
-                        + "\n\n공공데이터포털에서 ‘기상청_중기예보 조회서비스’ 활용신청이 승인됐는지 확인하고, ☰ 날씨라이브 설정 → ‘인증키 등록’의 중기예보 칸에 그 인증키를 넣어 주세요.")
+                        + "\n\n공공데이터포털에서 ‘기상청_중기예보 조회서비스’ 활용신청이 승인됐는지 확인하고, ☰ 설정 → ‘인증키 등록’의 중기예보 칸에 그 인증키를 넣어 주세요.")
                     : "기상청 주간 전망 글이 아직 없습니다.";
         }
         TextView t = text(text.replace("\r", "").replace("○", "●").replaceAll("\n{2,}", "\n").trim(), 15, TEXT);
@@ -1337,7 +1337,7 @@ public class ForecastActivity extends Activity {
     private TextView text(String s, int sp, int color) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(sp <= 18 ? sp + 2 * Settings.textStep(prefs) : sp);
+        t.setTextSize(sp <= 18 ? Math.max(10, sp + 2 * Settings.textStep(prefs)) : sp);
         if (sp <= 18) {
             t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         }
