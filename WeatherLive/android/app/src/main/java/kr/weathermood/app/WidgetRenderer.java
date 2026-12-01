@@ -45,7 +45,7 @@ final class WidgetRenderer {
     }
 
     /** The weather shown in every widget (current location). */
-    private static final class Data {
+    static final class Data {
         String place = "현재 위치";
         double temp = Double.NaN;
         String sky = "";
@@ -56,10 +56,13 @@ final class WidgetRenderer {
         String nowStamp;
         List<WeeklyDays.Day> days;
         int airGrade = -1;
+        /** PM2.5 value and its grade (0..3), or "" / -1. */
+        String pm25 = "";
+        int pm25Grade = -1;
         long at;
     }
 
-    private Data data() {
+    Data data() {
         Data x = new Data();
         String name = PlaceName.cached(prefs);
         if (!name.isEmpty()) {
@@ -96,13 +99,26 @@ final class WidgetRenderer {
         x.range = ForecastActivity.todayRange(forecast);
         x.days = WeeklyDays.build(forecast, WeeklyRepository.load(context), LocalDate.now(KmaLogic.KST));
         JSONObject air = AirRepository.load(context);
-        x.airGrade = ForecastActivity.airGrade(air == null ? null : air.optJSONObject("air"));
+        JSONObject a = air == null ? null : air.optJSONObject("air");
+        x.airGrade = ForecastActivity.airGrade(a);
+        if (a != null) {
+            double v = AirBarsView.value(a, "pm25Value");
+            if (!Double.isNaN(v)) {
+                x.pm25 = String.valueOf(Math.round(v));
+                x.pm25Grade = AirBarsView.grade(AirBarsView.ITEMS[1], v);
+            }
+        }
         return x;
     }
 
-    Bitmap render(int kind, int w, int h) {
+    /** Only the background: the effect (or glass when the wallpaper shows it) with rounded corners. */
+    Bitmap renderBackground(int w, int h) {
         Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas c = new Canvas(bmp);
+        drawBackground(new Canvas(bmp), w, h);
+        return bmp;
+    }
+
+    private void drawBackground(Canvas c, int w, int h) {
         float r = 22 * d;
         Path clip = new Path();
         clip.addRoundRect(0, 0, w, h, r, r, Path.Direction.CW);
@@ -126,6 +142,12 @@ final class WidgetRenderer {
             c.drawRect(0, 0, w, h, bg);
         }
         c.restore();
+    }
+
+    Bitmap render(int kind, int w, int h) {
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(bmp);
+        drawBackground(c, w, h);
         Data x = data();
         if (kind == LARGE) {
             float top = h * 0.5f;

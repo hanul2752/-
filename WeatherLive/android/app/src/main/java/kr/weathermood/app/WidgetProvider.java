@@ -7,46 +7,83 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableStringBuilder;
+import android.text.style.ForegroundColorSpan;
 import android.widget.RemoteViews;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /**
- * Home screen widgets (2x1, 4x1, 4x2). Each draws one image with
- * {@link WidgetRenderer}; they are redrawn when the weather is updated and
- * at the system's update period, which also asks for fresh data.
+ * Home screen widgets. 2x1 is one drawn image; the others use real views:
+ * a clock (TextClock keeps time by itself), the current weather, and rows of
+ * six hours or six days that scroll up and down.
  */
 public abstract class WidgetProvider extends AppWidgetProvider {
+    static final int SMALL = 0, HOURS = 1, CLOCK_HOURS = 2, CLOCK_NOW = 3, DAYS = 4, CLOCK_DAYS = 5;
     private static final Handler HANDLER = new Handler(Looper.getMainLooper());
     private static final Runnable[] PENDING = new Runnable[1];
+    private static final Class<?>[] CLASSES = {Small.class, Medium.class, Large.class, ClockNow.class, Days.class, ClockDays.class};
+    private static final int[] KINDS = {SMALL, HOURS, CLOCK_HOURS, CLOCK_NOW, DAYS, CLOCK_DAYS};
 
     abstract int kind();
 
+    /** 2×1 현재. */
     public static final class Small extends WidgetProvider {
         @Override
         int kind() {
-            return WidgetRenderer.SMALL;
+            return SMALL;
         }
     }
 
+    /** 4×1 시간별 (the class name is kept so placed widgets keep working). */
     public static final class Medium extends WidgetProvider {
         @Override
         int kind() {
-            return WidgetRenderer.MEDIUM;
+            return HOURS;
         }
     }
 
+    /** 4×2 시계+시간별. */
     public static final class Large extends WidgetProvider {
         @Override
         int kind() {
-            return WidgetRenderer.LARGE;
+            return CLOCK_HOURS;
+        }
+    }
+
+    /** 4×1 시계+현재. */
+    public static final class ClockNow extends WidgetProvider {
+        @Override
+        int kind() {
+            return CLOCK_NOW;
+        }
+    }
+
+    /** 4×1 주간. */
+    public static final class Days extends WidgetProvider {
+        @Override
+        int kind() {
+            return DAYS;
+        }
+    }
+
+    /** 4×2 시계+주간. */
+    public static final class ClockDays extends WidgetProvider {
+        @Override
+        int kind() {
+            return CLOCK_DAYS;
         }
     }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
-        draw(context, getClass(), kind(), ids, goAsync());
+        draw(context, kind(), ids, goAsync());
         // Fresh data redraws every widget when it arrives (see updateAll).
         Context app = context.getApplicationContext();
         if (WeatherRepository.configured(Settings.get(app))) {
@@ -59,7 +96,7 @@ public abstract class WidgetProvider extends AppWidgetProvider {
 
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
-        draw(context, getClass(), kind(), new int[]{id}, goAsync());
+        draw(context, kind(), new int[]{id}, goAsync());
     }
 
     /** Redraws every widget a moment after a burst of updates. Safe to call from any thread. */
@@ -72,12 +109,10 @@ public abstract class WidgetProvider extends AppWidgetProvider {
             PENDING[0] = () -> {
                 PENDING[0] = null;
                 AppWidgetManager m = AppWidgetManager.getInstance(app);
-                Class<?>[] classes = {Small.class, Medium.class, Large.class};
-                int[] kinds = {WidgetRenderer.SMALL, WidgetRenderer.MEDIUM, WidgetRenderer.LARGE};
-                for (int i = 0; i < classes.length; i++) {
-                    int[] ids = m.getAppWidgetIds(new ComponentName(app, classes[i]));
+                for (int i = 0; i < CLASSES.length; i++) {
+                    int[] ids = m.getAppWidgetIds(new ComponentName(app, CLASSES[i]));
                     if (ids != null && ids.length > 0) {
-                        draw(app, classes[i], kinds[i], ids, null);
+                        draw(app, KINDS[i], ids, null);
                     }
                 }
             };
@@ -85,7 +120,7 @@ public abstract class WidgetProvider extends AppWidgetProvider {
         });
     }
 
-    private static void draw(Context context, Class<?> cls, int kind, int[] ids, PendingResult async) {
+    private static void draw(Context context, int kind, int[] ids, PendingResult async) {
         Context app = context.getApplicationContext();
         new Thread(() -> {
             try {
@@ -94,23 +129,22 @@ public abstract class WidgetProvider extends AppWidgetProvider {
                 float density = app.getResources().getDisplayMetrics().density;
                 for (int id : ids) {
                     Bundle o = m.getAppWidgetOptions(id);
-                    int[] defaults = kind == WidgetRenderer.SMALL ? new int[]{150, 80} : kind == WidgetRenderer.MEDIUM ? new int[]{320, 80} : new int[]{320, 170};
+                    boolean tall = kind == CLOCK_HOURS || kind == CLOCK_DAYS;
                     int wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
                     int hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
-                    wDp = wDp > 0 ? wDp : defaults[0];
-                    hDp = hDp > 0 ? hDp : defaults[1];
+                    wDp = wDp > 0 ? wDp : kind == SMALL ? 150 : 320;
+                    hDp = hDp > 0 ? hDp : tall ? 170 : 90;
                     int w = Math.round(wDp * density);
                     int h = Math.round(hDp * density);
                     // Keep the image within the widget memory limit.
                     float k = Math.min(1f, 1400f / Math.max(w, h));
-                    Bitmap bmp = renderer.render(kind, Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)));
-                    RemoteViews views = new RemoteViews(app.getPackageName(), R.layout.widget_image);
-                    views.setImageViewBitmap(R.id.widget_image, bmp);
-                    views.setContentDescription(R.id.widget_image, "날씨라이브 위젯");
-                    Intent open = new Intent(app, ForecastActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    views.setOnClickPendingIntent(R.id.widget_image,
-                            PendingIntent.getActivity(app, kind, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+                    int bw = Math.max(1, Math.round(w * k));
+                    int bh = Math.max(1, Math.round(h * k));
+                    RemoteViews views = build(app, kind, id, renderer, bw, bh);
                     m.updateAppWidget(id, views);
+                    if (kind != SMALL && kind != CLOCK_NOW) {
+                        m.notifyAppWidgetViewDataChanged(id, R.id.widget_list);
+                    }
                 }
             } catch (RuntimeException e) {
                 // Keep the previous image.
@@ -120,5 +154,57 @@ public abstract class WidgetProvider extends AppWidgetProvider {
                 }
             }
         }, "widget").start();
+    }
+
+    static RemoteViews build(Context app, int kind, int id, WidgetRenderer renderer, int w, int h) {
+        Intent open = new Intent(app, ForecastActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent openPi = PendingIntent.getActivity(app, 0, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        if (kind == SMALL) {
+            Bitmap bmp = renderer.render(WidgetRenderer.SMALL, w, h);
+            RemoteViews views = new RemoteViews(app.getPackageName(), R.layout.widget_image);
+            views.setImageViewBitmap(R.id.widget_image, bmp);
+            views.setContentDescription(R.id.widget_image, "날씨라이브 위젯");
+            views.setOnClickPendingIntent(R.id.widget_image, openPi);
+            return views;
+        }
+        int layout = kind == CLOCK_NOW ? R.layout.widget_clock_now : kind == HOURS || kind == DAYS ? R.layout.widget_rows : R.layout.widget_clock_rows;
+        RemoteViews views = new RemoteViews(app.getPackageName(), layout);
+        views.setImageViewBitmap(R.id.widget_bg, renderer.renderBackground(w, h));
+        views.setOnClickPendingIntent(R.id.widget_root, openPi);
+        WidgetRenderer.Data x = renderer.data();
+        if (kind == CLOCK_NOW || kind == CLOCK_HOURS || kind == CLOCK_DAYS) {
+            fillNow(app, views, x);
+            views.setOnClickPendingIntent(R.id.now_block, openPi);
+        }
+        if (kind != CLOCK_NOW) {
+            boolean days = kind == DAYS || kind == CLOCK_DAYS;
+            Intent svc = new Intent(app, WidgetListService.class)
+                    .putExtra(WidgetListService.EXTRA_MODE, days ? "days" : "hours")
+                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+            svc.setData(Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)));
+            views.setRemoteAdapter(R.id.widget_list, svc);
+            int mutable = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
+            views.setPendingIntentTemplate(R.id.widget_list,
+                    PendingIntent.getActivity(app, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | mutable));
+        }
+        if (kind == HOURS || kind == DAYS) {
+            String at = x.at > 0 ? Instant.ofEpochMilli(x.at).atZone(KmaLogic.KST).format(DateTimeFormatter.ofPattern("HH:mm")) + " 갱신" : "";
+            views.setTextViewText(R.id.widget_footer, x.place + (at.isEmpty() ? "" : " · " + at) + " · 위아래로 넘겨 보기");
+        }
+        return views;
+    }
+
+    /** Current weather beside the clock: PM2.5 dot, icon, place and temperature. */
+    private static void fillNow(Context app, RemoteViews views, WidgetRenderer.Data x) {
+        SpannableStringBuilder pm = new SpannableStringBuilder();
+        if (x.pm25Grade >= 0) {
+            pm.append("●");
+            pm.setSpan(new ForegroundColorSpan(AirBarsView.COLORS[x.pm25Grade]), 0, 1, 0);
+            pm.append(" ").append(x.pm25).append(" PM2.5");
+        }
+        views.setTextViewText(R.id.now_pm, pm);
+        views.setImageViewBitmap(R.id.now_icon, WidgetRows.icon(app, x.icon));
+        views.setTextViewText(R.id.now_place, x.place);
+        views.setTextViewText(R.id.now_temp, Double.isNaN(x.temp) ? "--°" : String.format(Locale.KOREA, "%.1f°", x.temp));
     }
 }

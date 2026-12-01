@@ -30,8 +30,45 @@
         android:roundIcon="@mipmap/app_launcher"
         android:dataExtractionRules="@xml/data_extraction_rules">
         <receiver
+            android:name="kr.weathermood.app.WidgetProvider$ClockNow"
+            android:label="4×1 시계+현재"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/appwidget_clock_now" />
+        </receiver>
+        <receiver
+            android:name="kr.weathermood.app.WidgetProvider$Days"
+            android:label="4×1 주간"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/appwidget_days" />
+        </receiver>
+        <receiver
+            android:name="kr.weathermood.app.WidgetProvider$ClockDays"
+            android:label="4×2 시계+주간"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/appwidget_clock_days" />
+        </receiver>
+        <service
+            android:name="kr.weathermood.app.WidgetListService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <receiver
             android:name="kr.weathermood.app.WidgetProvider$Small"
-            android:label="날씨 작게"
+            android:label="2×1 현재"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -42,7 +79,7 @@
         </receiver>
         <receiver
             android:name="kr.weathermood.app.WidgetProvider$Medium"
-            android:label="날씨 가로"
+            android:label="4×1 시간별"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
@@ -53,7 +90,7 @@
         </receiver>
         <receiver
             android:name="kr.weathermood.app.WidgetProvider$Large"
-            android:label="날씨 크게"
+            android:label="4×2 시계+시간별"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

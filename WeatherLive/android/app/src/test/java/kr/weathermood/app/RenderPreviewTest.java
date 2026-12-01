@@ -165,6 +165,74 @@ public class RenderPreviewTest {
     }
 
     @Test
+    public void renderWidgetKinds() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
+        Application app = seed("rain");
+        Settings.get(app).edit().putBoolean("wallpaperEnabled", true).apply();
+        WidgetRenderer r = new WidgetRenderer(app);
+        float d = app.getResources().getDisplayMetrics().density;
+        int[] kinds = {WidgetProvider.CLOCK_NOW, WidgetProvider.HOURS, WidgetProvider.DAYS, WidgetProvider.CLOCK_HOURS, WidgetProvider.CLOCK_DAYS};
+        String[] names = {"w_clock_now", "w_hours", "w_days", "w_clock_hours", "w_clock_days"};
+        java.time.LocalDate today = java.time.LocalDate.now(KmaLogic.KST);
+        for (int i = 0; i < kinds.length; i++) {
+            boolean tall = kinds[i] == WidgetProvider.CLOCK_HOURS || kinds[i] == WidgetProvider.CLOCK_DAYS;
+            int w = Math.round(360 * d);
+            int h = Math.round((tall ? 200 : 110) * d);
+            android.widget.RemoteViews rv = WidgetProvider.build(app, kinds[i], 1, r, w, h);
+            android.app.Activity act = Robolectric.buildActivity(android.app.Activity.class).setup().get();
+            android.widget.FrameLayout host = new android.widget.FrameLayout(act);
+            act.setContentView(host);
+            ShadowLooper.idleMainLooper();
+            View v;
+            try {
+                v = rv.apply(app, host);
+            } catch (RuntimeException e) {
+                throw new AssertionError("apply " + names[i], e);
+            }
+            host.addView(v);
+            ShadowLooper.idleMainLooper();
+            host.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+            host.layout(0, 0, w, h);
+            Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            b.eraseColor(0xFF3A5A70);
+            Canvas c = new Canvas(b);
+            host.draw(c);
+            View list = host.findViewById(R.id.widget_list);
+            if (list != null) {
+                // Rows as the list would show them (first rows), drawn where the list is.
+                android.widget.LinearLayout rows = new android.widget.LinearLayout(app);
+                rows.setOrientation(android.widget.LinearLayout.VERTICAL);
+                JSONObject forecast = ForecastRepository.load(app);
+                boolean days = kinds[i] == WidgetProvider.DAYS || kinds[i] == WidgetProvider.CLOCK_DAYS;
+                if (days) {
+                    for (WeeklyDays.Day[] row : WidgetRows.dayRows(WeeklyDays.build(forecast, WeeklyRepository.load(app), today))) {
+                        rows.addView(WidgetRows.dayRow(app, row, today).apply(app, rows));
+                    }
+                } else {
+                    String now = WidgetRows.nowStamp();
+                    for (JSONObject[] row : WidgetRows.hourRows(forecast, now)) {
+                        rows.addView(WidgetRows.hourRow(app, row, now).apply(app, rows));
+                    }
+                }
+                int[] at = new int[2];
+                int lw = list.getWidth();
+                rows.measure(View.MeasureSpec.makeMeasureSpec(lw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+                rows.layout(0, 0, lw, rows.getMeasuredHeight());
+                float top = 0;
+                for (View p = list; p != host; p = (View) p.getParent()) {
+                    top += p.getTop();
+                }
+                c.save();
+                c.clipRect(0, top, w, top + list.getHeight());
+                c.translate(list.getLeft(), top);
+                rows.draw(c);
+                c.restore();
+            }
+            save(b, names[i] + ".png");
+        }
+    }
+
+    @Test
     public void renderToday() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
         Application app = seed("rain");
