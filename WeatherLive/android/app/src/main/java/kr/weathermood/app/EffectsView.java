@@ -19,6 +19,11 @@ final class EffectsView extends View {
     private final PowerManager power;
     private final SharedPreferences prefs;
     final MoodRenderer renderer;
+
+    /** In-app background only: show this effect instead of the current location's (null = current location). */
+    void setForcedEffect(String effect) {
+        renderer.setForced(effect);
+    }
     private final Runnable tick;
 
     /* renamed from: lambda$1$kr-weathermood-app-EffectsView, reason: not valid java name */

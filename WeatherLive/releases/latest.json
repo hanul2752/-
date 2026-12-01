@@ -1,7 +1,7 @@
 {
-  "versionCode": 88,
-  "versionName": "0.87",
-  "apk": "WeatherLive-0.87.apk",
-  "sha256": "0369e7d9f503f6d5498a7e11878cfe4aa4f2fac9e0d23f05da00bca16ba1daba",
-  "notes": "새 디자인(A안): 오늘 화면, 강수확률·강수량, 지역 추가(최대 4곳), 아이콘 메뉴"
+  "versionCode": 89,
+  "versionName": "0.88",
+  "apk": "WeatherLive-0.88.apk",
+  "sha256": "1da0eff5632ee3622b6dfbae00057d878e82d6fffb89baf6e50a0467dbfc4d3c",
+  "notes": "앱을 열면 현재 위치로 시작, 배경 효과가 보고 있는 지역 날씨를 따라감"
 }

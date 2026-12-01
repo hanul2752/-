@@ -224,7 +224,7 @@ final class MoodRenderer {
     }
 
     void draw(Canvas canvas, int i, int i2, boolean z) {
-        String effect = Settings.effect(this.prefs);
+        String effect = effectNow();
         if (!"rain".equals(effect) && !"thunder".equals(effect)) {
             render(canvas, i, i2, z);
             return;
@@ -413,10 +413,25 @@ final class MoodRenderer {
         this.rainGlass.pause();
     }
 
+    /** Effect chosen by the screen that shows this renderer (another place's weather), or null for the usual rule. */
+    private volatile String forced;
+
+    void setForced(String effect) {
+        if (effect == null ? forced != null : !effect.equals(forced)) {
+            forced = effect;
+            dirty = true;
+        }
+    }
+
+    private String effectNow() {
+        String f = forced;
+        return f != null ? f : Settings.effect(this.prefs);
+    }
+
     void settle() {
         this.dirty = true;
         this.previous = "";
-        this.current = Settings.effect(this.prefs);
+        this.current = effectNow();
         this.changed = this.clock.getAsLong() - 1400;
     }
 
@@ -454,7 +469,7 @@ final class MoodRenderer {
         long randomSlot = Settings.random(this.prefs) ? Settings.randomSlot(this.prefs) : -1L;
         if (this.dirty || asLong - this.ruleAt >= 60000 || randomSlot != this.randomAt) {
             this.randomAt = randomSlot;
-            this.cachedEffect = Settings.effect(this.prefs);
+            this.cachedEffect = effectNow();
             this.ruleAt = asLong;
             this.dirty = false;
         }

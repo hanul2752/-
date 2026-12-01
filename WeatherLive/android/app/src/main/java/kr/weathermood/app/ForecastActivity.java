@@ -101,6 +101,10 @@ public class ForecastActivity extends Activity {
         prefs = Settings.get(this);
         tab = savedInstanceState != null ? savedInstanceState.getInt("tab", 0) : 0;
         media = savedInstanceState != null ? savedInstanceState.getInt("media", 0) : 0;
+        if (savedInstanceState == null) {
+            // A fresh start always opens on the current location.
+            Places.select(this, 0);
+        }
         getWindow().setBackgroundDrawable(new ColorDrawable(-16051680));
         getWindow().setStatusBarColor(-16051680);
         getWindow().setNavigationBarColor(-16051680);
@@ -286,6 +290,7 @@ public class ForecastActivity extends Activity {
     private void render() {
         renderUpdate();
         place.setText(placeLabel(Places.active(this)));
+        effects.setForcedEffect(placeEffect(Places.active(this)));
         for (int i = 0; i < TABS.length; i++) {
             int c = i == tab ? GOLD : 0xFF8E9DAD;
             tabIcons[i].setColor(c);
@@ -727,6 +732,35 @@ public class ForecastActivity extends Activity {
         return scroll;
     }
 
+
+    /**
+     * Background effect for an added place in automatic mode, from its current
+     * conditions; null keeps the current location's effect (and the user's own choice in manual mode).
+     */
+    private String placeEffect(Places.Place p) {
+        if (p == null || p.here() || !prefs.getBoolean("auto", true)) {
+            return null;
+        }
+        JSONObject f = ForecastRepository.load(this, p);
+        if (f == null) {
+            return null;
+        }
+        ZonedDateTime n = Instant.now().atZone(KmaLogic.KST);
+        JSONObject hour = hourAt(f.optJSONArray("hours"), KmaLogic.date(n) + n.format(DateTimeFormatter.ofPattern("HH")) + "00");
+        JSONObject now = f.optJSONObject("now");
+        int sky = hour != null ? hour.optInt("SKY", 1) : 1;
+        int pty;
+        if (now != null && now.has("pty")) {
+            pty = now.optInt("pty", 0);
+            sky = now.optInt("sky", sky);
+        } else if (hour != null) {
+            pty = hour.optInt("PTY", 0);
+        } else {
+            return null;
+        }
+        double wind = now != null ? now.optDouble("wsd", 0) : hour != null ? hour.optDouble("WSD", 0) : 0;
+        return WeatherRules.select(KmaLogic.code(pty, sky, 0), wind, n.getMonthValue(), Settings.isDay(prefs), p.lat);
+    }
 
     private static String placeLabel(Places.Place p) {
         if (p == null) {
