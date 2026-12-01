@@ -51,6 +51,13 @@ public class TodayLogicTest {
     }
 
     @Test
+    public void widgetOpacityNeverFullyClear() {
+        assertEquals(20, WidgetRenderer.drawnOpacity(0));
+        assertEquals(60, WidgetRenderer.drawnOpacity(50));
+        assertEquals(100, WidgetRenderer.drawnOpacity(100));
+    }
+
+    @Test
     public void windChillOnlyWhenColdAndWindy() {
         assertTrue(Double.isNaN(TodayLogic.windChill(15, 5)));
         assertTrue(Double.isNaN(TodayLogic.windChill(5, 1)));

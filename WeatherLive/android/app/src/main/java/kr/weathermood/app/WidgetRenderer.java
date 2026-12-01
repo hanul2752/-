@@ -118,12 +118,17 @@ final class WidgetRenderer {
         return bmp;
     }
 
-    /** Lowest widget background opacity: below this the widget no longer reads as a card. */
+    /** Opacity actually drawn at the setting's 0%: the widget still reads as a card. */
     static final int MIN_OPACITY = 20;
 
-    /** Widget background opacity in percent (setting "widgetOpacity"; 60 by default, at least MIN_OPACITY). */
+    /** The setting as the user sees it, 0..100 (setting "widgetOpacity"; 60 by default). */
     static int opacity(SharedPreferences prefs) {
-        return Math.max(MIN_OPACITY, Math.min(100, prefs.getInt("widgetOpacity", 60)));
+        return Math.max(0, Math.min(100, prefs.getInt("widgetOpacity", 60)));
+    }
+
+    /** Opacity drawn for a setting: 0% shows as MIN_OPACITY, 100% stays fully opaque. */
+    static int drawnOpacity(int setting) {
+        return MIN_OPACITY + Math.round(setting * (100 - MIN_OPACITY) / 100f);
     }
 
     private void drawBackground(Canvas c, int w, int h) {
@@ -132,7 +137,7 @@ final class WidgetRenderer {
         clip.addRoundRect(0, 0, w, h, r, r, Path.Direction.CW);
         c.save();
         c.clipPath(clip);
-        int alpha = Math.round(opacity(prefs) * 2.55f);
+        int alpha = Math.round(drawnOpacity(opacity(prefs)) * 2.55f);
         Paint bg = new Paint();
         if (wallpaperEffect(prefs)) {
             // The wallpaper already shows the effect: a see-through glass card lets it continue behind the widget.
