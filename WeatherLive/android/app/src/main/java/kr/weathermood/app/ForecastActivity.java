@@ -89,6 +89,9 @@ public class ForecastActivity extends Activity {
                 render();
             });
         }
+        if (key.equals("forecastAt") || key.equals("weatherAt")) {
+            handler.post(this::rebuildPlaces);
+        }
         if (key.equals("airAt") || key.equals("weeklyAt") || key.startsWith("weeklyError") || key.equals("forecastAt") || key.startsWith("forecastError") || key.equals("weatherAt") || key.equals("placeName")
                 || key.equals("status") || key.equals("weatherError") || key.equals("apiKey")) {
             handler.post(this::render);
@@ -850,54 +853,205 @@ public class ForecastActivity extends Activity {
         return f;
     }
 
-    /** List of places: tap to show one; "편집" removes added places. */
+    private android.app.Dialog placesDialog;
+    private android.app.Dialog addDialog;
+    private boolean placesEditing;
+    private static final String[] POPULAR = {"서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종",
+            "수원", "춘천", "강릉", "청주", "전주", "포항", "여수", "제주"};
+
+    private android.app.Dialog fullDialog() {
+        android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_DeviceDefault_NoActionBar);
+        if (d.getWindow() != null) {
+            d.getWindow().setBackgroundDrawable(new ColorDrawable(0xFF0E1622));
+            d.getWindow().setStatusBarColor(0xFF0E1622);
+            d.getWindow().setNavigationBarColor(0xFF0E1622);
+        }
+        return d;
+    }
+
+    /** Header for the place screens: back, title, optional action on the right. */
+    private LinearLayout screenHeader(String title, android.app.Dialog dialog, String action, View.OnClickListener onAction) {
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(12), dp(16), dp(8));
+        TextView back = text("‹", 22, TEXT);
+        back.setGravity(Gravity.CENTER);
+        back.setBackground(round(0x14FFFFFF, 22));
+        back.setContentDescription("닫기");
+        back.setOnClickListener(v -> dialog.dismiss());
+        header.addView(back, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        TextView t = text(title, 17, TEXT);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setGravity(Gravity.CENTER);
+        header.addView(t, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        TextView act = text(action == null ? "" : action, 15, GOLD);
+        act.setGravity(Gravity.CENTER);
+        if (onAction != null) {
+            act.setOnClickListener(onAction);
+        }
+        header.addView(act, new LinearLayout.LayoutParams(dp(64), dp(44)));
+        return header;
+    }
+
+    /** Current temperature and icon of a place, from what is already saved. */
+    private Object[] placeNow(Places.Place p) {
+        if (p.here()) {
+            if (prefs.contains("weatherAt")) {
+                int code = prefs.getInt("code", -1);
+                String icon = code >= 95 ? "thunder" : code >= 71 && code <= 86 && !(code >= 80 && code <= 82) ? "snow" : code >= 51 ? "rain" : code >= 1 ? "cloud" : "sun";
+                return new Object[]{(double) prefs.getFloat("observedTemp", prefs.getFloat("temp", 0f)), icon, WeatherRules.description(code)};
+            }
+        }
+        JSONObject f = ForecastRepository.load(this, p);
+        if (f == null) {
+            return null;
+        }
+        ZonedDateTime n = Instant.now().atZone(KmaLogic.KST);
+        JSONObject hour = hourAt(f.optJSONArray("hours"), KmaLogic.date(n) + n.format(DateTimeFormatter.ofPattern("HH")) + "00");
+        JSONObject now = f.optJSONObject("now");
+        try {
+            if (now != null && now.has("temp")) {
+                JSONObject h = new JSONObject().put("PTY", now.optInt("pty", 0)).put("SKY", now.optInt("sky", hour == null ? 1 : hour.optInt("SKY", 1)));
+                return new Object[]{now.optDouble("temp"), ForecastRepository.icon(h), ForecastRepository.describe(h)};
+            }
+        } catch (org.json.JSONException e) {
+            // Fall back to the forecast hour.
+        }
+        if (hour != null && hour.has("TMP")) {
+            return new Object[]{hour.optDouble("TMP"), ForecastRepository.icon(hour), ForecastRepository.describe(hour)};
+        }
+        return null;
+    }
+
+    /** 지역 관리: a card per place with its weather; 편집 shows reorder and delete. */
     private void showPlaces() {
-        java.util.List<Places.Place> list = Places.all(this);
-        if (list.isEmpty()) {
-            addPlace();
+        placesEditing = false;
+        placesDialog = fullDialog();
+        placesDialog.setOnDismissListener(d -> placesDialog = null);
+        for (Places.Place p : Places.saved(prefs)) {
+            ForecastRepository.refresh(this, p, false);
+        }
+        rebuildPlaces();
+        placesDialog.show();
+    }
+
+    private void rebuildPlaces() {
+        if (placesDialog == null) {
             return;
         }
-        String[] names = new String[list.size()];
-        for (int i = 0; i < names.length; i++) {
+        java.util.List<Places.Place> list = Places.all(this);
+        int savedCount = Places.saved(prefs).size();
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setFitsSystemWindows(true);
+        root.addView(screenHeader("지역 관리", placesDialog, savedCount > 0 ? (placesEditing ? "완료" : "편집") : null,
+                savedCount > 0 ? v -> {
+                    placesEditing = !placesEditing;
+                    rebuildPlaces();
+                } : null));
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(4), dp(16), dp(16));
+        scroll.addView(content);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+        int active = Places.activeIndex(this);
+        for (int i = 0; i < list.size(); i++) {
+            final int index = i;
             Places.Place p = list.get(i);
-            names[i] = p.here() ? "현재 위치 · " + placeLabel(p) : p.name + (p.admin.isEmpty() ? "" : " · " + p.admin);
+            LinearLayout card = glass(20);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(dp(16), dp(14), dp(12), dp(14));
+            if (i == active) {
+                GradientDrawable g = round(GLASS, 20);
+                g.setStroke(dp(2), GOLD);
+                card.setBackground(g);
+            }
+            LinearLayout names = new LinearLayout(this);
+            names.setOrientation(LinearLayout.VERTICAL);
+            TextView name = text(placeLabel(p), 17, TEXT);
+            name.setTypeface(Typeface.DEFAULT_BOLD);
+            names.addView(name);
+            String sub = p.here() ? "현재 위치" : (p.admin.isEmpty() ? "추가한 지역" : p.admin);
+            Object[] now = placeNow(p);
+            if (now != null) {
+                sub += " · " + now[2];
+            }
+            names.addView(text(sub, 13, SOFT));
+            card.addView(names, new LinearLayout.LayoutParams(0, -2, 1.0f));
+            if (placesEditing && !p.here()) {
+                String id = p.id;
+                int savedIndex = p.here() ? -1 : i - (list.get(0).here() ? 1 : 0);
+                card.addView(editButton("↑", savedIndex > 0, v -> {
+                    Places.move(this, id, -1);
+                    rebuildPlaces();
+                }));
+                card.addView(editButton("↓", savedIndex < savedCount - 1, v -> {
+                    Places.move(this, id, 1);
+                    rebuildPlaces();
+                }));
+                card.addView(editButton("✕", true, v -> new android.app.AlertDialog.Builder(this)
+                        .setMessage("‘" + p.name + "’ 지역을 삭제할까요?")
+                        .setPositiveButton("삭제", (d, w) -> {
+                            Places.remove(this, id);
+                            rebuildPlaces();
+                        })
+                        .setNegativeButton("취소", null).show()));
+            } else {
+                if (now != null) {
+                    android.widget.ImageView icon = new android.widget.ImageView(this);
+                    icon.setImageDrawable(new EffectIcon((String) now[1], TEXT, dp(30)));
+                    card.addView(icon, new LinearLayout.LayoutParams(dp(30), dp(30)));
+                }
+                TextView temp = text(now == null ? "--°" : Math.round((Double) now[0]) + "°", 26, TEXT);
+                temp.setPadding(dp(10), 0, dp(4), 0);
+                card.addView(temp);
+                card.setOnClickListener(v -> {
+                    Places.select(this, index);
+                    placesDialog.dismiss();
+                });
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = dp(10);
+            content.addView(card, lp);
         }
-        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this).setTitle("지역")
-                .setSingleChoiceItems(names, Places.activeIndex(this), (d, which) -> {
-                    Places.select(this, which);
-                    d.dismiss();
-                })
-                .setPositiveButton("지역 추가", (d, w) -> addPlace())
-                .setNegativeButton("닫기", null);
-        if (!Places.saved(prefs).isEmpty()) {
-            b.setNeutralButton("삭제", (d, w) -> removePlaces());
+        if (list.isEmpty()) {
+            content.addView(text("아직 지역이 없어요. 위치 권한을 허용하거나 아래에서 지역을 추가해 주세요.", 15, SOFT));
         }
-        b.show();
+        TextView hint = text(placesEditing ? "↑↓로 순서를 바꾸고 ✕로 삭제해요. 현재 위치는 항상 맨 위예요."
+                : "카드를 누르면 그 지역으로 바뀌어요. 날씨 화면을 옆으로 밀어도 바꿀 수 있어요.", 13, SOFT);
+        hint.setPadding(dp(4), dp(4), dp(4), dp(12));
+        content.addView(hint);
+        TextView add = text("+ 지역 추가 (" + savedCount + "/" + Places.MAX + ")", 16, savedCount >= Places.MAX ? SOFT : 0xFF0E1622);
+        add.setTypeface(Typeface.DEFAULT_BOLD);
+        add.setGravity(Gravity.CENTER);
+        add.setShadowLayer(0, 0, 0, 0);
+        add.setBackground(round(savedCount >= Places.MAX ? 0x22FFFFFF : GOLD, 24));
+        add.setOnClickListener(v -> addPlace());
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-1, dp(52));
+        alp.setMargins(dp(16), 0, dp(16), dp(16));
+        root.addView(add, alp);
+        placesDialog.setContentView(root);
     }
 
-    private void removePlaces() {
-        java.util.List<Places.Place> saved = Places.saved(prefs);
-        String[] names = new String[saved.size()];
-        boolean[] checked = new boolean[saved.size()];
-        for (int i = 0; i < names.length; i++) {
-            names[i] = saved.get(i).name;
+    private TextView editButton(String label, boolean enabled, View.OnClickListener click) {
+        TextView b = text(label, 18, enabled ? TEXT : 0x44FFFFFF);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(round(0x14FFFFFF, 20));
+        if (enabled) {
+            b.setOnClickListener(click);
         }
-        new android.app.AlertDialog.Builder(this).setTitle("삭제할 지역")
-                .setMultiChoiceItems(names, checked, (d, which, on) -> checked[which] = on)
-                .setPositiveButton("삭제", (d, w) -> {
-                    for (int i = 0; i < saved.size(); i++) {
-                        if (checked[i]) {
-                            Places.remove(this, saved.get(i).id);
-                        }
-                    }
-                })
-                .setNegativeButton("취소", null).show();
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        lp.setMargins(dp(6), 0, 0, 0);
+        b.setLayoutParams(lp);
+        return b;
     }
 
-    /** Search by name with the system geocoder, then pick one result. */
+    /** 지역 추가: search field, popular cities, results. */
     private void addPlace() {
         if (Places.saved(prefs).size() >= Places.MAX) {
-            new android.app.AlertDialog.Builder(this).setMessage("지역은 " + Places.MAX + "곳까지 추가할 수 있어요. 지역 목록에서 하나를 삭제한 뒤 다시 추가해 주세요.")
+            new android.app.AlertDialog.Builder(this).setMessage("지역은 " + Places.MAX + "곳까지 추가할 수 있어요. 지역 관리의 ‘편집’에서 하나를 삭제한 뒤 다시 추가해 주세요.")
                     .setPositiveButton("확인", null).show();
             return;
         }
@@ -905,21 +1059,85 @@ public class ForecastActivity extends Activity {
             new android.app.AlertDialog.Builder(this).setMessage("이 휴대폰에서는 지역 검색을 쓸 수 없어요.").setPositiveButton("확인", null).show();
             return;
         }
+        addDialog = fullDialog();
+        addDialog.setOnDismissListener(d -> addDialog = null);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setFitsSystemWindows(true);
+        root.addView(screenHeader("지역 추가 (" + Places.saved(prefs).size() + "/" + Places.MAX + ")", addDialog, null, null));
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(4), dp(16), dp(16));
+        scroll.addView(content);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+
+        LinearLayout searchRow = new LinearLayout(this);
+        searchRow.setGravity(Gravity.CENTER_VERTICAL);
         android.widget.EditText field = new android.widget.EditText(this);
         field.setSingleLine();
-        field.setHint("예: 해운대구, 제주시, 강릉");
-        LinearLayout box = new LinearLayout(this);
-        box.setPadding(dp(20), dp(8), dp(20), 0);
-        box.addView(field, new LinearLayout.LayoutParams(-1, -2));
-        new android.app.AlertDialog.Builder(this).setTitle("지역 추가").setView(box)
-                .setPositiveButton("검색", (d, w) -> searchPlace(field.getText().toString().trim()))
-                .setNegativeButton("취소", null).show();
+        field.setHint("시·군·구나 동 이름 (예: 해운대구)");
+        field.setTextColor(TEXT);
+        field.setHintTextColor(0xFF8E9DAD);
+        field.setTextSize(16 + 2 * Math.max(0, Settings.textStep(prefs)) - 2);
+        field.setBackground(round(0x14FFFFFF, 22));
+        field.setPadding(dp(16), 0, dp(16), 0);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        searchRow.addView(field, new LinearLayout.LayoutParams(0, dp(48), 1.0f));
+        TextView go = text("검색", 15, 0xFF0E1622);
+        go.setTypeface(Typeface.DEFAULT_BOLD);
+        go.setShadowLayer(0, 0, 0, 0);
+        go.setGravity(Gravity.CENTER);
+        go.setBackground(round(GOLD, 22));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(72), dp(48));
+        glp.setMargins(dp(8), 0, 0, 0);
+        searchRow.addView(go, glp);
+        content.addView(searchRow);
+
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        TextView popularTitle = text("주요 도시", 13, SOFT);
+        popularTitle.setPadding(dp(4), dp(16), 0, dp(6));
+        content.addView(popularTitle);
+        LinearLayout chipRow = null;
+        for (int i = 0; i < POPULAR.length; i++) {
+            if (i % 4 == 0) {
+                chipRow = new LinearLayout(this);
+                content.addView(chipRow);
+            }
+            String city = POPULAR[i];
+            TextView chip = text(city, 15, TEXT);
+            chip.setGravity(Gravity.CENTER);
+            chip.setBackground(round(0x14FFFFFF, 18));
+            chip.setOnClickListener(v -> {
+                field.setText(city);
+                searchPlace(city, results);
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(42), 1.0f);
+            lp.setMargins(dp(3), dp(3), dp(3), dp(3));
+            chipRow.addView(chip, lp);
+        }
+        TextView resultsTitle = text("", 13, SOFT);
+        resultsTitle.setPadding(dp(4), dp(16), 0, dp(6));
+        content.addView(resultsTitle);
+        content.addView(results);
+        results.setTag(resultsTitle);
+        go.setOnClickListener(v -> searchPlace(field.getText().toString().trim(), results));
+        field.setOnEditorActionListener((v, actionId, e) -> {
+            searchPlace(field.getText().toString().trim(), results);
+            return true;
+        });
+        addDialog.setContentView(root);
+        addDialog.show();
     }
 
-    private void searchPlace(String query) {
+    private void searchPlace(String query, LinearLayout results) {
         if (query.isEmpty()) {
             return;
         }
+        TextView title = (TextView) results.getTag();
+        title.setText("‘" + query + "’ 검색 중…");
+        results.removeAllViews();
         android.content.Context app = getApplicationContext();
         new Thread(() -> {
             java.util.List<android.location.Address> found;
@@ -937,30 +1155,108 @@ public class ForecastActivity extends Activity {
                 }
             }
             handler.post(() -> {
-                if (isFinishing()) {
+                if (addDialog == null) {
                     return;
                 }
                 if (list.isEmpty()) {
-                    new android.app.AlertDialog.Builder(this).setMessage("‘" + query + "’ 지역을 찾지 못했어요. 시·군·구나 동 이름으로 다시 검색해 주세요.")
-                            .setPositiveButton("다시 검색", (d, w) -> addPlace()).setNegativeButton("닫기", null).show();
+                    title.setText("‘" + query + "’ 지역을 찾지 못했어요. 시·군·구나 동 이름으로 다시 검색해 주세요.");
                     return;
                 }
-                String[] names = new String[list.size()];
-                for (int i = 0; i < names.length; i++) {
-                    android.location.Address a = list.get(i);
+                title.setText("검색 결과");
+                for (android.location.Address a : list) {
                     String line = a.getMaxAddressLineIndex() >= 0 ? a.getAddressLine(0) : null;
-                    names[i] = line != null ? line.replaceFirst("^대한민국\\s*", "") : PlaceName.pick(a);
+                    String shown = line != null ? line.replaceFirst("^대한민국\\s*", "") : PlaceName.pick(a);
+                    TextView row = text(shown, 16, TEXT);
+                    row.setGravity(Gravity.CENTER_VERTICAL);
+                    row.setPadding(dp(16), 0, dp(16), 0);
+                    row.setBackground(round(0x14FFFFFF, 16));
+                    row.setOnClickListener(v -> {
+                        String name = PlaceName.pick(a);
+                        if (name.isEmpty()) {
+                            name = query;
+                        }
+                        if (Places.add(this, name, a.getAdminArea() == null ? "" : a.getAdminArea(), a.getLatitude(), a.getLongitude())) {
+                            android.widget.Toast.makeText(this, name + "을(를) 추가했어요", android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                        if (addDialog != null) {
+                            addDialog.dismiss();
+                        }
+                        if (placesDialog != null) {
+                            placesDialog.dismiss();
+                        }
+                    });
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, dp(52));
+                    lp.bottomMargin = dp(8);
+                    results.addView(row, lp);
                 }
-                new android.app.AlertDialog.Builder(this).setTitle("검색 결과").setItems(names, (d, which) -> {
-                    android.location.Address a = list.get(which);
-                    String name = PlaceName.pick(a);
-                    if (name.isEmpty()) {
-                        name = query;
-                    }
-                    Places.add(this, name, a.getAdminArea() == null ? "" : a.getAdminArea(), a.getLatitude(), a.getLongitude());
-                }).setNegativeButton("취소", null).show();
             });
         }, "place-search").start();
+    }
+
+    /** Horizontal swipe on the forecast pages switches to the previous or next place. */
+    private boolean swipePlace(float dx) {
+        java.util.List<Places.Place> list = Places.all(this);
+        int next = Places.activeIndex(this) + (dx < 0 ? 1 : -1);
+        if (list.size() < 2 || next < 0 || next >= list.size()) {
+            page.animate().translationX(dx < 0 ? -dp(16) : dp(16)).setDuration(90).withEndAction(() -> page.animate().translationX(0).setDuration(140).start()).start();
+            return false;
+        }
+        Places.select(this, next);
+        page.setTranslationX(dx < 0 ? dp(60) : -dp(60));
+        page.setAlpha(0.2f);
+        page.animate().translationX(0).alpha(1f).setDuration(220).start();
+        return true;
+    }
+
+    /** True when the touch starts on something that scrolls sideways itself (hourly strip, sliders). */
+    private static boolean onSideScroller(View v, float x, float y) {
+        if (v.getVisibility() != View.VISIBLE) {
+            return false;
+        }
+        android.graphics.Rect r = new android.graphics.Rect();
+        if (!v.getGlobalVisibleRect(r) || !r.contains((int) x, (int) y)) {
+            return false;
+        }
+        if (v instanceof HorizontalScrollView || v instanceof android.widget.SeekBar) {
+            return true;
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                if (onSideScroller(g.getChildAt(i), x, y)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private android.view.GestureDetector swipe;
+    private boolean swipeBlocked;
+
+    @Override
+    public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        if (swipe == null) {
+            swipe = new android.view.GestureDetector(this, new android.view.GestureDetector.SimpleOnGestureListener() {
+                @Override
+                public boolean onFling(android.view.MotionEvent e1, android.view.MotionEvent e2, float vx, float vy) {
+                    if (e1 == null || swipeBlocked || tab == 2 || tab == 4) {
+                        return false;
+                    }
+                    float dx = e2.getRawX() - e1.getRawX();
+                    float dy = e2.getRawY() - e1.getRawY();
+                    if (Math.abs(dx) < dp(70) || Math.abs(dx) < Math.abs(dy) * 1.6f) {
+                        return false;
+                    }
+                    return swipePlace(dx);
+                }
+            });
+        }
+        if (ev.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+            swipeBlocked = onSideScroller(page, ev.getRawX(), ev.getRawY());
+        }
+        swipe.onTouchEvent(ev);
+        return super.dispatchTouchEvent(ev);
     }
 
     /** The current hour of the forecast (or the next one). */

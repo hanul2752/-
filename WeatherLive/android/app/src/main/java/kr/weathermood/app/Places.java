@@ -127,6 +127,34 @@ final class Places {
         }
     }
 
+    /** Moves an added place up (-1) or down (+1); the selected place stays selected. */
+    static void move(Context context, String id, int delta) {
+        SharedPreferences prefs = Settings.get(context);
+        Place active = active(context);
+        List<Place> list = saved(prefs);
+        int i = -1;
+        for (int k = 0; k < list.size(); k++) {
+            if (list.get(k).id.equals(id)) {
+                i = k;
+            }
+        }
+        int j = i + delta;
+        if (i < 0 || j < 0 || j >= list.size()) {
+            return;
+        }
+        Place t = list.get(i);
+        list.set(i, list.get(j));
+        list.set(j, t);
+        int offset = here(context) != null ? 1 : 0;
+        int select = 0;
+        for (int k = 0; active != null && k < list.size(); k++) {
+            if (list.get(k).id.equals(active.id)) {
+                select = k + offset;
+            }
+        }
+        store(prefs, list, active != null && active.here() ? 0 : select);
+    }
+
     private static void store(SharedPreferences prefs, List<Place> list, int select) {
         JSONArray out = new JSONArray();
         try {

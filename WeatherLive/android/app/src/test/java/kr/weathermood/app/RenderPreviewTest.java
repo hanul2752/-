@@ -354,6 +354,49 @@ public class RenderPreviewTest {
     }
 
     @Test
+    @Config(sdk = 34, qualifiers = "ko-rKR-w411dp-h891dp-xxhdpi")
+    public void renderPlaces() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
+        Application app = seed("sun");
+        org.robolectric.Shadows.shadowOf(app).grantPermissions("android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION");
+        Settings.get(app).edit().putString("places", new JSONArray()
+                .put(new JSONObject().put("id", "p1").put("name", "해운대구").put("admin", "부산광역시").put("lat", 35.16).put("lon", 129.16))
+                .put(new JSONObject().put("id", "p2").put("name", "제주시").put("admin", "제주특별자치도").put("lat", 33.5).put("lon", 126.53)).toString()).apply();
+        byte[] f = Files.readAllBytes(ForecastRepository.file(app).toPath());
+        Files.write(new File(app.getFilesDir(), "forecast-p1.json").toPath(), f);
+        ForecastActivity a = Robolectric.buildActivity(ForecastActivity.class).setup().get();
+        ShadowLooper.idleMainLooper();
+        java.lang.reflect.Method swipe = ForecastActivity.class.getDeclaredMethod("swipePlace", float.class);
+        swipe.setAccessible(true);
+        swipe.invoke(a, -200f);
+        ShadowLooper.idleMainLooper();
+        org.junit.Assert.assertEquals(1, Places.activeIndex(app));
+        java.lang.reflect.Method show = ForecastActivity.class.getDeclaredMethod("showPlaces");
+        show.setAccessible(true);
+        show.invoke(a);
+        ShadowLooper.idleMainLooper();
+        android.app.Dialog d = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        saveDialog(d, "places.png");
+        java.lang.reflect.Method add = ForecastActivity.class.getDeclaredMethod("addPlace");
+        add.setAccessible(true);
+        add.invoke(a);
+        ShadowLooper.idleMainLooper();
+        saveDialog(org.robolectric.shadows.ShadowDialog.getLatestDialog(), "place_add.png");
+    }
+
+    private static void saveDialog(android.app.Dialog d, String name) throws Exception {
+        View root = d.getWindow().getDecorView();
+        int w = root.getResources().getDisplayMetrics().widthPixels;
+        int h = root.getResources().getDisplayMetrics().heightPixels;
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        b.eraseColor(0xFF0E1622);
+        root.draw(new Canvas(b));
+        save(b, name);
+    }
+
+    @Test
     public void renderToday() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
         Application app = seed("rain");

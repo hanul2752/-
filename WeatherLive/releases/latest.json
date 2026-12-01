@@ -1,7 +1,7 @@
 {
-  "versionCode": 110,
-  "versionName": "1.0.9",
-  "apk": "WeatherLive-1.0.9.apk",
-  "sha256": "6578258977bf995b68c3ce3cf1687c3949ed7d89ad5e64c2b7a25db15f0318af",
-  "notes": "설정 메뉴(앱 설정·날씨라이브 탭), 글자 크기 작게 추가"
+  "versionCode": 111,
+  "versionName": "1.1.0",
+  "apk": "WeatherLive-1.1.0.apk",
+  "sha256": "d4d27e672fc56fcadd8f63d94ac099d061e040a576c7aeaee5206cf0ca480a12",
+  "notes": "지역 관리: 밀어서 지역 바꾸기, 지역 카드, 순서·삭제, 새 지역 추가 화면"
 }
