@@ -187,9 +187,9 @@ public final class MainActivity extends Activity {
         text("WEATHER, IN MOTION", 10, MUTED, linearLayout2);
         TextView title = text("", 28, TEXT, linearLayout2);
         title.setTypeface(Typeface.create("sans-serif-medium", 0));
-        android.text.SpannableStringBuilder titleText = new android.text.SpannableStringBuilder("날씨라이브  v" + BuildConfig.VERSION_NAME);
-        titleText.setSpan(new android.text.style.RelativeSizeSpan(0.5f), 5, titleText.length(), 0);
-        titleText.setSpan(new android.text.style.ForegroundColorSpan(MUTED), 5, titleText.length(), 0);
+        android.text.SpannableStringBuilder titleText = new android.text.SpannableStringBuilder("날씨라이브 설정  v" + BuildConfig.VERSION_NAME);
+        titleText.setSpan(new android.text.style.RelativeSizeSpan(0.5f), 8, titleText.length(), 0);
+        titleText.setSpan(new android.text.style.ForegroundColorSpan(MUTED), 8, titleText.length(), 0);
         title.setText(titleText);
         Button button = button("닫기", false, row);
         LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(dp(80.0f), dp(48.0f));

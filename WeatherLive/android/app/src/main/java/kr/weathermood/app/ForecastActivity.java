@@ -127,9 +127,9 @@ public class ForecastActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(16), dp(8), dp(16), 0);
-        FrameLayout menu = iconButton(NavIconView.MENU, TEXT, 0x14FFFFFF, "설정");
-        menu.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
-        bar.addView(menu, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        FrameLayout add = iconButton(NavIconView.PLUS, 0xFF0E1622, GOLD, "지역 추가");
+        add.setOnClickListener(v -> addPlace());
+        bar.addView(add, new LinearLayout.LayoutParams(dp(44), dp(44)));
         LinearLayout pill = new LinearLayout(this);
         pill.setGravity(Gravity.CENTER);
         pill.setPadding(dp(14), 0, dp(16), 0);
@@ -150,9 +150,10 @@ public class ForecastActivity extends Activity {
         middle.setPadding(dp(8), 0, dp(8), 0);
         middle.addView(pill, new LinearLayout.LayoutParams(-2, dp(40)));
         bar.addView(middle, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        FrameLayout add = iconButton(NavIconView.PLUS, 0xFF0E1622, GOLD, "지역 추가");
-        add.setOnClickListener(v -> addPlace());
-        bar.addView(add, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        FrameLayout menu = iconButton(NavIconView.MENU, TEXT, 0x14FFFFFF, "날씨라이브 설정");
+        menu.setTooltipText("날씨라이브 설정");
+        menu.setOnClickListener(v -> startActivity(new Intent(this, MainActivity.class)));
+        bar.addView(menu, new LinearLayout.LayoutParams(dp(44), dp(44)));
         column.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         dots = new LinearLayout(this);
         dots.setGravity(Gravity.CENTER);
@@ -315,11 +316,11 @@ public class ForecastActivity extends Activity {
             return;
         }
         if (!WeatherRepository.configured(prefs)) {
-            page.addView(notice("기상청 인증키를 등록하면 예보를 볼 수 있어요.\n왼쪽 위 ☰ 설정에서 ‘인증키 등록’을 눌러 주세요.", true));
+            page.addView(notice("기상청 인증키를 등록하면 예보를 볼 수 있어요.\n오른쪽 위 ☰ 날씨라이브 설정에서 ‘인증키 등록’을 눌러 주세요.", true));
             return;
         }
         if (Places.active(this) == null) {
-            page.addView(notice("현재 위치의 예보를 보려면 위치 권한이 필요해요.\n권한을 허용하거나, 오른쪽 위 + 버튼으로 지역을 추가해 주세요.", false));
+            page.addView(notice("현재 위치의 예보를 보려면 위치 권한이 필요해요.\n권한을 허용하거나, 왼쪽 위 + 버튼으로 지역을 추가해 주세요.", false));
             return;
         }
         page.addView(tab == 0 ? todayPage() : tab == 1 ? weeklyPage() : airPage());
@@ -621,7 +622,7 @@ public class ForecastActivity extends Activity {
             headline = "미세먼지를 불러오는 중입니다…";
         } else if (air == null) {
             headline = "미세먼지를 불러오지 못했습니다\n" + airError
-                    + "\n\n공공데이터포털에서 ‘에어코리아 대기오염정보’와 ‘측정소정보’ 활용신청을 확인하고, 필요하면 ☰ 설정 → ‘인증키 등록’에 넣어 주세요.";
+                    + "\n\n공공데이터포털에서 ‘에어코리아 대기오염정보’와 ‘측정소정보’ 활용신청을 확인하고, 필요하면 ☰ 날씨라이브 설정 → ‘인증키 등록’에 넣어 주세요.";
         } else {
             headline = grade >= 0 ? AIR_MESSAGES[grade] : "측정값이 없습니다";
         }
@@ -706,7 +707,7 @@ public class ForecastActivity extends Activity {
         if (text.isEmpty()) {
             text = weekly == null
                     ? (error.isEmpty() ? "주간예보를 불러오는 중입니다…" : "주간예보를 불러오지 못했습니다\n" + error
-                        + "\n\n공공데이터포털에서 ‘기상청_중기예보 조회서비스’ 활용신청이 승인됐는지 확인하고, ☰ 설정 → ‘인증키 등록’의 중기예보 칸에 그 인증키를 넣어 주세요.")
+                        + "\n\n공공데이터포털에서 ‘기상청_중기예보 조회서비스’ 활용신청이 승인됐는지 확인하고, ☰ 날씨라이브 설정 → ‘인증키 등록’의 중기예보 칸에 그 인증키를 넣어 주세요.")
                     : "기상청 주간 전망 글이 아직 없습니다.";
         }
         TextView t = text(text.replace("\r", "").replace("○", "●").replaceAll("\n{2,}", "\n").trim(), 15, TEXT);

@@ -299,6 +299,42 @@ public class RenderPreviewTest {
     }
 
     @Test
+    @Config(sdk = 34, qualifiers = "ko-rKR-w411dp-h891dp-xxhdpi")
+    public void renderSettings() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
+        Application app = seed("sun");
+        org.robolectric.Shadows.shadowOf(app).grantPermissions("android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION");
+        MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get();
+        ShadowLooper.idleMainLooper();
+        View root = a.getWindow().getDecorView();
+        int w = root.getResources().getDisplayMetrics().widthPixels;
+        int h = 9000;
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.AT_MOST));
+        // Draw the scrolling content at full length.
+        android.view.ViewGroup content = a.findViewById(android.R.id.content);
+        View inner = content.getChildAt(0);
+        while (inner instanceof android.view.ViewGroup && !(inner instanceof android.widget.ScrollView) && ((android.view.ViewGroup) inner).getChildCount() > 0) {
+            View next = null;
+            for (int i = 0; i < ((android.view.ViewGroup) inner).getChildCount(); i++) {
+                if (((android.view.ViewGroup) inner).getChildAt(i) instanceof android.widget.ScrollView) {
+                    next = ((android.view.ViewGroup) inner).getChildAt(i);
+                }
+            }
+            if (next == null) {
+                break;
+            }
+            inner = next;
+        }
+        View target = inner instanceof android.widget.ScrollView ? ((android.widget.ScrollView) inner).getChildAt(0) : content;
+        target.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        target.layout(0, 0, w, target.getMeasuredHeight());
+        Bitmap b = Bitmap.createBitmap(w, target.getMeasuredHeight(), Bitmap.Config.ARGB_8888);
+        b.eraseColor(0xFF0E1622);
+        target.draw(new Canvas(b));
+        save(b, "settings.png");
+    }
+
+    @Test
     public void renderToday() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
         Application app = seed("rain");
