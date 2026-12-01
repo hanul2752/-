@@ -339,19 +339,21 @@ public final class MainActivity extends Activity {
         widgetLabel.setTypeface(Typeface.create("sans-serif-medium", 0));
         widgetRow.addView(widgetLabel);
         android.widget.SeekBar widgetBar = new android.widget.SeekBar(this);
-        widgetBar.setMax(100);
-        widgetBar.setProgress(WidgetRenderer.opacity(this.prefs));
+        // The bar starts at the minimum opacity: 0 on the bar is MIN_OPACITY percent.
+        widgetBar.setMax(100 - WidgetRenderer.MIN_OPACITY);
+        widgetBar.setProgress(WidgetRenderer.opacity(this.prefs) - WidgetRenderer.MIN_OPACITY);
         widgetBar.setContentDescription("위젯 배경 불투명도");
         widgetBar.setProgressTintList(ColorStateList.valueOf(GOLD));
         widgetBar.setThumbTintList(ColorStateList.valueOf(GOLD));
         widgetBar.setProgressBackgroundTintList(ColorStateList.valueOf(-13352106));
-        widgetLabel.setText(widgetBar.getProgress() + "%");
+        widgetLabel.setText(WidgetRenderer.opacity(this.prefs) + "%");
         widgetBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
-                widgetLabel.setText(value + "%");
+                int percent = value + WidgetRenderer.MIN_OPACITY;
+                widgetLabel.setText(percent + "%");
                 if (fromUser) {
-                    MainActivity.this.prefs.edit().putInt("widgetOpacity", value).apply();
+                    MainActivity.this.prefs.edit().putInt("widgetOpacity", percent).apply();
                 }
             }
 
@@ -365,7 +367,7 @@ public final class MainActivity extends Activity {
             }
         });
         card.addView(widgetBar, new LinearLayout.LayoutParams(-1, dp(44.0f)));
-        text("효과 투명도를 낮추면 선명해져요. 위젯 불투명도 0%는 완전히 투명해요.", 11, MUTED, card);
+        text("효과 투명도를 낮추면 선명해져요. 위젯 불투명도는 20%까지 낮출 수 있어요.", 11, MUTED, card);
         space(this.content, 12);
 
         // Shortcuts.

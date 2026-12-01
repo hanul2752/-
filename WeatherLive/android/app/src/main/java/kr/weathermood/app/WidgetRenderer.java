@@ -118,9 +118,12 @@ final class WidgetRenderer {
         return bmp;
     }
 
-    /** Widget background opacity in percent (setting "widgetOpacity"; 60 by default). */
+    /** Lowest widget background opacity: below this the widget no longer reads as a card. */
+    static final int MIN_OPACITY = 20;
+
+    /** Widget background opacity in percent (setting "widgetOpacity"; 60 by default, at least MIN_OPACITY). */
     static int opacity(SharedPreferences prefs) {
-        return Math.max(0, Math.min(100, prefs.getInt("widgetOpacity", 60)));
+        return Math.max(MIN_OPACITY, Math.min(100, prefs.getInt("widgetOpacity", 60)));
     }
 
     private void drawBackground(Canvas c, int w, int h) {

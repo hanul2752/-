@@ -1,7 +1,7 @@
 {
-  "versionCode": 103,
-  "versionName": "1.02",
-  "apk": "WeatherLive-1.02.apk",
-  "sha256": "03b91e5956db52610d79ede417347b36bfbdb17a94b875b62c2f02d5e3bce367",
-  "notes": "설정 설명 문구 한 줄로"
+  "versionCode": 104,
+  "versionName": "1.03",
+  "apk": "WeatherLive-1.03.apk",
+  "sha256": "22f5bf12b0c26018e9d3f4722620764185c8fabb0c80a9e9ab967981b263feba",
+  "notes": "위젯 불투명도 최소 20%"
 }
