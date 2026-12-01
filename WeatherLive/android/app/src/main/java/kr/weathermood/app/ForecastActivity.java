@@ -40,6 +40,7 @@ public class ForecastActivity extends Activity {
     private SharedPreferences prefs;
     private EffectsView effects;
     private TextView place;
+    private Button updateBar;
     private FrameLayout page;
     private final Button[] tabButtons = new Button[TABS.length];
     private int tab;
@@ -63,6 +64,9 @@ public class ForecastActivity extends Activity {
             PlaceName.update(this);
         }
         if (key.equals("nationalAt") && tab == 2) {
+            handler.post(this::render);
+        }
+        if (key.startsWith("update")) {
             handler.post(this::render);
         }
         if (key.equals("placeAdmin")) {
@@ -110,6 +114,17 @@ public class ForecastActivity extends Activity {
         place.setPadding(dp(14), 0, 0, 0);
         bar.addView(place, new LinearLayout.LayoutParams(0, -2, 1.0f));
         column.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        updateBar = button("");
+        updateBar.setTextSize(14);
+        updateBar.setOnClickListener(v -> {
+            if (UpdateManager.available(prefs) && !UpdateManager.busy()) {
+                UpdateManager.install(this);
+                render();
+            }
+        });
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, dp(44));
+        ulp.setMargins(dp(12), 0, dp(12), dp(4));
+        column.addView(updateBar, ulp);
 
         page = new FrameLayout(this);
         column.addView(page, new LinearLayout.LayoutParams(-1, 0, 1.0f));
@@ -138,6 +153,7 @@ public class ForecastActivity extends Activity {
         super.onResume();
         prefs.registerOnSharedPreferenceChangeListener(changes);
         effects.start();
+        UpdateManager.check(this, false);
         if (WeatherRepository.configured(prefs)) {
             if (!WeatherRepository.hasLocation(this)) {
                 if (askedLocation) {
@@ -196,6 +212,7 @@ public class ForecastActivity extends Activity {
         ForecastRepository.refresh(this, true);
         WeeklyRepository.refresh(this, true);
         AirRepository.refresh(this, true);
+        UpdateManager.check(this, true);
         if (tab == 2) {
             NationalRepository.refresh(this, true);
         }
@@ -203,6 +220,7 @@ public class ForecastActivity extends Activity {
     }
 
     private void render() {
+        renderUpdate();
         String name = PlaceName.cached(prefs);
         place.setText(name.isEmpty() ? "현재 위치" : name);
         for (int i = 0; i < tabButtons.length; i++) {
@@ -224,6 +242,24 @@ public class ForecastActivity extends Activity {
             return;
         }
         page.addView(tab == 0 ? hourlyPage() : tab == 1 ? weeklyPage() : airPage());
+    }
+
+    /** Banner shown only when a newer version is published, with download progress or error. */
+    private void renderUpdate() {
+        if (!UpdateManager.available(prefs)) {
+            updateBar.setVisibility(View.GONE);
+            return;
+        }
+        updateBar.setVisibility(View.VISIBLE);
+        String error = prefs.getString("updateError", "");
+        if (prefs.contains("updateProgress") && error.isEmpty()) {
+            int pct = prefs.getInt("updateProgress", 0);
+            updateBar.setText(pct >= 100 ? "설치 화면을 여는 중…" : "새 버전 " + UpdateManager.newVersion(prefs) + " 내려받는 중 " + pct + "%");
+        } else if (!error.isEmpty()) {
+            updateBar.setText(error + " · 눌러서 다시 시도");
+        } else {
+            updateBar.setText("새 버전 " + UpdateManager.newVersion(prefs) + " · 눌러서 업데이트");
+        }
     }
 
     private View nationalPage() {
