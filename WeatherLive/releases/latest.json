@@ -1,7 +1,7 @@
 {
-  "versionCode": 98,
-  "versionName": "0.97",
-  "apk": "WeatherLive-0.97.apk",
-  "sha256": "bcd17fa3099842c4e17dd51143e0d4766bfb659ab44653b5b063199744860238",
-  "notes": "위젯 목록에 실제 위젯 미리보기"
+  "versionCode": 99,
+  "versionName": "0.98",
+  "apk": "WeatherLive-0.98.apk",
+  "sha256": "e2e3d38ec2f4edee308664c0cfdbcfe42230e402c0f4f8f28b3632c772bb1445",
+  "notes": "새 앱 아이콘(사계절)"
 }

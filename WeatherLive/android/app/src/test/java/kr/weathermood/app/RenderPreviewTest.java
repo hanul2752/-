@@ -276,6 +276,29 @@ public class RenderPreviewTest {
     }
 
     @Test
+    public void renderLauncherIcon() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null);
+        Application app = RuntimeEnvironment.getApplication();
+        android.graphics.drawable.Drawable icon = app.getDrawable(R.mipmap.app_launcher);
+        int s = 432;
+        Bitmap full = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        icon.setBounds(0, 0, s, s);
+        icon.draw(new Canvas(full));
+        // The adaptive icon draws with the system mask already applied.
+        Bitmap out = Bitmap.createBitmap(s * 3, s, Bitmap.Config.ARGB_8888);
+        out.eraseColor(0xFFF3F6FA);
+        Canvas c = new Canvas(out);
+        c.drawBitmap(full, 0, 0, null);
+        Bitmap small = Bitmap.createScaledBitmap(full, s / 3, s / 3, true);
+        c.drawBitmap(small, s + s / 3f, s / 3f, null);
+        android.graphics.drawable.Drawable mono = app.getDrawable(R.drawable.ic_launcher);
+        mono.setBounds(2 * s + s / 4, s / 4, 3 * s - s / 4, s - s / 4);
+        mono.setTint(0xFF1C2733);
+        mono.draw(c);
+        save(out, "launcher.png");
+    }
+
+    @Test
     public void renderToday() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
         Application app = seed("rain");

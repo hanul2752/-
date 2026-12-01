@@ -1,19 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Four seasons emblem (flower, sun, maple leaf, ice crystal), scaled into the adaptive icon safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:height="108dp"
     android:width="108dp"
+    android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#ffffffff"
-        android:pathData="M72,20a13,13 0,1 0,0 26a13,13 0,1 0,0 -26M29,65C13,65 13,44 28,43C31,26 57,25 63,42C80,36 93,48 86,60C83,65 77,65 72,65Z"/>
-    <path
-        android:fillColor="#ffffffff"
-        android:pathData="M53,69C53,69 44,79 47,83C50,89 59,86 59,81C59,77 53,69 53,69Z"/>
-    <path
-        android:fillColor="#00000000"
-        android:pathData="M31,72L31,87M24.5,75.75L37.5,83.25M24.5,83.25L37.5,75.75M76,72L76,87M69.5,75.75L82.5,83.25M69.5,83.25L82.5,75.75"
-        android:strokeColor="#ffffffff"
-        android:strokeWidth="3"
-        android:strokeLineCap="round"/>
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.66" android:scaleY="0.66">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M52.4,52.4 V10 A44,44 0 0,0 10,52.4 Z"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M55.6,52.4 H98 A44,44 0 0,0 55.6,10 Z"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M52.4,55.6 H10 A44,44 0 0,0 52.4,98 Z"/>
+        <path android:fillColor="#FFFFFFFF" android:pathData="M55.6,55.6 V98 A44,44 0 0,0 98,55.6 Z"/>
+    </group>
 </vector>
