@@ -1,7 +1,7 @@
 {
-  "versionCode": 86,
-  "versionName": "0.85",
-  "apk": "WeatherLive-0.85.apk",
-  "sha256": "5c2ccf61e7b70439fe378310ea5fc566b29aa878f4aa761f895337022545c927",
-  "notes": "영상: 확대(두 손가락), 낙뢰, 바람 지도 추가"
+  "versionCode": 87,
+  "versionName": "0.86",
+  "apk": "WeatherLive-0.86.apk",
+  "sha256": "340758acedceffd35d2d9b0b33b7ec072832faa867d200b26f743fcdd6cd3a89",
+  "notes": "앱 용량 85MB → 43MB (효과 그림 압축, 쓰지 않는 그림 삭제)"
 }

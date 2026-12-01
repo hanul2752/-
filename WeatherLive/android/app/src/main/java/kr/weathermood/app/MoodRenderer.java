@@ -356,7 +356,7 @@ final class MoodRenderer {
                 this.seeds[i4][i5] = (float) (sin - Math.floor(sin));
             }
         }
-        try (InputStream open = this.context.getAssets().open("botanical-atlas.png")) {
+        try (InputStream open = this.context.getAssets().open("botanical-atlas.webp")) {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inSampleSize = 2;
             this.botanicalAtlas = BitmapFactory.decodeStream(open, null, options);
@@ -618,7 +618,7 @@ final class MoodRenderer {
             return;
         }
         this.petalAttempted = true;
-        this.petalAtlas = readAtlas("petals-photo-atlas.png");
+        this.petalAtlas = readAtlas("petals-photo-atlas.webp");
     }
 
     private void drawSprite(Canvas canvas, Bitmap bitmap, int i, float f, float f2, float f3) {
@@ -744,11 +744,11 @@ final class MoodRenderer {
     private void drawCloudSprite(Canvas canvas, float f, int i, boolean z, float f2) {
         if (z && !this.stormCloudLoaded) {
             this.stormCloudLoaded = true;
-            this.stormCloud = readAtlas("cloud-billow-storm.png");
+            this.stormCloud = readAtlas("cloud-billow-storm.webp");
         }
         if (!z && !this.dayCloudLoaded) {
             this.dayCloudLoaded = true;
-            this.dayCloud = readAtlas("cloud-billow-day.png");
+            this.dayCloud = readAtlas("cloud-billow-day.webp");
         }
         Bitmap bitmap = z ? this.stormCloud : this.dayCloud;
         if (bitmap == null) {
@@ -812,7 +812,7 @@ final class MoodRenderer {
     private void sun(Canvas canvas, float f, int i) {
         if (!this.sunAttempted) {
             this.sunAttempted = true;
-            try (InputStream open = this.context.getAssets().open("sun-glare.png")) {
+            try (InputStream open = this.context.getAssets().open("sun-glare.webp")) {
                 BitmapFactory.Options options = new BitmapFactory.Options();
                 options.inSampleSize = 2;
                 this.sunTexture = BitmapFactory.decodeStream(open, null, options);

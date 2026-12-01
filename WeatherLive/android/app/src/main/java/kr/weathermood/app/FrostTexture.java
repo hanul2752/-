@@ -74,7 +74,7 @@ final class FrostTexture {
             return;
         }
         this.attempted = true;
-        try (InputStream open = context.getAssets().open("frost-variety-atlas.png")) {
+        try (InputStream open = context.getAssets().open("frost-variety-atlas.webp")) {
             BitmapFactory.Options options = new BitmapFactory.Options();
             options.inSampleSize = 1;
             this.atlas = BitmapFactory.decodeStream(open, null, options);

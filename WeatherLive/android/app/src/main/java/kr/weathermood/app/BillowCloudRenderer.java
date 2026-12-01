@@ -69,7 +69,7 @@ final class BillowCloudRenderer {
                 this.shader = new RuntimeShader(new String(byteArrayOutputStream.toByteArray(), StandardCharsets.UTF_8));
             }
             Bitmap volume;
-            try (InputStream open = context.getAssets().open("cloud-billow-volume.png")) {
+            try (InputStream open = context.getAssets().open("cloud-billow-volume.webp")) {
                 volume = BitmapFactory.decodeStream(open);
             }
             this.density = volume;
