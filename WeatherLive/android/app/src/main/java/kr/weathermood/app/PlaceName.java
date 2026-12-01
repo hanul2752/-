@@ -55,7 +55,7 @@ final class PlaceName {
         }, "place-name").start();
     }
 
-    private static String pick(Address address) {
+    static String pick(Address address) {
         String[] candidates = {address.getThoroughfare(), address.getSubLocality(), address.getLocality(), address.getAdminArea()};
         for (String c : candidates) {
             if (c != null && c.matches(".*(동|읍|면|리|가)$")) {

@@ -29,7 +29,7 @@ import org.json.JSONObject;
 final class WeeklyRepository {
     private static final String BASE = "https://apis.data.go.kr/1360000/MidFcstInfoService/";
     private static final long REFRESH_MS = 3 * 60 * 60 * 1000L;
-    private static final AtomicBoolean busy = new AtomicBoolean();
+    private static final java.util.Set<String> busy = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private WeeklyRepository() {
     }
@@ -38,9 +38,21 @@ final class WeeklyRepository {
         return new File(context.getFilesDir(), "weekly.json");
     }
 
+    static File file(Context context, Places.Place place) {
+        return new File(context.getFilesDir(), place.file("weekly"));
+    }
+
+    static JSONObject load(Context context, Places.Place place) {
+        return place == null ? null : read(file(context, place));
+    }
+
     static JSONObject load(Context context) {
+        return read(file(context));
+    }
+
+    private static JSONObject read(File f) {
         try {
-            return new JSONObject(new String(Files.readAllBytes(file(context).toPath()), StandardCharsets.UTF_8));
+            return new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
         } catch (IOException | JSONException e) {
             return null;
         }
@@ -141,22 +153,29 @@ final class WeeklyRepository {
     }
 
     static void refresh(Context context, boolean force) {
+        Places.Place here = Places.here(context);
+        if (here != null) {
+            refresh(context, here, force);
+        }
+    }
+
+    static void refresh(Context context, Places.Place place, boolean force) {
         Context app = context.getApplicationContext();
         SharedPreferences prefs = Settings.get(app);
-        if (ApiKeys.key(prefs, ApiKeys.MID).isEmpty() || !prefs.contains("lat")) {
+        if (ApiKeys.key(prefs, ApiKeys.MID).isEmpty()) {
             return;
         }
-        double lat = prefs.getFloat("lat", 0.0f);
-        double lon = prefs.getFloat("lon", 0.0f);
+        double lat = place.lat;
+        double lon = place.lon;
         ZonedDateTime tmFc = issue(Instant.now());
         String stamp = KmaLogic.date(tmFc) + KmaLogic.time(tmFc);
-        JSONObject current = load(app);
+        JSONObject current = load(app, place);
         if (!force && current != null && current.optString("tmFc").equals(stamp)
                 && Math.abs(current.optDouble("lat") - lat) < 0.05 && Math.abs(current.optDouble("lon") - lon) < 0.05
                 && System.currentTimeMillis() - current.optLong("fetchedAt") < REFRESH_MS) {
             return;
         }
-        if (!busy.compareAndSet(false, true)) {
+        if (!busy.add(place.id)) {
             return;
         }
         new Thread(() -> {
@@ -188,7 +207,7 @@ final class WeeklyRepository {
                         .put("lat", lat).put("lon", lon)
                         .put("city", city[1]).put("taRegId", city[0]).put("landRegId", land)
                         .put("land", landItem).put("ta", taItem).put("outlook", outlook);
-                File out = file(app);
+                File out = file(app, place);
                 File tmp = new File(out.getPath() + ".tmp");
                 try (FileOutputStream stream = new FileOutputStream(tmp)) {
                     stream.write(result.toString().getBytes(StandardCharsets.UTF_8));
@@ -196,12 +215,12 @@ final class WeeklyRepository {
                 if (!tmp.renameTo(out)) {
                     throw new IOException("주간예보를 저장하지 못했습니다");
                 }
-                prefs.edit().putLong("weeklyAt", System.currentTimeMillis()).remove("weeklyError").apply();
+                prefs.edit().putLong("weeklyAt", System.currentTimeMillis()).remove(place.key("weeklyError")).apply();
             } catch (Exception e) {
                 String message = e instanceof IOException ? e.getMessage() : "주간예보 응답 형식을 확인해 주세요";
-                prefs.edit().putString("weeklyError", message).putLong("weeklyErrorAt", System.currentTimeMillis()).apply();
+                prefs.edit().putString(place.key("weeklyError"), message).putLong("weeklyErrorAt", System.currentTimeMillis()).apply();
             } finally {
-                busy.set(false);
+                busy.remove(place.id);
             }
         }, "weekly").start();
     }

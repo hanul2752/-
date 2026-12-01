@@ -31,7 +31,7 @@ final class AirRepository {
     private static final String SIDO = "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty";
     private static final String UV = "https://apis.data.go.kr/1360000/LivingWthrIdxServiceV5/getUVIdxV5";
     private static final long REFRESH_MS = 30 * 60 * 1000L;
-    private static final AtomicBoolean busy = new AtomicBoolean();
+    private static final java.util.Set<String> busy = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private AirRepository() {
     }
@@ -40,23 +40,43 @@ final class AirRepository {
         return new File(context.getFilesDir(), "air.json");
     }
 
+    static File file(Context context, Places.Place place) {
+        return new File(context.getFilesDir(), place.file("air"));
+    }
+
+    static JSONObject load(Context context, Places.Place place) {
+        return place == null ? null : read(file(context, place));
+    }
+
     static JSONObject load(Context context) {
+        return read(file(context));
+    }
+
+    private static JSONObject read(File f) {
         try {
-            return new JSONObject(new String(Files.readAllBytes(file(context).toPath()), StandardCharsets.UTF_8));
+            return new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
         } catch (IOException | JSONException e) {
             return null;
         }
     }
 
     static void refresh(Context context, boolean force) {
+        Places.Place here = Places.here(context);
+        if (here != null) {
+            refresh(context, here, force);
+        }
+    }
+
+    static void refresh(Context context, Places.Place place, boolean force) {
         Context app = context.getApplicationContext();
         SharedPreferences prefs = Settings.get(app);
-        if (ApiKeys.key(prefs, ApiKeys.AIR).isEmpty() || !prefs.contains("lat")) {
+        if (ApiKeys.key(prefs, ApiKeys.AIR).isEmpty()) {
             return;
         }
-        double lat = prefs.getFloat("lat", 0.0f);
-        double lon = prefs.getFloat("lon", 0.0f);
-        JSONObject current = load(app);
+        double lat = place.lat;
+        double lon = place.lon;
+        String admin = place.here() ? PlaceName.admin(prefs) : place.admin;
+        JSONObject current = load(app, place);
         long age = current == null ? Long.MAX_VALUE : System.currentTimeMillis() - current.optLong("fetchedAt");
         boolean complete = current != null && current.optString("airError").isEmpty() && current.optString("uvError").isEmpty();
         if (!force && current != null
@@ -64,7 +84,7 @@ final class AirRepository {
                 && age < (complete ? REFRESH_MS : 5 * 60 * 1000L)) {
             return;
         }
-        if (!busy.compareAndSet(false, true)) {
+        if (!busy.add(place.id)) {
             return;
         }
         new Thread(() -> {
@@ -73,13 +93,13 @@ final class AirRepository {
                 result.put("lat", lat).put("lon", lon).put("fetchedAt", System.currentTimeMillis());
                 String airError = "";
                 try {
-                    fetchAir(app, prefs, lat, lon, force ? null : current, result);
+                    fetchAir(app, prefs, lat, lon, admin, force ? null : current, result);
                 } catch (IOException | JSONException e) {
                     airError = e instanceof IOException ? e.getMessage() : "미세먼지 응답 형식을 확인해 주세요";
                 }
                 String uvError = "";
                 try {
-                    String area = sidoCode(PlaceName.admin(prefs));
+                    String area = sidoCode(admin);
                     if (area.isEmpty()) {
                         throw new IOException("자외선 · 시·도를 확인하지 못했습니다");
                     }
@@ -100,7 +120,7 @@ final class AirRepository {
                     uvError = e instanceof IOException ? e.getMessage() : "자외선 응답 형식을 확인해 주세요";
                 }
                 result.put("airError", airError).put("uvError", uvError);
-                File out = file(app);
+                File out = file(app, place);
                 File tmp = new File(out.getPath() + ".tmp");
                 try (FileOutputStream stream = new FileOutputStream(tmp)) {
                     stream.write(result.toString().getBytes(StandardCharsets.UTF_8));
@@ -112,13 +132,13 @@ final class AirRepository {
             } catch (IOException | JSONException e) {
                 prefs.edit().putLong("airAt", System.currentTimeMillis()).apply();
             } finally {
-                busy.set(false);
+                busy.remove(place.id);
             }
         }, "air").start();
     }
 
     /** Nearest station via 측정소정보; without it, the nearest station of the province via 대기오염정보 only. */
-    private static void fetchAir(Context app, SharedPreferences prefs, double lat, double lon, JSONObject current, JSONObject result)
+    private static void fetchAir(Context app, SharedPreferences prefs, double lat, double lon, String admin, JSONObject current, JSONObject result)
             throws IOException, JSONException {
         String key = ApiKeys.key(prefs, ApiKeys.AIR);
         boolean samePlace = current != null && Math.abs(current.optDouble("lat") - lat) < 0.01 && Math.abs(current.optDouble("lon") - lon) < 0.01;
@@ -145,7 +165,7 @@ final class AirRepository {
             return;
         }
         // Fallback: every station of the province, then the closest one by geocoding its name.
-        String sido = sidoShort(PlaceName.admin(prefs));
+        String sido = sidoShort(admin);
         if (sido.isEmpty()) {
             throw new IOException(stationError.isEmpty() ? "미세먼지 · 시·도를 확인하지 못했습니다" : stationError);
         }

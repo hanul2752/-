@@ -1,7 +1,7 @@
 {
-  "versionCode": 87,
-  "versionName": "0.86",
-  "apk": "WeatherLive-0.86.apk",
-  "sha256": "340758acedceffd35d2d9b0b33b7ec072832faa867d200b26f743fcdd6cd3a89",
-  "notes": "앱 용량 85MB → 43MB (효과 그림 압축, 쓰지 않는 그림 삭제)"
+  "versionCode": 88,
+  "versionName": "0.87",
+  "apk": "WeatherLive-0.87.apk",
+  "sha256": "0369e7d9f503f6d5498a7e11878cfe4aa4f2fac9e0d23f05da00bca16ba1daba",
+  "notes": "새 디자인(A안): 오늘 화면, 강수확률·강수량, 지역 추가(최대 4곳), 아이콘 메뉴"
 }

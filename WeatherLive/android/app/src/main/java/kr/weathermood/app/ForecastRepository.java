@@ -28,7 +28,7 @@ import org.json.JSONObject;
 final class ForecastRepository {
     private static final int[] BASE_HOURS = {2, 5, 8, 11, 14, 17, 20, 23};
     private static final long REFRESH_MS = 30 * 60 * 1000L;
-    private static final AtomicBoolean busy = new AtomicBoolean();
+    private static final java.util.Set<String> busy = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private ForecastRepository() {
     }
@@ -48,30 +48,50 @@ final class ForecastRepository {
         return t.minusDays(1).withHour(23).withMinute(0).withSecond(0).withNano(0);
     }
 
+    static File file(Context context, Places.Place place) {
+        return new File(context.getFilesDir(), place.file("forecast"));
+    }
+
+    static JSONObject load(Context context, Places.Place place) {
+        return place == null ? null : read(file(context, place));
+    }
+
     static JSONObject load(Context context) {
+        return read(file(context));
+    }
+
+    private static JSONObject read(File f) {
         try {
-            return new JSONObject(new String(Files.readAllBytes(file(context).toPath()), StandardCharsets.UTF_8));
+            return new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
         } catch (IOException | JSONException e) {
             return null;
         }
     }
 
     static void refresh(Context context, boolean force) {
+        Places.Place here = Places.here(context);
+        if (here != null) {
+            refresh(context, here, force);
+        }
+    }
+
+    /** The current location uses the GPS grid; an added place also gets its current conditions ("now"). */
+    static void refresh(Context context, Places.Place place, boolean force) {
         Context app = context.getApplicationContext();
         SharedPreferences prefs = Settings.get(app);
-        if (!WeatherRepository.configured(prefs) || !prefs.contains("nx") || !prefs.contains("ny")) {
+        if (!WeatherRepository.configured(prefs) || place.here() && (!prefs.contains("nx") || !prefs.contains("ny"))) {
             return;
         }
-        int[] grid = {prefs.getInt("nx", 0), prefs.getInt("ny", 0)};
+        int[] grid = place.here() ? new int[]{prefs.getInt("nx", 0), prefs.getInt("ny", 0)} : KmaLogic.grid(place.lat, place.lon);
         ZonedDateTime base = base(Instant.now());
-        JSONObject current = load(app);
+        JSONObject current = load(app, place);
         if (!force && current != null
                 && current.optString("base").equals(KmaLogic.date(base) + KmaLogic.time(base))
                 && current.optInt("nx") == grid[0] && current.optInt("ny") == grid[1]
-                && System.currentTimeMillis() - current.optLong("fetchedAt") < REFRESH_MS) {
+                && System.currentTimeMillis() - current.optLong("fetchedAt") < (place.here() ? REFRESH_MS : 10 * 60 * 1000L)) {
             return;
         }
-        if (!busy.compareAndSet(false, true)) {
+        if (!busy.add(place.id)) {
             return;
         }
         new Thread(() -> {
@@ -89,7 +109,10 @@ final class ForecastRepository {
                     items = request(key, used, grid);
                 }
                 JSONObject result = build(items, used, grid);
-                File out = file(app);
+                if (!place.here()) {
+                    result.put("now", NationalRepository.city(key, place.name, place.lat, place.lon, Instant.now()));
+                }
+                File out = file(app, place);
                 File tmp = new File(out.getPath() + ".tmp");
                 try (FileOutputStream stream = new FileOutputStream(tmp)) {
                     stream.write(result.toString().getBytes(StandardCharsets.UTF_8));
@@ -97,12 +120,12 @@ final class ForecastRepository {
                 if (!tmp.renameTo(out)) {
                     throw new IOException("예보를 저장하지 못했습니다");
                 }
-                prefs.edit().putLong("forecastAt", System.currentTimeMillis()).remove("forecastError").apply();
+                prefs.edit().putLong("forecastAt", System.currentTimeMillis()).remove(place.key("forecastError")).apply();
             } catch (Exception e) {
                 String message = e instanceof IOException ? e.getMessage() : "예보 응답 형식을 확인해 주세요";
-                prefs.edit().putString("forecastError", message).putLong("forecastErrorAt", System.currentTimeMillis()).apply();
+                prefs.edit().putString(place.key("forecastError"), message).putLong("forecastErrorAt", System.currentTimeMillis()).apply();
             } finally {
-                busy.set(false);
+                busy.remove(place.id);
             }
         }, "forecast").start();
     }
