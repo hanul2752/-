@@ -677,6 +677,7 @@ public final class MainActivity extends Activity {
                 WeeklyRepository.refresh(this, true);
             }
             AirRepository.refresh(this, true);
+            ExtrasRepository.refresh(this, true);
             updateStatus();
         }).setNegativeButton("취소", (DialogInterface.OnClickListener) null).show();
     }
@@ -717,6 +718,7 @@ public final class MainActivity extends Activity {
         }
         WeeklyRepository.refresh(this, false);
         AirRepository.refresh(this, false);
+        ExtrasRepository.refresh(this, false);
         if (!WallpaperSessionService.running) {
             this.prefs.edit().putLong("nextWeatherAt", System.currentTimeMillis() + PowerPolicy.weatherInterval(false, false)).apply();
         }

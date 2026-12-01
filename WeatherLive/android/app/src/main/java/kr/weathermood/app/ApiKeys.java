@@ -34,7 +34,13 @@ final class ApiKeys {
             "비우면 단기예보 인증키를 함께 사용", "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EC%97%90%EC%96%B4%EC%BD%94%EB%A6%AC%EC%95%84");
     static final Service UV = new Service("apiKeyUv", "자외선 (기상청 생활기상지수)",
             "비우면 단기예보 인증키를 함께 사용", "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EC%83%9D%ED%99%9C%EA%B8%B0%EC%83%81%EC%A7%80%EC%88%98");
-    static final Service[] ALL = {SHORT, MID, AIR, UV};
+    static final Service WARN = new Service("apiKeyWarn", "기상특보 (기상청 기상특보 조회서비스)",
+            "비우면 단기예보 인증키를 함께 사용", "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EA%B8%B0%EC%83%81%ED%8A%B9%EB%B3%B4");
+    static final Service RADAR = new Service("apiKeyRadar", "레이더 (기상청 레이더영상 조회서비스)",
+            "비우면 단기예보 인증키를 함께 사용", "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EB%A0%88%EC%9D%B4%EB%8D%94%EC%98%81%EC%83%81");
+    static final Service SAT = new Service("apiKeySat", "위성 (기상청 위성영상 조회서비스)",
+            "비우면 단기예보 인증키를 함께 사용", "https://www.data.go.kr/tcs/dss/selectDataSetList.do?keyword=%EC%9C%84%EC%84%B1%EC%98%81%EC%83%81");
+    static final Service[] ALL = {SHORT, MID, AIR, UV, WARN, RADAR, SAT};
 
     private ApiKeys() {
     }
@@ -71,6 +77,11 @@ final class ApiKeys {
         } else if (service == MID) {
             error = prefs.getString("weeklyError", "");
             done = WeeklyRepository.load(context) != null || !error.isEmpty();
+        } else if (service == WARN || service == RADAR || service == SAT) {
+            JSONObject extras = ExtrasRepository.load(context);
+            String part = service == WARN ? "warnings" : service == RADAR ? "radar" : "satellite";
+            error = extras == null ? "" : extras.optString(part + "Error", "");
+            done = extras != null;
         } else {
             JSONObject air = AirRepository.load(context);
             error = air == null ? "" : air.optString(service == AIR ? "airError" : "uvError", "");

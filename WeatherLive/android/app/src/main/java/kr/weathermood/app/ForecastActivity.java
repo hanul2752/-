@@ -32,10 +32,7 @@ public class ForecastActivity extends Activity {
     private static final int MUTED = HourlyChartView.MUTED;
     private static final int TEMP = 0xFFE8C95A;
     private static final int CARD = 0x80141E2A;
-    private static final String[] TABS = {"시간별예보", "주간예보", "전국날씨", "미세먼지"};
-    private static final String[] LATER = {"", "",
-            "전국날씨(도시별 날씨·특보·레이더·위성)는 0.79에서 추가됩니다.",
-            ""};
+    private static final String[] TABS = {"시간별예보", "주간예보", "전국날씨", "미세먼지", "영상"};
 
     private SharedPreferences prefs;
     private EffectsView effects;
@@ -44,6 +41,10 @@ public class ForecastActivity extends Activity {
     private FrameLayout page;
     private final Button[] tabButtons = new Button[TABS.length];
     private int tab;
+    /** 0 radar, 1 satellite. */
+    private int media;
+    private FramePlayerView player;
+    private String playerKey = "";
     private boolean askedLocation;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable minuteTick = new Runnable() {
@@ -63,7 +64,7 @@ public class ForecastActivity extends Activity {
             AirRepository.refresh(this, false);
             PlaceName.update(this);
         }
-        if (key.equals("nationalAt") && tab == 2) {
+        if ((key.equals("nationalAt") || key.equals("extrasAt")) && (tab == 2 || tab == 4)) {
             handler.post(this::render);
         }
         if (key.startsWith("update")) {
@@ -83,6 +84,7 @@ public class ForecastActivity extends Activity {
         super.onCreate(savedInstanceState);
         prefs = Settings.get(this);
         tab = savedInstanceState != null ? savedInstanceState.getInt("tab", 0) : 0;
+        media = savedInstanceState != null ? savedInstanceState.getInt("media", 0) : 0;
         getWindow().setBackgroundDrawable(new ColorDrawable(-16051680));
         getWindow().setStatusBarColor(-16051680);
         getWindow().setNavigationBarColor(-16051680);
@@ -134,13 +136,16 @@ public class ForecastActivity extends Activity {
         for (int i = 0; i < TABS.length; i++) {
             final int index = i;
             Button b = button(TABS[i]);
-            b.setTextSize(13);
+            b.setTextSize(TABS.length > 4 ? 12 : 13);
+            b.setPadding(dp(2), 0, dp(2), 0);
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
             b.setOnClickListener(v -> {
                 tab = index;
                 render();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1.0f);
-            lp.setMargins(dp(4), 0, dp(4), 0);
+            lp.setMargins(dp(3), 0, dp(3), 0);
             nav.addView(b, lp);
             tabButtons[i] = b;
         }
@@ -187,6 +192,9 @@ public class ForecastActivity extends Activity {
     @Override
     protected void onDestroy() {
         effects.close();
+        if (player != null) {
+            player.close();
+        }
         super.onDestroy();
     }
 
@@ -194,6 +202,7 @@ public class ForecastActivity extends Activity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt("tab", tab);
+        outState.putInt("media", media);
     }
 
     @Override
@@ -216,6 +225,9 @@ public class ForecastActivity extends Activity {
         if (tab == 2) {
             NationalRepository.refresh(this, true);
         }
+        if (tab == 2 || tab == 4) {
+            ExtrasRepository.refresh(this, true);
+        }
         render();
     }
 
@@ -230,7 +242,13 @@ public class ForecastActivity extends Activity {
         page.removeAllViews();
         if (tab == 2) {
             NationalRepository.refresh(this, false);
+            ExtrasRepository.refresh(this, false);
             page.addView(nationalPage());
+            return;
+        }
+        if (tab == 4) {
+            ExtrasRepository.refresh(this, false);
+            page.addView(mediaPage());
             return;
         }
         if (!WeatherRepository.configured(prefs)) {
@@ -287,9 +305,141 @@ public class ForecastActivity extends Activity {
             card.addView(src);
             content.addView(card, new LinearLayout.LayoutParams(-1, 0, 1.0f));
         }
-        TextView later = text("기상특보·레이더·위성 영상은 공공데이터포털에서 ‘기상청_기상특보 조회서비스’, ‘기상청_레이더영상 조회서비스’, ‘기상청_위성영상 조회서비스’ 활용신청 후 추가됩니다.", 12, MUTED);
-        later.setPadding(dp(6), dp(8), dp(6), 0);
-        content.addView(later);
+        content.addView(warningsCard(), new LinearLayout.LayoutParams(-1, -2));
+        return content;
+    }
+
+    /** Warnings in effect, a few lines; tap for the full text and the recent announcements. */
+    private View warningsCard() {
+        JSONObject extras = ExtrasRepository.load(this);
+        JSONObject w = extras == null ? null : extras.optJSONObject("warnings");
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(CARD, 18));
+        card.setPadding(dp(14), dp(10), dp(14), dp(10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        TextView title = text("기상특보", 15, TEXT);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title);
+        String body;
+        if (w == null) {
+            String error = extras == null ? "" : extras.optString("warningsError", "");
+            body = !error.isEmpty() ? error.replaceFirst("^[^·]*· ", "")
+                    : WeatherRepository.configured(prefs) ? "불러오는 중입니다…" : "기상청 인증키를 등록하면 볼 수 있어요.";
+        } else {
+            String status = w.optString("status");
+            body = status.isEmpty() || status.contains("없음") ? "현재 발효 중인 특보가 없어요." : status;
+            String pre = w.optString("preliminary");
+            if (!pre.isEmpty() && !pre.contains("없음")) {
+                body += "\n[예비특보]\n" + pre;
+            }
+        }
+        TextView t = text(body, 13, TEXT);
+        t.setMaxLines(4);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setLineSpacing(0, 1.15f);
+        t.setPadding(0, dp(4), 0, 0);
+        card.addView(t);
+        if (w != null) {
+            TextView more = text(ExtrasRepository.issued(w.optString("tmFc")) + " · 눌러서 자세히", 12, MUTED);
+            more.setPadding(0, dp(4), 0, 0);
+            card.addView(more);
+            final String full = body;
+            card.setOnClickListener(v -> showWarnings(full, w));
+        }
+        lp.topMargin = dp(8);
+        card.setLayoutParams(lp);
+        return card;
+    }
+
+    private void showWarnings(String body, JSONObject w) {
+        StringBuilder sb = new StringBuilder(body);
+        org.json.JSONArray list = w.optJSONArray("list");
+        if (list != null && list.length() > 0) {
+            sb.append("\n\n[최근 발표]");
+            for (int i = 0; i < list.length(); i++) {
+                sb.append("\n").append(list.optString(i));
+            }
+        }
+        sb.append("\n\n").append(ExtrasRepository.issued(w.optString("tmFc"))).append(" · 기상청 기상특보");
+        TextView t = new TextView(this);
+        t.setText(sb);
+        t.setTextSize(14);
+        t.setTextIsSelectable(true);
+        t.setPadding(dp(22), dp(12), dp(22), dp(8));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(t);
+        new android.app.AlertDialog.Builder(this).setTitle("기상특보").setView(scroll).setPositiveButton("닫기", null).show();
+    }
+
+    /** Radar and satellite animations. The player is kept across re-renders so it keeps playing. */
+    private View mediaPage() {
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(12), dp(8), dp(12), dp(12));
+        LinearLayout switcher = new LinearLayout(this);
+        String[] names = {"레이더", "위성"};
+        for (int i = 0; i < names.length; i++) {
+            final int index = i;
+            Button b = button(names[i]);
+            b.setTextSize(14);
+            b.setActivated(i == media);
+            b.setTextColor(i == media ? TEXT : MUTED);
+            b.setOnClickListener(v -> {
+                if (media != index) {
+                    media = index;
+                    render();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(40), 1.0f);
+            lp.setMargins(dp(4), 0, dp(4), dp(8));
+            switcher.addView(b, lp);
+        }
+        content.addView(switcher, new LinearLayout.LayoutParams(-1, -2));
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(CARD, 18));
+        card.setPadding(dp(6), dp(8), dp(6), dp(8));
+        content.addView(card, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+        JSONObject extras = ExtrasRepository.load(this);
+        org.json.JSONArray frames = null;
+        String note;
+        String kind = "radar";
+        if (media == 0) {
+            frames = extras == null ? null : extras.optJSONArray("radar");
+            note = "기상청 레이더 합성영상 · 10분 간격 2시간";
+        } else {
+            JSONObject sat = extras == null ? null : extras.optJSONObject("satellite");
+            frames = sat == null ? null : sat.optJSONArray("frames");
+            kind = sat == null ? "sat" : sat.optString("kind");
+            note = "천리안 2A호 " + ("rgbt".equals(kind) ? "컬러 영상" : "적외 영상(밤)") + " · 10분 간격 1시간";
+        }
+        if (frames == null || frames.length() == 0) {
+            String error = extras == null ? "" : extras.optString(media == 0 ? "radarError" : "satelliteError", "");
+            String msg = !error.isEmpty() ? error.replaceFirst("^[^·]*· ", "")
+                    : !WeatherRepository.configured(prefs) ? "기상청 인증키를 등록하면 볼 수 있어요."
+                    : extras == null ? "영상 목록을 불러오는 중입니다…" : "표시할 영상이 없어요. 잠시 후 다시 확인해 주세요.";
+            TextView t = text(msg, 15, TEXT);
+            t.setPadding(dp(10), dp(10), dp(10), dp(10));
+            card.addView(t);
+            return content;
+        }
+        String key = media + ":" + extras.optLong("fetchedAt");
+        if (player == null || !key.equals(playerKey)) {
+            if (player != null) {
+                player.close();
+            }
+            player = new FramePlayerView(this, frames, TEXT, MUTED);
+            playerKey = key;
+        }
+        if (player.getParent() != null) {
+            ((android.view.ViewGroup) player.getParent()).removeView(player);
+        }
+        card.addView(player, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+        TextView src = text(note, 12, MUTED);
+        src.setPadding(dp(10), dp(2), dp(10), 0);
+        card.addView(src);
         return content;
     }
 

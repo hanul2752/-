@@ -1,7 +1,7 @@
 {
-  "versionCode": 84,
-  "versionName": "0.83",
-  "apk": "WeatherLive-0.83.apk",
-  "sha256": "9de1d1396f62ddbcb40b37d1c3aaec16dcf453fcc9f32bd95c4e85e192ba68dd",
-  "notes": "앱 안에서 업데이트"
+  "versionCode": 85,
+  "versionName": "0.84",
+  "apk": "WeatherLive-0.84.apk",
+  "sha256": "116f46138bad0f3374f3be05093e3036092229f94ccb15684bfa2f14a1184889",
+  "notes": "하단 '영상' 메뉴(레이더·위성 애니메이션), 전국날씨에 기상특보 추가"
 }
