@@ -84,6 +84,34 @@ public class RenderPreviewTest {
         shot(a, "media.png");
     }
 
+    @Test
+    public void renderWind() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null);
+        Application app = RuntimeEnvironment.getApplication();
+        Object[][] c = {{"서울", 37.57, 126.98, 315, 4.0}, {"인천", 37.46, 126.71, 300, 6.5}, {"춘천", 37.88, 127.73, 290, 2.0}, {"강릉", 37.75, 128.88, 270, 7.5},
+                {"대전", 36.35, 127.38, 320, 3.0}, {"청주", 36.64, 127.49, 310, 2.5}, {"전주", 35.82, 127.15, 330, 3.5}, {"광주", 35.16, 126.85, 340, 4.0},
+                {"대구", 35.87, 128.6, 290, 2.0}, {"부산", 35.18, 129.08, 300, 8.0}, {"울산", 35.54, 129.31, 290, 6.0}, {"제주", 33.5, 126.53, 350, 10.5},
+                {"목포", 34.81, 126.39, 345, 9.0}, {"안동", 36.57, 128.73, 285, 1.5}, {"포항", 36.02, 129.37, 280, 5.0}};
+        JSONArray cities = new JSONArray();
+        for (Object[] o : c) {
+            cities.put(new JSONObject().put("name", o[0]).put("lat", o[1]).put("lon", o[2]).put("vec", o[3]).put("wsd", o[4]));
+        }
+        float dens = app.getResources().getDisplayMetrics().density;
+        int w = Math.round(380 * dens);
+        int h = Math.round(560 * dens);
+        WindMapView v = new WindMapView(app);
+        v.setCities(cities);
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(b);
+        for (int i = 0; i < 260; i++) {
+            b.eraseColor(0xFF0E1622);
+            v.draw(canvas);
+        }
+        save(b, "wind.png");
+    }
+
     private static void shot(ForecastActivity a, String name) throws Exception {
         View root = a.getWindow().getDecorView();
         int w = root.getResources().getDisplayMetrics().widthPixels;

@@ -1,12 +1,10 @@
 package kr.weathermood.app;
 
 import android.content.Context;
-import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
 import android.view.View;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,8 +15,8 @@ import org.json.JSONObject;
 
 /**
  * Flowing wind map: city observations (VEC/WSD) are interpolated over the map
- * (inverse distance weighting) and particles drift along the field, leaving
- * fading trails.
+ * (inverse distance weighting) and particles drift along the field, each
+ * drawing its recent path as a tapered, shadowed streak.
  */
 final class WindMapView extends View {
     private static final int GRID = 56;
@@ -26,7 +24,6 @@ final class WindMapView extends View {
     private final List<double[][]> outline;
     private final Paint land = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint fade = new Paint();
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
     private final Random random = new Random();
@@ -41,8 +38,6 @@ final class WindMapView extends View {
     private float[] px;
     private float[] py;
     private int[] age;
-    private Bitmap trails;
-    private Canvas trailCanvas;
 
     WindMapView(Context context) {
         super(context);
@@ -51,8 +46,6 @@ final class WindMapView extends View {
         land.setColor(0x40FFFFFF);
         line.setStrokeWidth(1.6f * d);
         line.setStrokeCap(Paint.Cap.ROUND);
-        fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
-        fade.setColor(0xEB000000);
         text.setTextAlign(Paint.Align.CENTER);
         text.setColor(HourlyChartView.TEXT);
         text.setShadowLayer(3 * d, 0, d, 0xA0000000);
@@ -105,14 +98,6 @@ final class WindMapView extends View {
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
         super.onSizeChanged(w, h, ow, oh);
-        if (trails != null) {
-            trails.recycle();
-            trails = null;
-        }
-        if (w > 0 && h > 0) {
-            trails = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            trailCanvas = new Canvas(trails);
-        }
         map = new KoreaMap(w, h);
         buildField();
     }
@@ -135,16 +120,24 @@ final class WindMapView extends View {
                 gv[j * gw + i] = (float) uv[1];
             }
         }
-        int n = Math.round(Math.min(900, getWidth() * getHeight() / (1100 * d * d)));
+        int n = Math.round(Math.min(520, getWidth() * getHeight() / (850 * d * d)));
         px = new float[n];
         py = new float[n];
         age = new int[n];
+        life = new int[n];
+        hist = new float[n][TAIL * 2];
+        head = new int[n];
+        len = new int[n];
+        speed = new float[n];
         for (int k = 0; k < n; k++) {
             respawn(k);
-            age[k] = random.nextInt(80);
+            age[k] = random.nextInt(life[k]);
         }
-        if (trailCanvas != null) {
-            trails.eraseColor(0);
+        for (int c = 0; c < COLORS.length; c++) {
+            for (int t = 0; t < TAIL; t++) {
+                buckets[c][t] = new float[n * 4];
+            }
+            tips[c] = new float[n * 2];
         }
     }
 
@@ -152,43 +145,141 @@ final class WindMapView extends View {
         px[k] = random.nextFloat() * getWidth();
         py[k] = random.nextFloat() * getHeight();
         age[k] = 0;
+        life[k] = 120 + random.nextInt(80);
+        len[k] = 0;
     }
 
-    private static int color(float speed) {
-        if (speed < 2) {
-            return 0xD0BFD9FF;
-        } else if (speed < 5) {
-            return 0xE07FE0C8;
-        } else if (speed < 9) {
-            return 0xF0F0E06A;
-        } else if (speed < 14) {
-            return 0xFFF59A4A;
-        }
-        return 0xFFF0545A;
+    private static final int TAIL = 40;
+    private static final int[] COLORS = {0xFFBFD9FF, 0xFF7FE0C8, 0xFFF0E06A, 0xFFF59A4A, 0xFFF0545A};
+    private int[] life;
+    /** Last TAIL positions per particle (ring buffer), newest at head. */
+    private float[][] hist;
+    private int[] head;
+    private int[] len;
+    private float[] speed;
+    private final float[][][] buckets = new float[COLORS.length][TAIL][];
+    private final int[][] counts = new int[COLORS.length][TAIL];
+    private final float[][] tips = new float[COLORS.length][];
+    private final int[] tipCounts = new int[COLORS.length];
+
+    private static int colorIndex(float speed) {
+        return speed < 2 ? 0 : speed < 5 ? 1 : speed < 9 ? 2 : speed < 14 ? 3 : 4;
     }
+
+    /** Bilinear wind at a screen point, for smooth curved paths. */
+    private void wind(float x, float y, float[] out) {
+        float fx = Math.max(0, Math.min(gw - 1.001f, x * gw / getWidth() - 0.5f));
+        float fy = Math.max(0, Math.min(gh - 1.001f, y * gh / getHeight() - 0.5f));
+        int i = (int) fx;
+        int j = (int) fy;
+        float tx = fx - i;
+        float ty = fy - j;
+        int a = j * gw + i;
+        int b = a + 1;
+        int c = a + gw;
+        int e = c + 1;
+        out[0] = (gu[a] * (1 - tx) + gu[b] * tx) * (1 - ty) + (gu[c] * (1 - tx) + gu[e] * tx) * ty;
+        out[1] = (gv[a] * (1 - tx) + gv[b] * tx) * (1 - ty) + (gv[c] * (1 - tx) + gv[e] * tx) * ty;
+    }
+
+    private final float[] uvTmp = new float[2];
 
     private void step() {
-        if (gu == null || trailCanvas == null) {
-            return;
-        }
-        trailCanvas.drawPaint(fade);
         // 10 m/s crosses the map width in about 4 seconds at 60 frames per second.
         float k = getWidth() / 2400f;
         for (int p = 0; p < px.length; p++) {
-            int i = Math.min(gw - 1, Math.max(0, (int) (px[p] * gw / getWidth())));
-            int j = Math.min(gh - 1, Math.max(0, (int) (py[p] * gh / getHeight())));
-            float u = gu[j * gw + i];
-            float v = gv[j * gw + i];
-            float nx = px[p] + u * k;
-            float ny = py[p] - v * k;
-            line.setColor(color((float) Math.hypot(u, v)));
-            trailCanvas.drawLine(px[p], py[p], nx, ny, line);
-            px[p] = nx;
-            py[p] = ny;
-            if (++age[p] > 90 || nx < 0 || ny < 0 || nx > getWidth() || ny > getHeight()) {
-                respawn(p);
+            if (age[p] > life[p] || px[p] < -20 || py[p] < -20 || px[p] > getWidth() + 20 || py[p] > getHeight() + 20) {
+                // Ending: the tail retracts into the head, then the particle starts again elsewhere.
+                len[p] -= 2;
+                if (len[p] <= 1) {
+                    respawn(p);
+                }
+                continue;
+            }
+            age[p]++;
+            wind(px[p], py[p], uvTmp);
+            px[p] += uvTmp[0] * k;
+            py[p] -= uvTmp[1] * k;
+            speed[p] = (float) Math.hypot(uvTmp[0], uvTmp[1]);
+            head[p] = (head[p] + 1) % TAIL;
+            hist[p][head[p] * 2] = px[p];
+            hist[p][head[p] * 2 + 1] = py[p];
+            len[p] = Math.min(TAIL, len[p] + 1);
+        }
+    }
+
+    /**
+     * Each particle's recent path drawn as segments that taper from a thick,
+     * bright head to a thin, clear tail, over a soft offset shadow, with a
+     * light tip: the streaks read as lifted above the map.
+     */
+    private void drawTrails(Canvas canvas) {
+        for (int c = 0; c < COLORS.length; c++) {
+            java.util.Arrays.fill(counts[c], 0);
+            tipCounts[c] = 0;
+        }
+        for (int p = 0; p < px.length; p++) {
+            int c = colorIndex(speed[p]);
+            for (int t = 0; t + 1 < len[p]; t++) {
+                int i0 = ((head[p] - t) % TAIL + TAIL) % TAIL;
+                int i1 = ((head[p] - t - 1) % TAIL + TAIL) % TAIL;
+                float[] b = buckets[c][t];
+                int n = counts[c][t];
+                b[n] = hist[p][i0 * 2];
+                b[n + 1] = hist[p][i0 * 2 + 1];
+                b[n + 2] = hist[p][i1 * 2];
+                b[n + 3] = hist[p][i1 * 2 + 1];
+                counts[c][t] = n + 4;
+            }
+            if (len[p] > 1) {
+                int n = tipCounts[c];
+                tips[c][n] = px[p];
+                tips[c][n + 1] = py[p];
+                tipCounts[c] = n + 2;
             }
         }
+        line.setStrokeCap(Paint.Cap.BUTT);
+        float sx = 0.9f * d;
+        float sy = 1.4f * d;
+        canvas.save();
+        canvas.translate(sx, sy);
+        for (int t = 0; t < TAIL / 2; t++) {
+            float f = 1 - t / (float) (TAIL - 1);
+            line.setStrokeWidth((0.8f + 3.2f * f) * d);
+            line.setColor(Color.argb(Math.round(70 * f * f), 0, 0, 0));
+            for (int c = 0; c < COLORS.length; c++) {
+                if (counts[c][t] > 0) {
+                    canvas.drawLines(buckets[c][t], 0, counts[c][t], line);
+                }
+            }
+        }
+        canvas.restore();
+        for (int t = TAIL - 2; t >= 0; t--) {
+            float f = 1 - t / (float) (TAIL - 1);
+            line.setStrokeWidth((0.5f + 2.3f * f * f) * d);
+            int alpha = Math.round(235 * (float) Math.pow(f, 1.6));
+            for (int c = 0; c < COLORS.length; c++) {
+                if (counts[c][t] > 0) {
+                    line.setColor((COLORS[c] & 0x00FFFFFF) | (alpha << 24));
+                    canvas.drawLines(buckets[c][t], 0, counts[c][t], line);
+                }
+            }
+        }
+        line.setStrokeCap(Paint.Cap.ROUND);
+        line.setStrokeWidth(3.2f * d);
+        for (int c = 0; c < COLORS.length; c++) {
+            if (tipCounts[c] > 0) {
+                line.setColor(blendWhite(COLORS[c]));
+                canvas.drawPoints(tips[c], 0, tipCounts[c], line);
+            }
+        }
+    }
+
+    private static int blendWhite(int c) {
+        int r = (((c >> 16) & 0xFF) + 255 * 2) / 3;
+        int g = (((c >> 8) & 0xFF) + 255 * 2) / 3;
+        int b = ((c & 0xFF) + 255 * 2) / 3;
+        return 0xF0000000 | (r << 16) | (g << 8) | b;
     }
 
     @Override
@@ -197,9 +288,9 @@ final class WindMapView extends View {
             return;
         }
         map.drawOutline(canvas, outline, land, path);
-        step();
-        if (trails != null) {
-            canvas.drawBitmap(trails, 0, 0, null);
+        if (gu != null) {
+            step();
+            drawTrails(canvas);
         }
         text.setTextSize(11 * getResources().getDisplayMetrics().scaledDensity);
         for (int i = 0; i < points.size(); i++) {
@@ -217,10 +308,5 @@ final class WindMapView extends View {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         invalidate();
-    }
-
-    @Override
-    protected void onDetachedFromWindow() {
-        super.onDetachedFromWindow();
     }
 }

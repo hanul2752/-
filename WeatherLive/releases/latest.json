@@ -1,7 +1,7 @@
 {
-  "versionCode": 91,
-  "versionName": "0.90",
-  "apk": "WeatherLive-0.90.apk",
-  "sha256": "6b90387e67a7647ed9347669ac9ee9cc22d36b2869d4880033a316ac00df25b2",
-  "notes": "위젯이 배경화면 효과와 이어지는 유리 카드로, 영상 탭 버튼 새 디자인"
+  "versionCode": 92,
+  "versionName": "0.91",
+  "apk": "WeatherLive-0.91.apk",
+  "sha256": "e7db2beb690c26461ec0e133c249e1014438965b2e3458c7a373b9d685d8b394",
+  "notes": "바람 지도: 더 긴 꼬리, 입체감 있는 흐름"
 }
