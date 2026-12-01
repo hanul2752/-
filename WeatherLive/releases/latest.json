@@ -1,7 +1,7 @@
 {
-  "versionCode": 99,
-  "versionName": "0.98",
-  "apk": "WeatherLive-0.98.apk",
-  "sha256": "e2e3d38ec2f4edee308664c0cfdbcfe42230e402c0f4f8f28b3632c772bb1445",
-  "notes": "새 앱 아이콘(사계절)"
+  "versionCode": 100,
+  "versionName": "0.99",
+  "apk": "WeatherLive-0.99.apk",
+  "sha256": "c34183b3eebd46396e91b4bdf918c6862c5c52a18b0b86ea882f0a9f6954d808",
+  "notes": "기상특보 연결 오류 수정"
 }

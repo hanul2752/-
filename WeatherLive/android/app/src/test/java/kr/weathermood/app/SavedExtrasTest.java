@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.List;
 import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Test;
 
 /** Parses saved real responses; skipped unless LIVE4_DIR is set. */
@@ -31,6 +32,10 @@ public class SavedExtrasTest {
             System.out.println(f + " " + sat.size() + " -> " + s.toString(1));
             assertTrue(s.length() == 7 && !s.toString().contains(".srv."));
         }
+        JSONObject w = ExtrasRepository.parseWarnings(read(dir, "pwnStatus.json"), read(dir, "wrnList.json"));
+        System.out.println("warnings " + w.toString(1));
+        assertTrue(w.getString("status").contains("풍랑주의보") && w.getJSONArray("list").length() > 0
+                && w.getJSONArray("list").getString(0).startsWith("제12-8호"));
         System.out.println(ExtrasRepository.clean(new org.json.JSONObject(read(dir, "pwnStatus.json")).getJSONObject("response").getJSONObject("body").getJSONObject("items").getJSONArray("item").getJSONObject(0).getString("t6")));
     }
 }

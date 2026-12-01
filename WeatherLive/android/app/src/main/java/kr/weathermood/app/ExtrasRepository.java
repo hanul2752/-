@@ -57,7 +57,11 @@ final class ExtrasRepository {
         Context app = context.getApplicationContext();
         SharedPreferences prefs = Settings.get(app);
         JSONObject current = load(app);
-        if (!force && current != null && System.currentTimeMillis() - current.optLong("fetchedAt") < REFRESH_MS) {
+        boolean failed = current != null && (current.has("warningsError") || current.has("radarError")
+                || current.has("satelliteError") || current.has("lightningError"));
+        long age = current == null ? Long.MAX_VALUE : System.currentTimeMillis() - current.optLong("fetchedAt");
+        // A part that failed is tried again after a minute instead of waiting the full interval.
+        if (!force && current != null && age < (failed ? 60 * 1000L : REFRESH_MS)) {
             return;
         }
         if (ApiKeys.key(prefs, ApiKeys.SHORT).isEmpty() || !busy.compareAndSet(false, true)) {
@@ -108,24 +112,38 @@ final class ExtrasRepository {
 
     /** {"status": current warnings text, "preliminary": text, "tmFc", "list": [titles of recent announcements]}. */
     static JSONObject warnings(String key, Instant now) throws IOException, JSONException {
-        JSONObject status = AirRepository.items(get(B + "WthrWrnInfoService/getPwnStatus?serviceKey=" + enc(key)
-                + "&pageNo=1&numOfRows=10&dataType=JSON"), 0, "기상특보").getJSONObject(0);
+        String status = get(B + "WthrWrnInfoService/getPwnStatus?serviceKey=" + enc(key) + "&pageNo=1&numOfRows=10&dataType=JSON");
+        String list;
+        try {
+            ZonedDateTime k = now.atZone(KmaLogic.KST);
+            list = get(B + "WthrWrnInfoService/getWthrWrnList?serviceKey=" + enc(key)
+                    + "&pageNo=1&numOfRows=20&dataType=JSON&stnId=108&fromTmFc=" + k.minusDays(1).format(DAY) + "&toTmFc=" + k.format(DAY));
+        } catch (IOException e) {
+            // The announcement list is extra; the warnings in effect still show.
+            list = null;
+        }
+        return parseWarnings(status, list);
+    }
+
+    /** Builds the warnings object from the two responses (get() has already checked the HTTP status). */
+    static JSONObject parseWarnings(String statusBody, String listBody) throws IOException, JSONException {
+        JSONObject status = AirRepository.items(statusBody, 200, "기상특보").getJSONObject(0);
         JSONObject out = new JSONObject()
                 .put("status", clean(status.optString("t6")))
                 .put("preliminary", clean(status.optString("t7")))
                 .put("tmFc", status.optString("tmFc"));
         JSONArray titles = new JSONArray();
-        try {
-            ZonedDateTime k = now.atZone(KmaLogic.KST);
-            JSONArray list = AirRepository.items(get(B + "WthrWrnInfoService/getWthrWrnList?serviceKey=" + enc(key)
-                    + "&pageNo=1&numOfRows=20&dataType=JSON&stnId=108&fromTmFc=" + k.minusDays(1).format(DAY) + "&toTmFc=" + k.format(DAY)), 0, "기상특보");
-            for (int i = 0; i < list.length() && titles.length() < 10; i++) {
-                titles.put(list.getJSONObject(i).optString("title").replaceFirst("^\\[특보\\]\\s*", "").replace(" (*)", ""));
-            }
-        } catch (KmaRequest.Failure e) {
-            // No announcements in the period ("03") leaves the list empty.
-            if (!"03".equals(e.code)) {
-                throw e;
+        if (listBody != null) {
+            try {
+                JSONArray list = AirRepository.items(listBody, 200, "기상특보");
+                for (int i = 0; i < list.length() && titles.length() < 10; i++) {
+                    titles.put(list.getJSONObject(i).optString("title").replaceFirst("^\\[특보\\]\\s*", "").replace(" (*)", ""));
+                }
+            } catch (KmaRequest.Failure e) {
+                // No announcements in the period ("03") leaves the list empty.
+                if (!"03".equals(e.code)) {
+                    throw e;
+                }
             }
         }
         return out.put("list", titles);
