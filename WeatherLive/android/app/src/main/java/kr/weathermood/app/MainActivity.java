@@ -210,7 +210,10 @@ public final class MainActivity extends Activity {
         powerText.setOrientation(1);
         power.addView(powerText, new LinearLayout.LayoutParams(0, -2, 1.0f));
         text("날씨라이브 효과", 15, TEXT, powerText).setTypeface(Typeface.create("sans-serif-medium", 0));
-        text("홈·잠금화면에 날씨에 따라 효과가 자동으로 바뀌어요", 12, MUTED, powerText);
+        TextView powerDesc = text("홈·잠금화면에 날씨에 따라 효과가 자동으로 바뀌어요", 12, MUTED, powerText);
+        // Kept on one line: the size shrinks a little on narrow screens or large text.
+        powerDesc.setMaxLines(1);
+        powerDesc.setAutoSizeTextTypeUniformWithConfiguration(10, 12 + 2 * Settings.textStep(this.prefs), 1, 2);
         Button button4 = new Button(this);
         button4.setAllCaps(false);
         button4.setTextSize(12.0f);
@@ -320,6 +323,29 @@ public final class MainActivity extends Activity {
                 tlp.setMargins(dp(3.0f), dp(3.0f), dp(3.0f), dp(3.0f));
                 row4.addView(tile, tlp);
             }
+        }
+        space(this.content, 12);
+
+        // Text size for this app.
+        LinearLayout sizeCard = card(this.content);
+        text("글자 크기", 13, MUTED, sizeCard);
+        LinearLayout sizes = row(sizeCard);
+        sizes.setBackground(round(0x0FFFFFFF, 22));
+        sizes.setPadding(dp(4.0f), dp(4.0f), dp(4.0f), dp(4.0f));
+        String[] sizeNames = {"보통", "크게", "아주 크게"};
+        for (int k = 0; k < sizeNames.length; k++) {
+            final int step = k;
+            Button b = segment(sizeNames[k], sizes);
+            b.setActivated(Settings.textStep(this.prefs) == k);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    if (Settings.textStep(MainActivity.this.prefs) != step) {
+                        MainActivity.this.prefs.edit().putInt("textStep", step).apply();
+                        MainActivity.this.recreate();
+                    }
+                }
+            });
         }
         space(this.content, 12);
 
@@ -982,7 +1008,8 @@ public final class MainActivity extends Activity {
         TextView textView = new TextView(this);
         textView.setText(str);
         // Small text is raised for easy reading.
-        textView.setTextSize(i <= 13 ? i + 2 : i <= 15 ? i + 1 : i);
+        int step = Settings.textStep(this.prefs);
+        textView.setTextSize(i <= 13 ? i + 2 * step : i <= 15 ? i + step : i);
         textView.setTextColor(i2);
         textView.setPadding(0, dp(4.0f), 0, dp(4.0f));
         textView.setFontFeatureSettings("kern");

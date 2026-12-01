@@ -18,6 +18,16 @@ final class Settings {
         return Math.max(0, Math.min(100, sharedPreferences.getInt(String.valueOf(str) + "." + str2, sharedPreferences.getInt(str, 45))));
     }
 
+    /** In-app text size: 0 보통, 1 크게 (default), 2 아주 크게. */
+    static int textStep(SharedPreferences prefs) {
+        return Math.max(0, Math.min(2, prefs.getInt("textStep", 1)));
+    }
+
+    /** Multiplier for text drawn by custom views (charts, maps). */
+    static float textScale(SharedPreferences prefs) {
+        return 1f + 0.12f * textStep(prefs);
+    }
+
     static int amount(SharedPreferences sharedPreferences) {
         return Math.max(1, effectValue(sharedPreferences, "amount", effect(sharedPreferences)));
     }

@@ -46,7 +46,7 @@ public class RenderPreviewTest {
         JSONObject forecast = ForecastRepository.build(items, base, new int[]{60, 127});
         Files.write(ForecastRepository.file(app).toPath(), forecast.toString().getBytes(StandardCharsets.UTF_8));
         JSONObject air = new JSONObject().put("lat", 37.56).put("lon", 126.9).put("fetchedAt", System.currentTimeMillis())
-                .put("air", new JSONObject().put("khaiGrade", "1").put("pm10Value", "18").put("pm25Value", "9")).put("airError", "").put("uvError", "");
+                .put("air", new JSONObject().put("khaiGrade", System.getenv().getOrDefault("AIR_GRADE", "1")).put("pm10Value", "18").put("pm25Value", "9")).put("airError", "").put("uvError", "");
         Files.write(AirRepository.file(app).toPath(), air.toString().getBytes(StandardCharsets.UTF_8));
         Settings.get(app).edit().clear()
                 .putString("apiKey", "test").putFloat("lat", 37.56f).putFloat("lon", 126.91f).putInt("nx", 60).putInt("ny", 127)

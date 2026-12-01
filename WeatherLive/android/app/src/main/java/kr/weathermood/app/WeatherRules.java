@@ -5,7 +5,7 @@ import java.util.Random;
 /* loaded from: classes.dex */
 public final class WeatherRules {
     public static final String[] EFFECTS = {"petals", "sun", "leaves", "snow", "rain", "thunder", "frost", "cloud"};
-    public static final String[] NAMES = {"꽃잎", "태양 눈부심", "가을 낙엽", "눈송이", "비", "번개", "성에", "흐림"};
+    public static final String[] NAMES = {"봄꽃", "맑음", "단풍", "함박눈", "빗방울", "천둥번개", "서리꽃", "흐림"};
 
     private WeatherRules() {
     }

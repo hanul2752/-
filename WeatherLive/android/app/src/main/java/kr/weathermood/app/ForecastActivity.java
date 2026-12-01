@@ -47,6 +47,7 @@ public class ForecastActivity extends Activity {
     private final NavIconView[] tabIcons = new NavIconView[TABS.length];
     private final TextView[] tabLabels = new TextView[TABS.length];
     private LinearLayout dots;
+    private View airTint;
     private int tab;
     /** 0 radar, 1 satellite. */
     private int media;
@@ -113,6 +114,9 @@ public class ForecastActivity extends Activity {
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{-16051680, -15456717, -16051680}));
         effects = new EffectsView(this);
         root.addView(effects, new FrameLayout.LayoutParams(-1, -1));
+        // Air quality tint: a soft glow from the top on bad (yellow) and very bad (red) days.
+        airTint = new View(this);
+        root.addView(airTint, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -311,6 +315,10 @@ public class ForecastActivity extends Activity {
             tabLabels[i].setTextColor(c);
         }
         renderDots();
+        renderAirTint();
+        for (TextView l : tabLabels) {
+            l.setTextSize(11 + 2 * Settings.textStep(prefs));
+        }
         page.removeAllViews();
         if (tab == 2) {
             NationalRepository.refresh(this, false);
@@ -686,7 +694,8 @@ public class ForecastActivity extends Activity {
             uvText = text("자외선 지수를 불러오지 못했습니다\n" + uvError
                     + "\n\n공공데이터포털에서 ‘기상청_생활기상지수 조회서비스’ 활용신청을 확인해 주세요.", 14, TEXT);
         } else {
-            uvText = text(data == null ? "자외선 지수를 불러오는 중입니다…" : "지금 시간의 자외선 지수가 없습니다", 15, TEXT);
+            uvText = text(data == null ? "자외선 지수를 불러오는 중입니다…"
+                    : "밤에는 없음".equals(uvMissing(data)) ? "밤에는 자외선 지수가 없어요" : "지금 시간의 자외선 지수가 없습니다", 15, TEXT);
         }
         uvText.setLineSpacing(0, 1.2f);
         uvCard.addView(uvText);
@@ -803,6 +812,30 @@ public class ForecastActivity extends Activity {
         ForecastRepository.refresh(this, p, force);
         WeeklyRepository.refresh(this, p, force);
         AirRepository.refresh(this, p, force);
+    }
+
+    private void renderAirTint() {
+        Places.Place p = Places.active(this);
+        JSONObject data = p == null ? null : AirRepository.load(this, p);
+        int grade = airGrade(data == null ? null : data.optJSONObject("air"));
+        if (grade < 2) {
+            airTint.setBackground(null);
+            return;
+        }
+        int top = grade == 2 ? 0x40F5C242 : 0x55E5534B;
+        airTint.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, (top & 0x00FFFFFF) | 0x14000000, 0x00000000}));
+    }
+
+    /** Why there is no UV number: still loading, not connected, or night. */
+    private static String uvMissing(JSONObject data) {
+        if (data == null) {
+            return "불러오는 중";
+        }
+        if (!data.optString("uvError", "").isEmpty()) {
+            return "연결 안 됨";
+        }
+        int hour = Instant.now().atZone(KmaLogic.KST).getHour();
+        return hour < 6 || hour >= 19 ? "밤에는 없음" : "정보 없음";
     }
 
     private void renderDots() {
@@ -961,7 +994,7 @@ public class ForecastActivity extends Activity {
     private TextView chip(String s, int fg, int bg) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(15);
+        t.setTextSize(13 + 2 * Settings.textStep(prefs));
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setTextColor(fg);
         t.setPadding(dp(12), dp(6), dp(12), dp(6));
@@ -1169,7 +1202,7 @@ public class ForecastActivity extends Activity {
         tiles.addView(tile("내일", tomorrow), new LinearLayout.LayoutParams(0, -2, 1.0f));
         View gap = new View(this);
         tiles.addView(gap, new LinearLayout.LayoutParams(dp(12), 1));
-        tiles.addView(tile("자외선", uv >= 0 ? AirRepository.uvGrade(uv) + " · " + uv : "-"), new LinearLayout.LayoutParams(0, -2, 1.0f));
+        tiles.addView(tile("자외선", uv >= 0 ? AirRepository.uvGrade(uv) + " · " + uv : uvMissing(airData)), new LinearLayout.LayoutParams(0, -2, 1.0f));
         content.addView(tiles, tilesLp);
 
         // Sun times, update time and refresh.
@@ -1321,7 +1354,7 @@ public class ForecastActivity extends Activity {
     private TextView text(String s, int sp, int color) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(sp <= 18 ? sp + 2 : sp);
+        t.setTextSize(sp <= 18 ? sp + 2 * Settings.textStep(prefs) : sp);
         if (sp <= 18) {
             t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         }
