@@ -45,6 +45,9 @@ public class ForecastActivity extends Activity {
     private int media;
     private FramePlayerView player;
     private String playerKey = "";
+    private WindMapView wind;
+    private String windKey = "";
+    private boolean windForced;
     private boolean askedLocation;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable minuteTick = new Runnable() {
@@ -248,6 +251,9 @@ public class ForecastActivity extends Activity {
         }
         if (tab == 4) {
             ExtrasRepository.refresh(this, false);
+            if (media == 3) {
+                NationalRepository.refresh(this, false);
+            }
             page.addView(mediaPage());
             return;
         }
@@ -372,13 +378,67 @@ public class ForecastActivity extends Activity {
         new android.app.AlertDialog.Builder(this).setTitle("기상특보").setView(scroll).setPositiveButton("닫기", null).show();
     }
 
+    private void lightningCard(LinearLayout card) {
+        JSONObject extras = ExtrasRepository.load(this);
+        org.json.JSONArray strikes = extras == null ? null : extras.optJSONArray("lightning");
+        if (strikes == null) {
+            String error = extras == null ? "" : extras.optString("lightningError", "");
+            TextView t = text(!error.isEmpty() ? error.replaceFirst("^[^·]*· ", "")
+                    : !WeatherRepository.configured(prefs) ? "기상청 인증키를 등록하면 볼 수 있어요." : "낙뢰 자료를 불러오는 중입니다…", 15, TEXT);
+            t.setPadding(dp(10), dp(10), dp(10), dp(10));
+            card.addView(t);
+            return;
+        }
+        LightningMapView map = new LightningMapView(this);
+        long at = extras.optLong("fetchedAt");
+        map.setStrikes(strikes, at);
+        card.addView(map, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+        String when = Instant.ofEpochMilli(at).atZone(KmaLogic.KST).format(DateTimeFormatter.ofPattern("MM/dd HH:mm"));
+        TextView src = text((strikes.length() == 0 ? "최근 1시간 낙뢰 없음" : "최근 1시간 낙뢰 " + strikes.length() + "회")
+                + " · 노랑 10분 이내, 주황 30분 이내, 빨강 1시간 이내 · 기상청 " + when + " 기준", 12, MUTED);
+        src.setPadding(dp(10), dp(2), dp(10), 0);
+        card.addView(src);
+    }
+
+    private void windCard(LinearLayout card) {
+        JSONObject data = NationalRepository.load(this);
+        org.json.JSONArray cities = data == null ? null : data.optJSONArray("cities");
+        String key = data == null ? "" : String.valueOf(data.optLong("fetchedAt"));
+        if (wind == null || !key.equals(windKey)) {
+            wind = new WindMapView(this);
+            windKey = key;
+            if (wind.setCities(cities) == 0) {
+                wind = null;
+                // Data saved by an older version has no wind: fetch once now.
+                if (data != null && !windForced) {
+                    windForced = true;
+                    NationalRepository.refresh(this, true);
+                }
+            }
+        }
+        if (wind == null) {
+            TextView t = text(!WeatherRepository.configured(prefs) ? "기상청 인증키를 등록하면 볼 수 있어요." : "바람 자료를 불러오는 중입니다…", 15, TEXT);
+            t.setPadding(dp(10), dp(10), dp(10), dp(10));
+            card.addView(t);
+            return;
+        }
+        if (wind.getParent() != null) {
+            ((android.view.ViewGroup) wind.getParent()).removeView(wind);
+        }
+        card.addView(wind, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+        String when = Instant.ofEpochMilli(data.optLong("fetchedAt")).atZone(KmaLogic.KST).format(DateTimeFormatter.ofPattern("MM/dd HH:mm"));
+        TextView src = text("도시 20곳 실황 풍향·풍속(m/s)을 이어 그린 바람 흐름 · 색: 하늘 2 미만, 초록 5, 노랑 9, 주황 14, 빨강 그 이상 · " + when + " 기준", 12, MUTED);
+        src.setPadding(dp(10), dp(2), dp(10), 0);
+        card.addView(src);
+    }
+
     /** Radar and satellite animations. The player is kept across re-renders so it keeps playing. */
     private View mediaPage() {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(12), dp(8), dp(12), dp(12));
         LinearLayout switcher = new LinearLayout(this);
-        String[] names = {"레이더", "위성"};
+        String[] names = {"레이더", "위성", "낙뢰", "바람"};
         for (int i = 0; i < names.length; i++) {
             final int index = i;
             Button b = button(names[i]);
@@ -402,6 +462,14 @@ public class ForecastActivity extends Activity {
         card.setBackground(round(CARD, 18));
         card.setPadding(dp(6), dp(8), dp(6), dp(8));
         content.addView(card, new LinearLayout.LayoutParams(-1, 0, 1.0f));
+        if (media == 2) {
+            lightningCard(card);
+            return content;
+        }
+        if (media == 3) {
+            windCard(card);
+            return content;
+        }
         JSONObject extras = ExtrasRepository.load(this);
         org.json.JSONArray frames = null;
         String note;

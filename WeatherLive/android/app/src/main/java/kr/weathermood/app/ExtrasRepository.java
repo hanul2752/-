@@ -82,6 +82,11 @@ final class ExtrasRepository {
                 } catch (IOException | JSONException e) {
                     out.put("satelliteError", message(e));
                 }
+                try {
+                    out.put("lightning", lightning(ApiKeys.key(prefs, ApiKeys.LGT), now));
+                } catch (IOException | JSONException e) {
+                    out.put("lightningError", message(e));
+                }
                 File f = file(app);
                 File tmp = new File(f.getPath() + ".tmp");
                 try (FileOutputStream stream = new FileOutputStream(tmp)) {
@@ -161,6 +166,77 @@ final class ExtrasRepository {
             files = before;
         }
         return new JSONObject().put("kind", data).put("frames", pick(files, ".srv.png", true, SAT_FRAMES));
+    }
+
+    /**
+     * Ground strikes (lgtType 1) of the last hour: [{"lat","lon","t"}]. The
+     * service is queried every five minutes back from now; the field names are
+     * found by pattern (…lat…, …lon…, …time/tm…) so small naming differences do
+     * not break it.
+     */
+    static JSONArray lightning(String key, Instant now) throws IOException, JSONException {
+        ZonedDateTime end = now.atZone(KmaLogic.KST).withSecond(0).withNano(0);
+        end = end.minusMinutes(end.getMinute() % 5);
+        java.util.LinkedHashMap<String, JSONObject> seen = new java.util.LinkedHashMap<>();
+        DateTimeFormatter f = DateTimeFormatter.ofPattern("yyyyMMddHHmm");
+        for (int i = 0; i <= 12; i++) {
+            ZonedDateTime at = end.minusMinutes(5L * i);
+            JSONArray items;
+            try {
+                items = AirRepository.items(get(B + "LgtInfoService/getLgt?serviceKey=" + enc(key)
+                        + "&pageNo=1&numOfRows=1000&dataType=JSON&lgtType=1&dateTime=" + at.format(f)), 200, "낙뢰");
+            } catch (KmaRequest.Failure e) {
+                if ("03".equals(e.code)) {
+                    continue;
+                }
+                throw e;
+            }
+            for (int k = 0; k < items.length(); k++) {
+                JSONObject strike = strike(items.getJSONObject(k), at.toInstant().toEpochMilli());
+                seen.put(strike.getDouble("lat") + "," + strike.getDouble("lon") + "," + strike.getLong("t"), strike);
+            }
+        }
+        JSONArray out = new JSONArray();
+        long from = now.toEpochMilli() - 65 * 60 * 1000L;
+        for (JSONObject s : seen.values()) {
+            if (s.getLong("t") >= from) {
+                out.put(s);
+            }
+        }
+        return out;
+    }
+
+    /** One strike from an item, or an IOException naming the item's fields when no position is found. */
+    static JSONObject strike(JSONObject item, long fallbackTime) throws IOException, JSONException {
+        Double lat = null;
+        Double lon = null;
+        Long t = null;
+        java.util.Iterator<String> keys = item.keys();
+        while (keys.hasNext()) {
+            String k = keys.next();
+            String l = k.toLowerCase(Locale.ROOT);
+            String v = item.optString(k).trim();
+            try {
+                if (l.contains("lat")) {
+                    lat = Double.parseDouble(v);
+                } else if (l.contains("lon") || l.contains("lng")) {
+                    lon = Double.parseDouble(v);
+                } else if ((l.contains("time") || l.equals("tm")) && v.replaceAll("\\D", "").length() >= 12) {
+                    String digits = v.replaceAll("\\D", "");
+                    t = ZonedDateTime.of(Integer.parseInt(digits.substring(0, 4)), Integer.parseInt(digits.substring(4, 6)), Integer.parseInt(digits.substring(6, 8)),
+                            Integer.parseInt(digits.substring(8, 10)), Integer.parseInt(digits.substring(10, 12)),
+                            digits.length() >= 14 ? Integer.parseInt(digits.substring(12, 14)) : 0, 0, KmaLogic.KST).toInstant().toEpochMilli();
+                }
+            } catch (NumberFormatException | java.time.DateTimeException e) {
+                // Ignore a field that is not what its name suggests.
+            }
+        }
+        if (lat == null || lon == null) {
+            List<String> names = new ArrayList<>();
+            item.keys().forEachRemaining(names::add);
+            throw new IOException("낙뢰 응답 형식이 예상과 달라요 (" + String.join(",", names) + ")");
+        }
+        return new JSONObject().put("lat", lat).put("lon", lon).put("t", t != null ? t : fallbackTime);
     }
 
     private static List<String> framesOrEmpty(String key, String query, String field) throws IOException, JSONException {
