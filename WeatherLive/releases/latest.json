@@ -1,7 +1,7 @@
 {
-  "versionCode": 105,
-  "versionName": "1.04",
-  "apk": "WeatherLive-1.04.apk",
-  "sha256": "2a06c4234db8581091290b7cd7879ce1c725c146192f1e2ab263148216517251",
-  "notes": "위젯 불투명도 0%도 배경이 살짝 보이게"
+  "versionCode": 106,
+  "versionName": "1.0.5",
+  "apk": "WeatherLive-1.0.5.apk",
+  "sha256": "27869225458e5ac0f7be512534dbfc6d18acbaaa6ebf0febc08e9d5e0b0271eb",
+  "notes": "버전 표시를 1.0.5처럼 세 자리로"
 }
