@@ -45,9 +45,9 @@ import java.util.Map;
 
 /* loaded from: classes.dex */
 public final class MainActivity extends Activity {
-    private static final int ACCENT = -5839144;
+    private static final int ACCENT = 0xFFE8D29A;
     private static final int BG = -16051680;
-    private static final int CARD = -15392976;
+    private static final int CARD = 0xFF141E2B;
     private static final ColorStateList GLASS_TEXT = new ColorStateList(new int[][]{new int[]{android.R.attr.state_activated}, new int[0]}, new int[]{-3014670, -2299148});
     private static final int MUTED = -5983290;
     private static final int TEXT = -1182470;
@@ -169,83 +169,79 @@ public final class MainActivity extends Activity {
         this.content.setPadding(dp(20.0f), dp(22.0f), dp(20.0f), dp(28.0f));
         scrollView.addView(this.content);
         setContentView(scrollView);
-        LinearLayout linearLayout = new LinearLayout(this);
-        linearLayout.setOrientation(1);
-        this.content.addView(linearLayout);
-        LinearLayout row = row(linearLayout);
-        ImageView imageView = new ImageView(this);
-        imageView.setImageResource(R.drawable.app_icon);
-        imageView.setContentDescription("날씨라이브 앱 아이콘");
-        imageView.setBackground(round(BG, 12));
-        imageView.setClipToOutline(true);
-        LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(dp(42.0f), dp(42.0f));
-        layoutParams.setMargins(0, 0, dp(12.0f), 0);
-        row.addView(imageView, layoutParams);
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setOrientation(1);
-        row.addView(linearLayout2, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        text("WEATHER, IN MOTION", 10, MUTED, linearLayout2);
-        TextView title = text("", 28, TEXT, linearLayout2);
-        title.setTypeface(Typeface.create("sans-serif-medium", 0));
-        android.text.SpannableStringBuilder titleText = new android.text.SpannableStringBuilder("날씨라이브 설정  v" + BuildConfig.VERSION_NAME);
-        titleText.setSpan(new android.text.style.RelativeSizeSpan(0.5f), 8, titleText.length(), 0);
-        titleText.setSpan(new android.text.style.ForegroundColorSpan(MUTED), 8, titleText.length(), 0);
-        title.setText(titleText);
-        Button button = button("닫기", false, row);
-        LinearLayout.LayoutParams layoutParams2 = new LinearLayout.LayoutParams(dp(80.0f), dp(48.0f));
-        layoutParams2.setMargins(dp(8.0f), 0, 0, 0);
-        button.setLayoutParams(layoutParams2);
-        button.setContentDescription("설정 닫기 · ON 효과는 유지");
-        button.setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda11
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
+        // Header: back, title, version (same look as the forecast screen).
+        LinearLayout header = row(this.content);
+        header.setGravity(16);
+        Button back = new Button(this);
+        back.setText("‹");
+        back.setTextSize(24.0f);
+        back.setTextColor(TEXT);
+        back.setPadding(0, 0, 0, dp(3.0f));
+        back.setBackground(round(0x14FFFFFF, 22));
+        back.setStateListAnimator(null);
+        back.setContentDescription("닫기 · ON 효과는 유지");
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
                 MainActivity.this.m23lambda$3$krweathermoodappMainActivity(view);
             }
         });
-        text("내 화면에 흐르는 날씨", 14, MUTED, linearLayout);
-        space(this.content, 12);
-        LinearLayout row2 = row(card(this.content));
-        Button button2 = button("홈, 잠금화면 설정", false, row2);
-        this.enable = button2;
-        button2.setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda12
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m24lambda$4$krweathermoodappMainActivity(view);
-            }
-        });
-        Button button3 = button("위치·날씨 새로고침", true, row2);
-        button3.setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda14
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m26lambda$6$krweathermoodappMainActivity(view);
-            }
-        });
-        Button button4 = button("날씨라이브 OFF", false, row2);
+        header.addView(back, new LinearLayout.LayoutParams(dp(44.0f), dp(44.0f)));
+        TextView title = new TextView(this);
+        title.setText("날씨라이브 설정");
+        title.setTextSize(17.0f);
+        title.setTextColor(TEXT);
+        title.setGravity(17);
+        title.setTypeface(Typeface.create("sans-serif-medium", 0));
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        TextView version = new TextView(this);
+        version.setText("v" + BuildConfig.VERSION_NAME);
+        version.setTextSize(11.0f);
+        version.setTextColor(MUTED);
+        version.setGravity(5);
+        header.addView(version, new LinearLayout.LayoutParams(dp(44.0f), -2));
+        space(this.content, 14);
+
+        // On/off.
+        LinearLayout power = card(this.content);
+        power.setOrientation(0);
+        power.setGravity(16);
+        LinearLayout powerText = new LinearLayout(this);
+        powerText.setOrientation(1);
+        power.addView(powerText, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        text("날씨라이브 효과", 15, TEXT, powerText).setTypeface(Typeface.create("sans-serif-medium", 0));
+        text("홈·잠금화면에서 날씨에 따라 효과가 자동으로 바뀌어요", 12, MUTED, powerText);
+        Button button4 = new Button(this);
+        button4.setAllCaps(false);
+        button4.setTextSize(12.0f);
+        button4.setTypeface(Typeface.create("sans-serif-medium", 0));
+        button4.setStateListAnimator(null);
+        button4.setPadding(0, 0, 0, 0);
+        button4.setBackground(stateBg(GOLD, 0x33FFFFFF, 0, 0, 16));
+        button4.setTextColor(stateText(INK, TEXT));
         this.effectState = button4;
-        button4.setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda0
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
+        button4.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
                 MainActivity.this.m20lambda$18$krweathermoodappMainActivity(view);
             }
         });
-        int dp = dp(4.0f);
-        button2.setPadding(dp, 0, dp, 0);
-        button3.setPadding(dp, 0, dp, 0);
-        button4.setPadding(dp, 0, dp, 0);
-        button4.setCompoundDrawablePadding(dp);
-        button4.setHorizontallyScrolling(false);
-        button4.setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, 2);
-        space(this.content, 16);
+        LinearLayout.LayoutParams powerLp = new LinearLayout.LayoutParams(dp(64.0f), dp(32.0f));
+        powerLp.setMargins(dp(10.0f), 0, 0, 0);
+        power.addView(button4, powerLp);
+        space(this.content, 12);
+
+        // Live preview.
         FrameLayout frameLayout = new FrameLayout(this);
-        frameLayout.setBackground(round(-14664376, 24));
+        frameLayout.setBackground(round(-14664376, 20));
         frameLayout.setClipToOutline(true);
-        this.content.addView(frameLayout, new LinearLayout.LayoutParams(-1, dp(220.0f)));
+        this.content.addView(frameLayout, new LinearLayout.LayoutParams(-1, dp(170.0f)));
         this.previewPhoto = new ImageView(this);
         this.previewPhoto.setScaleType(ImageView.ScaleType.MATRIX);
         frameLayout.addView(this.previewPhoto, new FrameLayout.LayoutParams(-1, -1));
-        this.previewPhoto.addOnLayoutChangeListener(new View.OnLayoutChangeListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda15
-            @Override // android.view.View.OnLayoutChangeListener
-            public final void onLayoutChange(View view, int i2, int i3, int i4, int i5, int i6, int i7, int i8, int i9) {
+        this.previewPhoto.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View view, int i2, int i3, int i4, int i5, int i6, int i7, int i8, int i9) {
                 MainActivity.this.m27lambda$7$krweathermoodappMainActivity(view, i2, i3, i4, i5, i6, i7, i8, i9);
             }
         });
@@ -253,86 +249,107 @@ public final class MainActivity extends Activity {
         frameLayout.addView(this.preview, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout linearLayout3 = new LinearLayout(this);
         linearLayout3.setOrientation(1);
-        linearLayout3.setPadding(dp(14.0f), dp(12.0f), dp(14.0f), dp(12.0f));
+        linearLayout3.setGravity(80);
+        linearLayout3.setPadding(dp(16.0f), dp(12.0f), dp(16.0f), dp(12.0f));
         frameLayout.addView(linearLayout3, new FrameLayout.LayoutParams(-1, -1));
-        text("LIVE PREVIEW", 10, -2822422, linearLayout3).setShadowLayer(dp(3.0f), 0.0f, dp(1.0f), -16777216);
-        this.summary = text("", 23, TEXT, linearLayout3);
+        text("라이브 미리보기", 11, GOLD, linearLayout3).setShadowLayer(dp(3.0f), 0.0f, dp(1.0f), -16777216);
+        this.summary = text("", 18, TEXT, linearLayout3);
+        this.summary.setTypeface(Typeface.create("sans-serif-medium", 0));
         this.summary.setShadowLayer(dp(3.0f), 0.0f, dp(1.0f), -16777216);
         space(this.content, 12);
-        LinearLayout card = card(this.content);
-        slider("투명도", "transparency", 50, card);
-        slider("효과의 양", "amount", 45, card);
-        slider("움직임 속도", "speed", 45, card);
-        text("투명도를 낮추면 선명해져요. 효과의 양 0%도 표시됩니다. 꽃잎·낙엽 3~10개, 창문 물방울 2~5개. OFF로 바꾸면 멈춰요.", 11, MUTED, card);
-        this.homeStatus = text("", 12, MUTED, card);
-        text("좋아하는 사진에 지금의 분위기를 더해보세요.", 12, MUTED, card);
-        space(this.content, 16);
+
+        // Effect choice: mode segments and the effect tiles.
         LinearLayout card2 = card(this.content);
-        int i2 = 18;
-        text("오늘의 분위기", 18, TEXT, card2);
-        LinearLayout row3 = row(card2);
-        this.modeAuto = button("날씨 자동", false, row3);
-        this.modeManual = button("내 기분", false, row3);
-        this.modeAuto.setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda16
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
+        text("효과 고르기", 13, MUTED, card2);
+        LinearLayout segments = row(card2);
+        segments.setBackground(round(0x0FFFFFFF, 22));
+        segments.setPadding(dp(4.0f), dp(4.0f), dp(4.0f), dp(4.0f));
+        this.modeAuto = segment("날씨 자동", segments);
+        this.modeManual = segment("내 기분", segments);
+        this.randomMode = segment("랜덤", segments);
+        this.modeAuto.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
                 MainActivity.this.m28lambda$8$krweathermoodappMainActivity(view);
             }
         });
-        this.modeManual.setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda17
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
+        this.modeManual.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
                 MainActivity.this.m29lambda$9$krweathermoodappMainActivity(view);
             }
         });
-        this.randomMode = button("랜덤 · 화면 켤 때마다", false, card2);
-        this.randomMode.setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda18
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
+        this.randomMode.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
                 MainActivity.this.m12lambda$10$krweathermoodappMainActivity(view);
             }
         });
+        space(card2, 10);
         this.effects = new LinearLayout(this);
         this.effects.setOrientation(1);
         card2.addView(this.effects);
-        int i3 = getResources().getConfiguration().screenWidthDp >= 600 ? 3 : 3;
-        int i4 = 0;
-        while (i4 < ((WeatherRules.EFFECTS.length + i3) - i) / i3) {
+        int columns = 4;
+        for (int r = 0; r * columns < WeatherRules.EFFECTS.length; r++) {
             LinearLayout row4 = row(this.effects);
-            for (int i5 = 0; i5 < i3; i5++) {
-                int i6 = (i4 * i3) + i5;
+            for (int c = 0; c < columns; c++) {
+                int i6 = r * columns + c;
                 if (i6 >= WeatherRules.EFFECTS.length) {
                     break;
                 }
                 final String str = WeatherRules.EFFECTS[i6];
-                Button button5 = button(WeatherRules.NAMES[i6], false, row4);
-                button5.setTag(str);
-                button5.getLayoutParams().height = dp(76.0f);
-                button5.setCompoundDrawablesWithIntrinsicBounds((Drawable) null, new EffectIcon(str, -4335393, dp(28.0f)), (Drawable) null, (Drawable) null);
-                button5.setCompoundDrawablePadding(dp(4.0f));
-                button5.setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda19
-                    @Override // android.view.View.OnClickListener
-                    public final void onClick(View view) {
+                Button tile = new Button(this);
+                tile.setText(WeatherRules.NAMES[i6].replace("태양 ", "").replace("가을 ", ""));
+                tile.setAllCaps(false);
+                tile.setTextSize(11.0f);
+                tile.setStateListAnimator(null);
+                tile.setPadding(0, dp(8.0f), 0, dp(6.0f));
+                tile.setBackground(stateBg(0x24E8D29A, 0x00000000, GOLD, 0x1AFFFFFF, 14));
+                tile.setTextColor(stateText(GOLD, TEXT));
+                tile.setTag(str);
+                tile.setCompoundDrawablesWithIntrinsicBounds((Drawable) null, new EffectIcon(str, -4335393, dp(24.0f)), (Drawable) null, (Drawable) null);
+                tile.setCompoundDrawablePadding(dp(2.0f));
+                tile.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
                         MainActivity.this.m13lambda$11$krweathermoodappMainActivity(str, view);
                     }
                 });
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, dp(68.0f), 1.0f);
+                tlp.setMargins(dp(3.0f), dp(3.0f), dp(3.0f), dp(3.0f));
+                row4.addView(tile, tlp);
             }
-            i4++;
-            i = 1;
-            i2 = 18;
         }
-        space(this.content, 16);
-        LinearLayout widgetCard = card(this.content);
-        text("위젯", i2, TEXT, widgetCard);
-        final TextView widgetLabel = text("", 12, MUTED, widgetCard);
+        space(this.content, 12);
+
+        // Sliders.
+        LinearLayout card = card(this.content);
+        slider("효과의 양", "amount", 45, card);
+        slider("움직임 속도", "speed", 45, card);
+        slider("효과 투명도", "transparency", 50, card);
+        LinearLayout widgetRow = row(card);
+        TextView widgetName = new TextView(this);
+        widgetName.setText("위젯 배경 불투명도");
+        widgetName.setTextColor(TEXT);
+        widgetName.setTextSize(14.0f);
+        widgetRow.addView(widgetName, new LinearLayout.LayoutParams(0, dp(34.0f), 1.0f));
+        final TextView widgetLabel = new TextView(this);
+        widgetLabel.setTextColor(GOLD);
+        widgetLabel.setTextSize(14.0f);
+        widgetLabel.setTypeface(Typeface.create("sans-serif-medium", 0));
+        widgetRow.addView(widgetLabel);
         android.widget.SeekBar widgetBar = new android.widget.SeekBar(this);
         widgetBar.setMax(100);
         widgetBar.setProgress(WidgetRenderer.opacity(this.prefs));
-        widgetLabel.setText("배경 불투명도 " + widgetBar.getProgress() + "% · 0%는 완전히 투명");
+        widgetBar.setContentDescription("위젯 배경 불투명도");
+        widgetBar.setProgressTintList(ColorStateList.valueOf(GOLD));
+        widgetBar.setThumbTintList(ColorStateList.valueOf(GOLD));
+        widgetBar.setProgressBackgroundTintList(ColorStateList.valueOf(-13352106));
+        widgetLabel.setText(widgetBar.getProgress() + "%");
         widgetBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(android.widget.SeekBar bar, int value, boolean fromUser) {
-                widgetLabel.setText("배경 불투명도 " + value + "% · 0%는 완전히 투명");
+                widgetLabel.setText(value + "%");
                 if (fromUser) {
                     MainActivity.this.prefs.edit().putInt("widgetOpacity", value).apply();
                 }
@@ -347,55 +364,81 @@ public final class MainActivity extends Activity {
                 WidgetProvider.updateAll(MainActivity.this);
             }
         });
-        widgetCard.addView(widgetBar, new LinearLayout.LayoutParams(-1, -2));
-        space(this.content, 16);
+        card.addView(widgetBar, new LinearLayout.LayoutParams(-1, dp(44.0f)));
+        text("효과 투명도를 낮추면 선명해져요. 위젯 불투명도 0%는 완전히 투명해요.", 11, MUTED, card);
+        space(this.content, 12);
+
+        // Shortcuts.
+        LinearLayout links = card(this.content);
+        links.setPadding(dp(16.0f), dp(4.0f), dp(16.0f), dp(4.0f));
+        Button button2 = listRow("홈·잠금화면에 적용", links);
+        this.enable = button2;
+        button2.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                MainActivity.this.m24lambda$4$krweathermoodappMainActivity(view);
+            }
+        });
+        this.homeStatus = text("", 12, MUTED, links);
+        this.homeStatus.setPadding(0, 0, 0, dp(8.0f));
+        divider(links);
+        listRow("위치·날씨 새로고침", links).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                MainActivity.this.m26lambda$6$krweathermoodappMainActivity(view);
+            }
+        });
+        space(this.content, 12);
+
+        // Weather, keys and device.
         LinearLayout card3 = card(this.content);
-        text("지금의 날씨", i2, TEXT, card3);
-        this.status = text("", 12, MUTED, card3);
+        text("지금의 날씨", 13, MUTED, card3);
+        this.status = text("", 13, TEXT, card3);
         this.locationStatus = text("", 12, MUTED, card3);
         this.refreshInfo = text("", 12, MUTED, card3);
         this.keyStatus = text("", 12, TEXT, card3);
-        LinearLayout row5 = row(card3);
+        space(card3, 6);
         if (!WeatherRepository.usesRelay()) {
-            Button button6 = button("인증키 등록", false, row5);
+            divider(card3);
+            Button button6 = listRow("인증키 등록", card3);
             this.keyLamp = button6;
-            button6.setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda8
-                @Override // android.view.View.OnClickListener
-                public final void onClick(View view) {
+            button6.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
                     MainActivity.this.m14lambda$12$krweathermoodappMainActivity(view);
                 }
             });
-            int dp2 = dp(4.0f);
-            button6.setCompoundDrawablePadding(dp2);
-            button6.setPadding(dp2, dp2, dp2, dp2);
         }
-        button("권한·개인정보 안내", false, row5).setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda9
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m15lambda$13$krweathermoodappMainActivity(view);
-            }
-        });
-        button("효과 설정 기본값 복원", false, row5).setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda10
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                MainActivity.this.m16lambda$14$krweathermoodappMainActivity(view);
-            }
-        });
-        LinearLayout row6 = row(card3);
-        View.OnClickListener onClickListener = new View.OnClickListener() { // from class: kr.weathermood.app.MainActivity$$ExternalSyntheticLambda1
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
+        View.OnClickListener onClickListener = new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
                 MainActivity.this.m21lambda$19$krweathermoodappMainActivity(view);
             }
         };
-        Button button7 = button("배터리 절약 모드 · 권장", false, row6);
+        divider(card3);
+        Button button7 = listRow("배터리 절약 모드 · 권장", card3);
         this.frostMinus = button7;
         button7.setTag("eco");
         button7.setOnClickListener(onClickListener);
-        Button button8 = button("배터리·발열 자동 품질 조절", false, row6);
+        divider(card3);
+        Button button8 = listRow("배터리·발열 자동 품질 조절", card3);
         this.frostPlus = button8;
         button8.setTag("adaptiveQuality");
         button8.setOnClickListener(onClickListener);
+        divider(card3);
+        listRow("권한·개인정보 안내", card3).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                MainActivity.this.m15lambda$13$krweathermoodappMainActivity(view);
+            }
+        });
+        divider(card3);
+        listRow("효과 설정 기본값 복원", card3).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                MainActivity.this.m16lambda$14$krweathermoodappMainActivity(view);
+            }
+        });
         updateStatus();
     }
 
@@ -531,13 +574,9 @@ public final class MainActivity extends Activity {
         boolean z4 = false;
         boolean z5 = (MoodWallpaperService.selected(this) && this.prefs.getBoolean("wallpaperEnabled", false)) ? z : false;
         Button button2 = (Button) this.effectState;
-        button2.setText(effectLabel(z5));
+        button2.setText(z5 ? "켜짐" : "꺼짐");
         button2.setActivated(z5);
         button2.setContentDescription(z5 ? "효과 ON · 누르면 중지" : "효과 OFF · 누르면 시작");
-        GradientDrawable round2 = round(z5 ? -13051515 : -42142, 11);
-        int dp2 = dp(8.0f);
-        round2.setSize(dp2, dp2);
-        button2.setCompoundDrawablesWithIntrinsicBounds((Drawable) null, (Drawable) null, round2, (Drawable) null);
         Button button3 = this.frostMinus;
         boolean z6 = this.prefs.getBoolean("eco", z);
         button3.setActivated(z6);
@@ -563,11 +602,11 @@ public final class MainActivity extends Activity {
                 Button button5 = (Button) linearLayout.getChildAt(i2);
                 boolean z10 = !z8 && !random && button5.getTag().equals(Settings.effect(this.prefs));
                 button5.setActivated(z10);
-                button5.setCompoundDrawablesWithIntrinsicBounds((Drawable) null, new EffectIcon(button5.getTag().toString(), z10 ? ACCENT : -4335393, dp(28.0f)), (Drawable) null, (Drawable) null);
+                button5.setCompoundDrawablesWithIntrinsicBounds((Drawable) null, new EffectIcon(button5.getTag().toString(), z10 ? ACCENT : -4335393, dp(24.0f)), (Drawable) null, (Drawable) null);
             }
         }
         this.summary.setText(String.format(Locale.KOREA, "%s · %s", z8 ? "날씨 자동" : random ? "랜덤 · 화면 켤 때마다" : "내 기분", WeatherRules.name(Settings.effect(this.prefs))));
-        this.enable.setText("홈, 잠금화면 설정");
+        this.enable.setText("홈·잠금화면에 적용");
         TextView textView = this.homeStatus;
         if (MoodWallpaperService.selected(this)) {
             str = this.prefs.getBoolean("wallpaperEnabled", z) ? "라이브 배경 선택됨 · 두 화면 적용 여부는 휴대폰에서 확인하세요." : "효과 OFF · 상단 ON/OFF로 시작";
@@ -925,8 +964,8 @@ public final class MainActivity extends Activity {
     private LinearLayout card(LinearLayout linearLayout) {
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(1);
-        linearLayout2.setPadding(dp(18.0f), dp(18.0f), dp(18.0f), dp(18.0f));
-        linearLayout2.setBackground(round(CARD, 24));
+        linearLayout2.setPadding(dp(16.0f), dp(14.0f), dp(16.0f), dp(14.0f));
+        linearLayout2.setBackground(round(CARD, 20));
         linearLayout.addView(linearLayout2, new LinearLayout.LayoutParams(-1, -2));
         return linearLayout2;
     }
@@ -966,12 +1005,111 @@ public final class MainActivity extends Activity {
         return button;
     }
 
+    private static final int GOLD = 0xFFE8D29A;
+    private static final int INK = 0xFF0E1622;
+
+    /** Background that changes when the view is activated (selected): fill and optional stroke. */
+    private android.graphics.drawable.Drawable stateBg(int onFill, int offFill, int onStroke, int offStroke, int radius) {
+        GradientDrawable on = round(onFill, radius);
+        if (onStroke != 0) {
+            on.setStroke(dp(1.5f), onStroke);
+        }
+        GradientDrawable off = round(offFill, radius);
+        if (offStroke != 0) {
+            off.setStroke(dp(1.0f), offStroke);
+        }
+        android.graphics.drawable.StateListDrawable list = new android.graphics.drawable.StateListDrawable();
+        list.addState(new int[]{android.R.attr.state_activated}, on);
+        list.addState(new int[0], off);
+        return new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), list, round(-1, radius));
+    }
+
+    private ColorStateList stateText(int on, int off) {
+        return new ColorStateList(new int[][]{{android.R.attr.state_activated}, {}}, new int[]{on, off});
+    }
+
+    /** One part of the mode switch (날씨 자동 / 내 기분 / 랜덤). */
+    private Button segment(String label, LinearLayout parent) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(13.0f);
+        b.setStateListAnimator(null);
+        b.setPadding(0, 0, 0, 0);
+        b.setBackground(stateBg(GOLD, 0x00000000, 0, 0, 18));
+        b.setTextColor(stateText(INK, 0xFFB9C6D3));
+        parent.addView(b, new LinearLayout.LayoutParams(0, dp(36.0f), 1.0f));
+        return b;
+    }
+
+    /** A full-width list row with the label on the left; status dots go on the right. */
+    private Button listRow(String label, LinearLayout parent) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setAllCaps(false);
+        b.setTextSize(14.0f);
+        b.setTextColor(TEXT);
+        b.setGravity(8388627);
+        b.setStateListAnimator(null);
+        b.setPadding(0, 0, dp(4.0f), 0);
+        b.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null, round(-1, 8)));
+        android.graphics.drawable.Drawable chevron = new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            public void draw(android.graphics.Canvas canvas) {
+                android.graphics.Rect r = getBounds();
+                paint.setColor(0xFF8E9DAD);
+                paint.setStyle(android.graphics.Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(1.8f));
+                paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                float cx = r.exactCenterX();
+                float cy = r.exactCenterY();
+                float k = r.height() / 4f;
+                canvas.drawLine(cx - k / 2, cy - k, cx + k / 2, cy, paint);
+                canvas.drawLine(cx + k / 2, cy, cx - k / 2, cy + k, paint);
+            }
+
+            @Override
+            public void setAlpha(int alpha) {
+            }
+
+            @Override
+            public void setColorFilter(android.graphics.ColorFilter filter) {
+            }
+
+            @Override
+            public int getOpacity() {
+                return android.graphics.PixelFormat.TRANSLUCENT;
+            }
+
+            @Override
+            public int getIntrinsicWidth() {
+                return dp(14.0f);
+            }
+
+            @Override
+            public int getIntrinsicHeight() {
+                return dp(14.0f);
+            }
+        };
+        b.setCompoundDrawablesWithIntrinsicBounds(null, null, chevron, null);
+        parent.addView(b, new LinearLayout.LayoutParams(-1, dp(50.0f)));
+        return b;
+    }
+
+    private void divider(LinearLayout parent) {
+        View v = new View(this);
+        v.setBackgroundColor(0x0FFFFFFF);
+        parent.addView(v, new LinearLayout.LayoutParams(-1, Math.max(1, dp(1.0f))));
+    }
+
     private GradientDrawable round(int i, int i2) {
         GradientDrawable gradientDrawable = new GradientDrawable();
         gradientDrawable.setColor(i);
         gradientDrawable.setCornerRadius(dp(i2));
         if (i == CARD) {
-            gradientDrawable.setStroke(dp(1.0f), -14405049);
+            gradientDrawable.setStroke(dp(1.0f), 0x14FFFFFF);
         }
         return gradientDrawable;
     }
