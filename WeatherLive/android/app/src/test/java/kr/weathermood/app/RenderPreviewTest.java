@@ -171,13 +171,13 @@ public class RenderPreviewTest {
         Settings.get(app).edit().putBoolean("wallpaperEnabled", true).putInt("widgetOpacity", Integer.parseInt(System.getenv().getOrDefault("OPACITY", "60"))).apply();
         WidgetRenderer r = new WidgetRenderer(app);
         float d = app.getResources().getDisplayMetrics().density;
-        int[] kinds = {WidgetProvider.CLOCK_NOW, WidgetProvider.HOURS, WidgetProvider.DAYS, WidgetProvider.CLOCK_HOURS, WidgetProvider.CLOCK_DAYS};
-        String[] names = {"w_clock_now", "w_hours", "w_days", "w_clock_hours", "w_clock_days"};
+        int[] kinds = {WidgetProvider.CLOCK_NOW, WidgetProvider.HOURS, WidgetProvider.DAYS, WidgetProvider.CLOCK_HOURS, WidgetProvider.CLOCK_DAYS, WidgetProvider.CLOCK_BOTH};
+        String[] names = {"w_clock_now", "w_hours", "w_days", "w_clock_hours", "w_clock_days", "w_clock_both"};
         java.time.LocalDate today = java.time.LocalDate.now(KmaLogic.KST);
         for (int i = 0; i < kinds.length; i++) {
             boolean tall = kinds[i] == WidgetProvider.CLOCK_HOURS || kinds[i] == WidgetProvider.CLOCK_DAYS;
             int w = Math.round(360 * d);
-            int h = Math.round((tall ? 200 : 110) * d);
+            int h = Math.round((kinds[i] == WidgetProvider.CLOCK_BOTH ? 290 : tall ? 200 : 110) * d);
             android.widget.RemoteViews rv = WidgetProvider.build(app, kinds[i], 1, r, w, h);
             android.app.Activity act = Robolectric.buildActivity(android.app.Activity.class).setup().get();
             android.widget.FrameLayout host = new android.widget.FrameLayout(act);
@@ -197,13 +197,14 @@ public class RenderPreviewTest {
             b.eraseColor(0xFF3A5A70);
             Canvas c = new Canvas(b);
             host.draw(c);
-            View list = host.findViewById(R.id.widget_list);
+            for (int li = 0; li < 2; li++) {
+            View list = host.findViewById(li == 0 ? R.id.widget_list : R.id.widget_list2);
             if (list != null) {
                 // Rows as the list would show them (first rows), drawn where the list is.
                 android.widget.LinearLayout rows = new android.widget.LinearLayout(app);
                 rows.setOrientation(android.widget.LinearLayout.VERTICAL);
                 JSONObject forecast = ForecastRepository.load(app);
-                boolean days = kinds[i] == WidgetProvider.DAYS || kinds[i] == WidgetProvider.CLOCK_DAYS;
+                boolean days = kinds[i] == WidgetProvider.DAYS || kinds[i] == WidgetProvider.CLOCK_DAYS || li == 1;
                 if (days) {
                     for (WeeklyDays.Day[] row : WidgetRows.dayRows(WeeklyDays.build(forecast, WeeklyRepository.load(app), today))) {
                         rows.addView(WidgetRows.dayRow(app, row, today).apply(app, rows));
@@ -227,6 +228,7 @@ public class RenderPreviewTest {
                 c.translate(list.getLeft(), top);
                 rows.draw(c);
                 c.restore();
+            }
             }
             save(b, names[i] + ".png");
         }

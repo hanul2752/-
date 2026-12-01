@@ -1,7 +1,7 @@
 {
-  "versionCode": 96,
-  "versionName": "0.95",
-  "apk": "WeatherLive-0.95.apk",
-  "sha256": "00831e41157731d9e23df353a956fc404ded0c2368d757c4f732254c7930c08d",
-  "notes": "설정에서 위젯 배경 불투명도 조절"
+  "versionCode": 97,
+  "versionName": "0.96",
+  "apk": "WeatherLive-0.96.apk",
+  "sha256": "17c7555b99ef3728950c8949164774c4f546bce0fb6a6e0484a5176882e07fb1",
+  "notes": "4×3 시계+시간별+주간 위젯, 위젯 시간별은 2일치까지"
 }

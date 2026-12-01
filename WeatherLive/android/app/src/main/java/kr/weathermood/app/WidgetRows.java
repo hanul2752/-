@@ -24,6 +24,8 @@ import org.json.JSONObject;
 /** Rows of six hours or six days for the scrolling widgets (drag up and down for the next row). */
 final class WidgetRows {
     static final int PER_ROW = 6;
+    /** Hourly rows cover two days from now. */
+    static final int MAX_HOURS = 48;
     private static final int[] LABEL = {R.id.c0_label, R.id.c1_label, R.id.c2_label, R.id.c3_label, R.id.c4_label, R.id.c5_label};
     private static final int[] ICON = {R.id.c0_icon, R.id.c1_icon, R.id.c2_icon, R.id.c3_icon, R.id.c4_icon, R.id.c5_icon};
     private static final int[] TEMP = {R.id.c0_temp, R.id.c1_temp, R.id.c2_temp, R.id.c3_temp, R.id.c4_temp, R.id.c5_temp};
@@ -42,13 +44,13 @@ final class WidgetRows {
         return KmaLogic.date(n) + n.format(DateTimeFormatter.ofPattern("HH")) + "00";
     }
 
-    /** Forecast hours from now, six per row. */
+    /** Forecast hours from now (at most two days), six per row. */
     static List<JSONObject[]> hourRows(JSONObject forecast, String nowStamp) {
         List<JSONObject> hours = new ArrayList<>();
         JSONArray list = forecast == null ? null : forecast.optJSONArray("hours");
         for (int i = 0; list != null && i < list.length(); i++) {
             JSONObject h = list.optJSONObject(i);
-            if (h != null && h.optString("t").compareTo(nowStamp) >= 0 && h.has("TMP")) {
+            if (h != null && h.optString("t").compareTo(nowStamp) >= 0 && h.has("TMP") && hours.size() < MAX_HOURS) {
                 hours.add(h);
             }
         }

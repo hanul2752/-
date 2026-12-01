@@ -2,9 +2,10 @@
 <resources>
     <string name="app_name">날씨라이브</string>
     <string name="widget_small">현재 기온·최고/최저·강수확률</string>
-    <string name="widget_medium">6시간씩, 위아래로 넘겨 모레까지</string>
+    <string name="widget_medium">6시간씩, 위아래로 넘겨 2일치까지</string>
     <string name="widget_large">시계·현재 날씨·시간별(위아래로 넘기기)</string>
     <string name="appwidget_clock_now">시계와 현재 날씨·미세먼지</string>
     <string name="appwidget_days">6일씩, 위아래로 넘겨 10일까지</string>
     <string name="appwidget_clock_days">시계·현재 날씨·주간(위아래로 넘기기)</string>
+    <string name="appwidget_clock_both">시계·현재 날씨 + 6시간 + 6일 (각각 위아래로 넘기기)</string>
 </resources>

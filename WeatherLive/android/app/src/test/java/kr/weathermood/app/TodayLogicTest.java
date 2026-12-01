@@ -39,6 +39,18 @@ public class TodayLogicTest {
     }
 
     @Test
+    public void widgetHoursStopAtTwoDays() throws Exception {
+        JSONArray hours = new JSONArray();
+        java.time.LocalDateTime t = java.time.LocalDateTime.of(2026, 12, 1, 0, 0);
+        for (int i = 0; i < 72; i++) {
+            hours.put(new JSONObject().put("t", t.plusHours(i).format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmm"))).put("TMP", 3));
+        }
+        java.util.List<JSONObject[]> rows = WidgetRows.hourRows(new JSONObject().put("hours", hours), "202612010500");
+        assertEquals(8, rows.size());
+        assertEquals("202612030400", rows.get(7)[5].getString("t"));
+    }
+
+    @Test
     public void windChillOnlyWhenColdAndWindy() {
         assertTrue(Double.isNaN(TodayLogic.windChill(15, 5)));
         assertTrue(Double.isNaN(TodayLogic.windChill(5, 1)));

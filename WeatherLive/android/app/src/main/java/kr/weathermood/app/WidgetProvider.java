@@ -25,11 +25,11 @@ import java.util.Locale;
  * six hours or six days that scroll up and down.
  */
 public abstract class WidgetProvider extends AppWidgetProvider {
-    static final int SMALL = 0, HOURS = 1, CLOCK_HOURS = 2, CLOCK_NOW = 3, DAYS = 4, CLOCK_DAYS = 5;
+    static final int SMALL = 0, HOURS = 1, CLOCK_HOURS = 2, CLOCK_NOW = 3, DAYS = 4, CLOCK_DAYS = 5, CLOCK_BOTH = 6;
     private static final Handler HANDLER = new Handler(Looper.getMainLooper());
     private static final Runnable[] PENDING = new Runnable[1];
-    private static final Class<?>[] CLASSES = {Small.class, Medium.class, Large.class, ClockNow.class, Days.class, ClockDays.class};
-    private static final int[] KINDS = {SMALL, HOURS, CLOCK_HOURS, CLOCK_NOW, DAYS, CLOCK_DAYS};
+    private static final Class<?>[] CLASSES = {Small.class, Medium.class, Large.class, ClockNow.class, Days.class, ClockDays.class, ClockBoth.class};
+    private static final int[] KINDS = {SMALL, HOURS, CLOCK_HOURS, CLOCK_NOW, DAYS, CLOCK_DAYS, CLOCK_BOTH};
 
     abstract int kind();
 
@@ -81,6 +81,14 @@ public abstract class WidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /** 4×3 시계+시간별+주간: two rows that scroll on their own. */
+    public static final class ClockBoth extends WidgetProvider {
+        @Override
+        int kind() {
+            return CLOCK_BOTH;
+        }
+    }
+
     @Override
     public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         draw(context, kind(), ids, goAsync());
@@ -129,11 +137,11 @@ public abstract class WidgetProvider extends AppWidgetProvider {
                 float density = app.getResources().getDisplayMetrics().density;
                 for (int id : ids) {
                     Bundle o = m.getAppWidgetOptions(id);
-                    boolean tall = kind == CLOCK_HOURS || kind == CLOCK_DAYS;
+                    boolean tall = kind == CLOCK_HOURS || kind == CLOCK_DAYS || kind == CLOCK_BOTH;
                     int wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
                     int hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
                     wDp = wDp > 0 ? wDp : kind == SMALL ? 150 : 320;
-                    hDp = hDp > 0 ? hDp : tall ? 170 : 90;
+                    hDp = hDp > 0 ? hDp : kind == CLOCK_BOTH ? 260 : tall ? 170 : 90;
                     int w = Math.round(wDp * density);
                     int h = Math.round(hDp * density);
                     // Keep the image within the widget memory limit.
@@ -144,6 +152,9 @@ public abstract class WidgetProvider extends AppWidgetProvider {
                     m.updateAppWidget(id, views);
                     if (kind != SMALL && kind != CLOCK_NOW) {
                         m.notifyAppWidgetViewDataChanged(id, R.id.widget_list);
+                    }
+                    if (kind == CLOCK_BOTH) {
+                        m.notifyAppWidgetViewDataChanged(id, R.id.widget_list2);
                     }
                 }
             } catch (RuntimeException e) {
@@ -167,31 +178,38 @@ public abstract class WidgetProvider extends AppWidgetProvider {
             views.setOnClickPendingIntent(R.id.widget_image, openPi);
             return views;
         }
-        int layout = kind == CLOCK_NOW ? R.layout.widget_clock_now : kind == HOURS || kind == DAYS ? R.layout.widget_rows : R.layout.widget_clock_rows;
+        int layout = kind == CLOCK_NOW ? R.layout.widget_clock_now : kind == HOURS || kind == DAYS ? R.layout.widget_rows
+                : kind == CLOCK_BOTH ? R.layout.widget_clock_both : R.layout.widget_clock_rows;
         RemoteViews views = new RemoteViews(app.getPackageName(), layout);
         views.setImageViewBitmap(R.id.widget_bg, renderer.renderBackground(w, h));
         views.setOnClickPendingIntent(R.id.widget_root, openPi);
         WidgetRenderer.Data x = renderer.data();
-        if (kind == CLOCK_NOW || kind == CLOCK_HOURS || kind == CLOCK_DAYS) {
+        if (kind == CLOCK_NOW || kind == CLOCK_HOURS || kind == CLOCK_DAYS || kind == CLOCK_BOTH) {
             fillNow(app, views, x);
             views.setOnClickPendingIntent(R.id.now_block, openPi);
         }
         if (kind != CLOCK_NOW) {
             boolean days = kind == DAYS || kind == CLOCK_DAYS;
-            Intent svc = new Intent(app, WidgetListService.class)
-                    .putExtra(WidgetListService.EXTRA_MODE, days ? "days" : "hours")
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
-            svc.setData(Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)));
-            views.setRemoteAdapter(R.id.widget_list, svc);
-            int mutable = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
-            views.setPendingIntentTemplate(R.id.widget_list,
-                    PendingIntent.getActivity(app, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | mutable));
+            list(app, views, R.id.widget_list, days, id, open);
+            if (kind == CLOCK_BOTH) {
+                list(app, views, R.id.widget_list2, true, id, open);
+            }
         }
         if (kind == HOURS || kind == DAYS) {
             String at = x.at > 0 ? Instant.ofEpochMilli(x.at).atZone(KmaLogic.KST).format(DateTimeFormatter.ofPattern("HH:mm")) + " 갱신" : "";
             views.setTextViewText(R.id.widget_footer, x.place + (at.isEmpty() ? "" : " · " + at) + " · 위아래로 넘겨 보기");
         }
         return views;
+    }
+
+    private static void list(Context app, RemoteViews views, int viewId, boolean days, int id, Intent open) {
+        Intent svc = new Intent(app, WidgetListService.class)
+                .putExtra(WidgetListService.EXTRA_MODE, days ? "days" : "hours")
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id);
+        svc.setData(Uri.parse(svc.toUri(Intent.URI_INTENT_SCHEME)));
+        views.setRemoteAdapter(viewId, svc);
+        int mutable = Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0;
+        views.setPendingIntentTemplate(viewId, PendingIntent.getActivity(app, 1, open, PendingIntent.FLAG_UPDATE_CURRENT | mutable));
     }
 
     /** Current weather beside the clock: PM2.5 dot, icon, place and temperature. */
