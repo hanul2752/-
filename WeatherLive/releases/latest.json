@@ -1,7 +1,7 @@
 {
-  "versionCode": 89,
-  "versionName": "0.88",
-  "apk": "WeatherLive-0.88.apk",
-  "sha256": "1da0eff5632ee3622b6dfbae00057d878e82d6fffb89baf6e50a0467dbfc4d3c",
-  "notes": "앱을 열면 현재 위치로 시작, 배경 효과가 보고 있는 지역 날씨를 따라감"
+  "versionCode": 90,
+  "versionName": "0.89",
+  "apk": "WeatherLive-0.89.apk",
+  "sha256": "e773bf1fda53596de34527964c65e85370823891abe29ccbe1727cc62c748987",
+  "notes": "홈 화면 위젯 3종(2×1, 4×1, 4×2) 추가, 오늘 화면 가운데 정렬"
 }

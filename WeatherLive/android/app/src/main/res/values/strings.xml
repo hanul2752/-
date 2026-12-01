@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">날씨라이브</string>
+    <string name="widget_small">현재 기온·최고/최저·강수확률 (2×1)</string>
+    <string name="widget_medium">현재 날씨와 앞으로 몇 시간 (4×1)</string>
+    <string name="widget_large">현재 날씨·시간별·주간·미세먼지 (4×2)</string>
 </resources>

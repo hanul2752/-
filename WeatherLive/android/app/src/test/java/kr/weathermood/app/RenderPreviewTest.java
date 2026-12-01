@@ -1,0 +1,90 @@
+package kr.weathermood.app;
+
+import static org.junit.Assume.assumeTrue;
+
+import android.app.Application;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.view.View;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.time.ZonedDateTime;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowLooper;
+
+/** Renders the widgets and the 오늘 screen to PNG files; skipped unless PREVIEW_DIR (output) and LIVE_DIR (saved responses) are set. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 34, qualifiers = "w411dp-h891dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class RenderPreviewTest {
+    private static void save(Bitmap b, String name) throws Exception {
+        try (FileOutputStream out = new FileOutputStream(new File(System.getenv("PREVIEW_DIR"), name))) {
+            b.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+    }
+
+    private static Application seed(String effect) throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        String live = System.getenv("LIVE_DIR");
+        JSONObject body = new JSONObject(new String(Files.readAllBytes(Paths.get(live, "vilage.json")), StandardCharsets.UTF_8));
+        JSONArray items = body.getJSONObject("response").getJSONObject("body").getJSONObject("items").getJSONArray("item");
+        String bd = items.getJSONObject(0).getString("baseDate");
+        String bt = items.getJSONObject(0).getString("baseTime");
+        ZonedDateTime base = ZonedDateTime.of(Integer.parseInt(bd.substring(0, 4)), Integer.parseInt(bd.substring(4, 6)), Integer.parseInt(bd.substring(6, 8)),
+                Integer.parseInt(bt.substring(0, 2)), 0, 0, 0, KmaLogic.KST);
+        JSONObject forecast = ForecastRepository.build(items, base, new int[]{60, 127});
+        Files.write(ForecastRepository.file(app).toPath(), forecast.toString().getBytes(StandardCharsets.UTF_8));
+        JSONObject air = new JSONObject().put("lat", 37.56).put("lon", 126.9).put("fetchedAt", System.currentTimeMillis())
+                .put("air", new JSONObject().put("khaiGrade", "1").put("pm10Value", "18").put("pm25Value", "9")).put("airError", "").put("uvError", "");
+        Files.write(AirRepository.file(app).toPath(), air.toString().getBytes(StandardCharsets.UTF_8));
+        Settings.get(app).edit().clear()
+                .putString("apiKey", "test").putFloat("lat", 37.56f).putFloat("lon", 126.91f).putInt("nx", 60).putInt("ny", 127)
+                .putString("placeName", "마포구").putString("placeAdmin", "서울특별시")
+                .putFloat("placeLat", 37.56f).putFloat("placeLon", 126.91f)
+                .putLong("weatherAt", System.currentTimeMillis()).putFloat("observedTemp", 6.2f).putFloat("temp", 6.2f)
+                .putInt("code", effect.equals("rain") ? 61 : 0).putFloat("wind", 3.4f)
+                .putBoolean("auto", false).putString("effect", effect)
+                .putLong("updateCheckedAt", System.currentTimeMillis())
+                .apply();
+        return app;
+    }
+
+    @Test
+    public void renderWidgets() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
+        Application app = seed("rain");
+        WidgetRenderer r = new WidgetRenderer(app);
+        float d = app.getResources().getDisplayMetrics().density;
+        save(r.render(WidgetRenderer.SMALL, Math.round(170 * d), Math.round(90 * d)), "widget_small.png");
+        save(r.render(WidgetRenderer.MEDIUM, Math.round(360 * d), Math.round(90 * d)), "widget_medium.png");
+        save(r.render(WidgetRenderer.LARGE, Math.round(360 * d), Math.round(190 * d)), "widget_large.png");
+    }
+
+    @Test
+    public void renderToday() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
+        Application app = seed("rain");
+        org.robolectric.Shadows.shadowOf(app).grantPermissions("android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION");
+        ForecastActivity a = Robolectric.buildActivity(ForecastActivity.class).setup().get();
+        ShadowLooper.idleMainLooper();
+        View root = a.getWindow().getDecorView();
+        int w = root.getResources().getDisplayMetrics().widthPixels;
+        int h = root.getResources().getDisplayMetrics().heightPixels;
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(b));
+        save(b, "today.png");
+    }
+}

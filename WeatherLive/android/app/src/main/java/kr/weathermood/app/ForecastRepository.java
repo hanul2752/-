@@ -121,6 +121,9 @@ final class ForecastRepository {
                     throw new IOException("예보를 저장하지 못했습니다");
                 }
                 prefs.edit().putLong("forecastAt", System.currentTimeMillis()).remove(place.key("forecastError")).apply();
+                if (place.here()) {
+                    WidgetProvider.updateAll(app);
+                }
             } catch (Exception e) {
                 String message = e instanceof IOException ? e.getMessage() : "예보 응답 형식을 확인해 주세요";
                 prefs.edit().putString(place.key("forecastError"), message).putLong("forecastErrorAt", System.currentTimeMillis()).apply();

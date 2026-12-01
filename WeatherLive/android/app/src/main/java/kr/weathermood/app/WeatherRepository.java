@@ -392,6 +392,7 @@ final class WeatherRepository {
                     .putString("sourceLabel", sourceLabel)
                     .putString("status", status.toString())
                     .apply();
+            WidgetProvider.updateAll(context);
         } catch (Exception e) {
             String message = e instanceof IOException ? e.getMessage() : "인터넷 연결 또는 응답 자료를 확인해 주세요";
             prefs.edit().putString("weatherError", message).apply();

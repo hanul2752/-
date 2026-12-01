@@ -237,6 +237,8 @@ public class ForecastActivity extends Activity {
 
     @Override
     protected void onPause() {
+        // Effect or settings changes show up on the widgets when leaving the app.
+        WidgetProvider.updateAll(this);
         handler.removeCallbacks(minuteTick);
         prefs.unregisterOnSharedPreferenceChangeListener(changes);
         effects.stop();
@@ -1004,15 +1006,15 @@ public class ForecastActivity extends Activity {
         hero.setPadding(0, dp(24), 0, 0);
         double chill = TodayLogic.windChill(temp, wind);
         String top = sky + (Double.isNaN(chill) ? "" : String.format(Locale.KOREA, " · 체감 %d°", Math.round(chill)));
-        TextView condition = text(top.trim(), 15, SOFT);
+        TextView condition = ctext(top.trim(), 15, SOFT);
         hero.addView(condition);
-        TextView big = text(Double.isNaN(temp) ? "--°" : Math.round(temp) + "°", 104, TEXT);
+        TextView big = ctext(Double.isNaN(temp) ? "--°" : Math.round(temp) + "°", 104, TEXT);
         big.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         big.setIncludeFontPadding(false);
         hero.addView(big);
         JSONObject range = todayRange(forecast);
         if (range != null) {
-            hero.addView(text(String.format(Locale.KOREA, "최고 %d° · 최저 %d°", Math.round(range.optDouble("TMX")), Math.round(range.optDouble("TMN"))), 15, SOFT));
+            hero.addView(ctext(String.format(Locale.KOREA, "최고 %d° · 최저 %d°", Math.round(range.optDouble("TMX")), Math.round(range.optDouble("TMN"))), 15, SOFT));
         }
         // Chips (wrap onto two rows).
         java.util.List<TextView> chips = new java.util.ArrayList<>();
@@ -1097,18 +1099,18 @@ public class ForecastActivity extends Activity {
                 }
                 String t = h.optString("t");
                 String label = first ? "지금" : t.substring(8, 10).equals("00") ? t.substring(4, 6).replaceFirst("^0", "") + "/" + t.substring(6, 8).replaceFirst("^0", "") : Integer.parseInt(t.substring(8, 10)) + "시";
-                col.addView(text(label, 12, first ? GOLD : SOFT));
+                col.addView(ctext(label, 12, first ? GOLD : SOFT));
                 android.widget.ImageView icon = new android.widget.ImageView(this);
                 icon.setImageDrawable(new EffectIcon(ForecastRepository.icon(h), TEXT, dp(26)));
                 LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(26), dp(26));
                 ilp.setMargins(0, dp(6), 0, dp(6));
                 col.addView(icon, ilp);
-                col.addView(text(h.has("TMP") ? Math.round(h.optDouble("TMP")) + "°" : "-", 15, TEXT));
+                col.addView(ctext(h.has("TMP") ? Math.round(h.optDouble("TMP")) + "°" : "-", 15, TEXT));
                 int pop = h.optInt("POP", 0);
-                TextView popText = text(pop + "%", 12, pop >= 30 ? RAIN : 0xFF8E9DAD);
+                TextView popText = ctext(pop + "%", 12, pop >= 30 ? RAIN : 0xFF8E9DAD);
                 popText.setPadding(0, dp(4), 0, 0);
                 col.addView(popText);
-                col.addView(text(TodayLogic.amount(h), 11, SOFT));
+                col.addView(ctext(TodayLogic.amount(h), 11, SOFT));
                 strip.addView(col, new LinearLayout.LayoutParams(dp(54), -2));
                 count++;
             }
@@ -1177,6 +1179,12 @@ public class ForecastActivity extends Activity {
         return scroll;
     }
 
+    private TextView ctext(String s, int sp, int color) {
+        TextView t = text(s, sp, color);
+        t.setGravity(Gravity.CENTER_HORIZONTAL);
+        return t;
+    }
+
     private static int blend(int a, int b) {
         int r = (((a >> 16) & 0xFF) + ((b >> 16) & 0xFF)) / 2;
         int g = (((a >> 8) & 0xFF) + ((b >> 8) & 0xFF)) / 2;
@@ -1230,7 +1238,7 @@ public class ForecastActivity extends Activity {
     }
 
     /** Today's high and low: the forecast's TMX/TMN, or the hourly range when those are missing. */
-    private static JSONObject todayRange(JSONObject forecast) {
+    static JSONObject todayRange(JSONObject forecast) {
         if (forecast == null) {
             return null;
         }

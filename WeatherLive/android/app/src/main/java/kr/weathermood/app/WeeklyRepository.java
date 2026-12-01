@@ -216,6 +216,9 @@ final class WeeklyRepository {
                     throw new IOException("주간예보를 저장하지 못했습니다");
                 }
                 prefs.edit().putLong("weeklyAt", System.currentTimeMillis()).remove(place.key("weeklyError")).apply();
+                if (place.here()) {
+                    WidgetProvider.updateAll(app);
+                }
             } catch (Exception e) {
                 String message = e instanceof IOException ? e.getMessage() : "주간예보 응답 형식을 확인해 주세요";
                 prefs.edit().putString(place.key("weeklyError"), message).putLong("weeklyErrorAt", System.currentTimeMillis()).apply();

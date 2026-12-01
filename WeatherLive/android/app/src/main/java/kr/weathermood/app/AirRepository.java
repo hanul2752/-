@@ -129,6 +129,9 @@ final class AirRepository {
                     throw new IOException("미세먼지 자료를 저장하지 못했습니다");
                 }
                 prefs.edit().putLong("airAt", System.currentTimeMillis()).apply();
+                if (place.here()) {
+                    WidgetProvider.updateAll(app);
+                }
             } catch (IOException | JSONException e) {
                 prefs.edit().putLong("airAt", System.currentTimeMillis()).apply();
             } finally {
