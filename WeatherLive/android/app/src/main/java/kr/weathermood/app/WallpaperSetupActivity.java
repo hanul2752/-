@@ -146,10 +146,18 @@ public final class WallpaperSetupActivity extends Activity {
                 } else {
                     this.screen.set(0, 0, getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
                 }
-                super.onMeasure(i, View.MeasureSpec.makeMeasureSpec(Math.max(1, Math.round((View.MeasureSpec.getSize(i) * this.screen.height()) / Math.max(1, this.screen.width()))), 1073741824));
+                // A small preview with the screen's shape: at most 40% of the screen height,
+                // so it never fills the page and the page scrolls beside it.
+                float shape = this.screen.height() / (float) Math.max(1, this.screen.width());
+                int height = Math.round(Math.min(View.MeasureSpec.getSize(i) * 0.6f * shape, this.screen.height() * 0.4f));
+                int width = Math.max(1, Math.round(height / shape));
+                super.onMeasure(View.MeasureSpec.makeMeasureSpec(width, 1073741824), View.MeasureSpec.makeMeasureSpec(Math.max(1, height), 1073741824));
             }
         };
-        linearLayout.addView(frameLayout, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams previewLp = new LinearLayout.LayoutParams(-2, -2);
+        previewLp.gravity = 1;
+        previewLp.topMargin = 24;
+        linearLayout.addView(frameLayout, previewLp);
         this.photo = new PhotoPositionView(this);
         frameLayout.addView(this.photo, new FrameLayout.LayoutParams(-1, -1));
         this.effects = new EffectsView(this);
