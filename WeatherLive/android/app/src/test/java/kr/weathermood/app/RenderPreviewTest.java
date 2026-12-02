@@ -155,6 +155,45 @@ public class RenderPreviewTest {
         org.junit.Assert.assertEquals("streaks that vanished in one frame", 0, jumps);
     }
 
+    /** Every effect over a plain backdrop at three moments, for review. */
+    @Test
+    public void renderEffects() throws Exception {
+        assumeTrue(System.getenv("EFFECTS_DIR") != null);
+        Application app = RuntimeEnvironment.getApplication();
+        float dens = app.getResources().getDisplayMetrics().density;
+        int w = Math.round(390 * dens / 2);
+        int h = Math.round(844 * dens / 2);
+        Bitmap bg = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas bc = new Canvas(bg);
+        android.graphics.Paint gp = new android.graphics.Paint();
+        gp.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[]{0xFF4E6A86, 0xFF7E93A6, 0xFF3A4636}, null, android.graphics.Shader.TileMode.CLAMP));
+        bc.drawRect(0, 0, w, h, gp);
+        for (String e : System.getenv().getOrDefault("EFFECTS", String.join(",", WeatherRules.EFFECTS)).split(",")) {
+            Settings.get(app).edit().putBoolean("auto", false).putBoolean("random", false).putString("effect", e)
+                    .putFloat("observedTemp", e.equals("frost") ? -6f : 5f).putLong("observedAt", System.currentTimeMillis()).apply();
+            java.util.concurrent.atomic.AtomicLong clock = new java.util.concurrent.atomic.AtomicLong(1000);
+            MoodRenderer r = new MoodRenderer(app, clock::get, System::currentTimeMillis);
+            r.setRainBackground(bg, 0.5f, 0.5f, 1f);
+            r.settle();
+            Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(b);
+            for (int i = 0; i <= 420; i++) {
+                clock.addAndGet(33);
+                c.drawBitmap(bg, 0, 0, null);
+                r.draw(c, w, h, true);
+                if (i % 30 == 0) {
+                    Thread.sleep(400); // let frame chunks load
+                }
+                if (i == 120 || i == 270 || i == 420) {
+                    try (FileOutputStream f = new FileOutputStream(new File(System.getenv("EFFECTS_DIR"), e + "_" + i + ".png"))) {
+                        b.compress(Bitmap.CompressFormat.PNG, 100, f);
+                    }
+                }
+            }
+            r.close();
+        }
+    }
+
     @Test
     public void renderSnow() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null);
