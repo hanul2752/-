@@ -607,15 +607,16 @@ final class MoodRenderer {
                 break;
             case "thunder":
                 LightningTiming.sample(this.t, this.strike);
+                // No falling streaks: the storm reads as dark sky, lightning and drops on the glass.
                 StormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, true);
-                rain(canvas, f, max * 2, min);
                 if (Float.isInfinite(this.retireCutoff)) {
                     glassRain(canvas, -f, EffectDensity.glass(effectValue));
                 }
                 this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
                 break;
             default:
-                botanicals(canvas, str, f, EffectDensity.botanicals(this.quality.amount(effectValue)), false);
+                // The wrap area is larger than the screen; more pieces keep the same density on screen.
+                botanicals(canvas, str, f, Math.min(256, Math.round(EffectDensity.botanicals(this.quality.amount(effectValue)) * 1.7f)), false);
                 break;
         }
     }
@@ -692,9 +693,21 @@ final class MoodRenderer {
             ParticleMotion.sample(this.t, this.sceneHeight, i6, this.seeds[i6], equals ? 2 : equals2 ? i4 : 0, z, this.motion);
             if (!equals && Float.isInfinite(this.retireCutoff)) {
                 float rnd = (this.t * ((rnd(i6, 26) * 20.0f) + 55.0f)) + (rnd(i6, 25) * this.sceneHeight);
-                this.motion.x = wrap((rnd(i6, 21) * 364.0f) + (rnd / ((float) Math.tan(Math.toRadians((rnd(i6, 24) * 20.0f) + 50.0f)))), 364.0f) + 18.0f;
-                this.motion.y = wrap(rnd, Math.max(40.0f, this.sceneHeight - 36.0f)) + 18.0f;
+                // Wrap well outside the screen so nothing pops from one edge to the other.
+                this.motion.x = wrap((rnd(i6, 21) * 520.0f) + (rnd / ((float) Math.tan(Math.toRadians((rnd(i6, 24) * 20.0f) + 50.0f)))), 520.0f) - 60.0f;
+                this.motion.y = wrap(rnd, this.sceneHeight + 120.0f) - 60.0f;
                 this.motion.fade = 1.0f;
+                // A falling petal or leaf swings like a pendulum: it drifts side to
+                // side, tilts with the swing and drops fastest mid-swing. Now and
+                // then a gust pushes everything sideways together.
+                float phase = rnd(i6, 27) * 6.2831855f;
+                float freq = 0.75f + rnd(i6, 29) * 0.6f;
+                float amp = (equals2 ? 20.0f : 14.0f) + rnd(i6, 30) * 16.0f;
+                float swing = (float) Math.sin(this.t * freq + phase);
+                float gust = (float) Math.pow(Math.max(0.0f, Math.sin(this.t * 0.21f + 0.7f)), 4.0d) * 46.0f;
+                this.motion.x += swing * amp + gust * (0.6f + 0.4f * rnd(i6, 31));
+                this.motion.y -= Math.abs(swing) * amp * 0.3f;
+                this.motion.angle += swing * 28.0f;
             }
             if (this.motion.born > this.retireCutoff) {
                 i2 = i5;
