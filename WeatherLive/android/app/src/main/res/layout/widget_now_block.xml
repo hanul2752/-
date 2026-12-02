@@ -1,72 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/now_block"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="18dp"
-    android:paddingEnd="14dp">
+    android:layout_height="match_parent">
 
     <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:id="@+id/now_block"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="18dp"
+        android:paddingEnd="14dp">
 
-        <TextClock
-            android:id="@+id/clock_time"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-light"
-            android:format12Hour="h:mm"
-            android:format24Hour="H:mm"
-            android:includeFontPadding="false"
-            android:shadowColor="#80000000"
-            android:shadowDy="1"
-            android:shadowRadius="3"
-            android:textColor="#FFEEF2F6"
-            android:textSize="42sp" />
+            android:layout_weight="1"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
 
-        <TextClock
-            android:id="@+id/clock_date"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:format12Hour="M월 d일 (E) a"
-            android:format24Hour="M월 d일 (E)"
-            android:shadowColor="#80000000"
-            android:shadowDy="1"
-            android:shadowRadius="3"
-            android:textColor="#FFB9C6D3"
-            android:textSize="13sp" />
-    </LinearLayout>
+            <TextClock
+                android:id="@+id/clock_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-light"
+                android:format12Hour="h:mm"
+                android:format24Hour="H:mm"
+                android:includeFontPadding="false"
+                android:shadowColor="#80000000"
+                android:shadowDy="1"
+                android:shadowRadius="3"
+                android:textColor="#FFEEF2F6"
+                android:textSize="42sp" />
 
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="end"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/now_pm"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="#FFEEF2F6"
-            android:textSize="11sp" />
-
-        <ImageView
-            android:id="@+id/now_icon"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
-            android:layout_marginTop="2dp"
-            android:contentDescription="@null" />
+            <TextClock
+                android:id="@+id/clock_date"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format12Hour="M월 d일 (E) a"
+                android:format24Hour="M월 d일 (E)"
+                android:shadowColor="#80000000"
+                android:shadowDy="1"
+                android:shadowRadius="3"
+                android:textColor="#FFB9C6D3"
+                android:textSize="13sp" />
+        </LinearLayout>
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:gravity="end"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/now_pm"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFEEF2F6"
+                android:textSize="11sp" />
+
+            <ImageView
+                android:id="@+id/now_icon"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginTop="2dp"
+                android:contentDescription="@null" />
 
             <TextView
                 android:id="@+id/now_place"
@@ -78,45 +76,48 @@
                 android:textColor="#FFEEF2F6"
                 android:textSize="12sp" />
 
-            <FrameLayout
-                android:id="@+id/now_refresh"
-                android:layout_width="24dp"
-                android:layout_height="17dp"
-                android:contentDescription="새로고침">
-
-                <TextView
-                    android:id="@+id/now_refresh_icon"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:gravity="center"
-                    android:shadowColor="#80000000"
-                    android:shadowDy="1"
-                    android:shadowRadius="3"
-                    android:includeFontPadding="false"
-                    android:text="↻"
-                    android:textColor="#FFEEF2F6"
-                    android:textSize="14sp" />
-
-                <ProgressBar
-                    android:id="@+id/now_refresh_spin"
-                    style="?android:attr/progressBarStyleSmall"
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:layout_gravity="center"
-                    android:indeterminate="true"
-                    android:indeterminateTint="#FFEEF2F6"
-                    android:visibility="gone" />
-            </FrameLayout>
+            <TextView
+                android:id="@+id/now_temp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:shadowColor="#80000000"
+                android:shadowDy="1"
+                android:shadowRadius="3"
+                android:textColor="#FFE8D29A"
+                android:textSize="20sp" />
         </LinearLayout>
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/now_refresh"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="4dp"
+        android:layout_marginTop="2dp"
+        android:contentDescription="새로고침">
 
         <TextView
-            android:id="@+id/now_temp"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:id="@+id/now_refresh_icon"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:includeFontPadding="false"
             android:shadowColor="#80000000"
             android:shadowDy="1"
             android:shadowRadius="3"
-            android:textColor="#FFE8D29A"
-            android:textSize="20sp" />
-    </LinearLayout>
-</LinearLayout>
+            android:text="↻"
+            android:textColor="#FFEEF2F6"
+            android:textSize="22sp" />
+
+        <ProgressBar
+            android:id="@+id/now_refresh_spin"
+            style="?android:attr/progressBarStyleSmall"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_gravity="center"
+            android:indeterminate="true"
+            android:indeterminateTint="#FFEEF2F6"
+            android:visibility="gone" />
+    </FrameLayout>
+</FrameLayout>

@@ -1,7 +1,7 @@
 {
-  "versionCode": 119,
-  "versionName": "1.1.8",
-  "apk": "WeatherLive-1.1.8.apk",
-  "sha256": "fd14370584e8b261d8260e82a0c6b8c784667ed0db31f3a8923e809375e01187",
-  "notes": "위젯: 시간·날짜 글씨를 키우고 다음 줄이 잘려 보이지 않게, 지역명 옆 ↻ 새로고침 버튼 추가"
+  "versionCode": 120,
+  "versionName": "1.1.9",
+  "apk": "WeatherLive-1.1.9.apk",
+  "sha256": "88cb562de5c69d68962d13afe01c03453ebc7915571b7307059c4e454dbcae2d",
+  "notes": "위젯 새로고침 버튼을 왼쪽 위로 옮기고 크게"
 }
