@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -263,6 +264,14 @@ public class ForecastActivity extends Activity {
         prefs.registerOnSharedPreferenceChangeListener(changes);
         effects.start();
         UpdateManager.check(this, false);
+        UmbrellaAlert.schedule(this);
+        // The umbrella alert needs notification permission on Android 13+; asked once.
+        if (Build.VERSION.SDK_INT >= 33 && UmbrellaAlert.enabled(prefs) && !prefs.getBoolean("askedNotify", false)
+                && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED
+                && WeatherRepository.hasLocation(this)) {
+            prefs.edit().putBoolean("askedNotify", true).apply();
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 11);
+        }
         if (WeatherRepository.configured(prefs)) {
             if (!WeatherRepository.hasLocation(this)) {
                 if (askedLocation) {

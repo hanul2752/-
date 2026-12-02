@@ -166,13 +166,13 @@ public final class MainActivity extends Activity {
             }
         });
         this.content = new LinearLayout(this);
-        this.content.setOrientation(1);
+        this.content.setOrientation(LinearLayout.VERTICAL);
         this.content.setPadding(dp(20.0f), dp(22.0f), dp(20.0f), dp(28.0f));
         scrollView.addView(this.content);
         setContentView(scrollView);
         // Header: back, title, version (same look as the forecast screen).
         LinearLayout header = row(this.content);
-        header.setGravity(16);
+        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
         Button back = new Button(this);
         back.setText("‹");
         back.setTextSize(24.0f);
@@ -192,14 +192,14 @@ public final class MainActivity extends Activity {
         title.setText("설정");
         title.setTextSize(17.0f);
         title.setTextColor(TEXT);
-        title.setGravity(17);
+        title.setGravity(android.view.Gravity.CENTER);
         title.setTypeface(Typeface.create("sans-serif-medium", 0));
         header.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
         TextView version = new TextView(this);
         version.setText("v" + BuildConfig.VERSION_NAME);
         version.setTextSize(11.0f);
         version.setTextColor(MUTED);
-        version.setGravity(5);
+        version.setGravity(android.view.Gravity.RIGHT);
         header.addView(version, new LinearLayout.LayoutParams(dp(44.0f), -2));
         space(this.content, 14);
 
@@ -211,17 +211,17 @@ public final class MainActivity extends Activity {
         final Button liveTab = segment("날씨라이브", tabs);
         space(this.content, 14);
         final LinearLayout appPage = new LinearLayout(this);
-        appPage.setOrientation(1);
+        appPage.setOrientation(LinearLayout.VERTICAL);
         this.content.addView(appPage, new LinearLayout.LayoutParams(-1, -2));
         final LinearLayout livePage = new LinearLayout(this);
-        livePage.setOrientation(1);
+        livePage.setOrientation(LinearLayout.VERTICAL);
         this.content.addView(livePage, new LinearLayout.LayoutParams(-1, -2));
         final boolean startLive = bundle != null && bundle.getBoolean("liveTab", false);
         this.liveTabShown = startLive;
         appTab.setActivated(!startLive);
         liveTab.setActivated(startLive);
-        appPage.setVisibility(startLive ? 8 : 0);
-        livePage.setVisibility(startLive ? 0 : 8);
+        appPage.setVisibility(startLive ? View.GONE : View.VISIBLE);
+        livePage.setVisibility(startLive ? View.VISIBLE : View.GONE);
         View.OnClickListener tabClick = new View.OnClickListener() {
             @Override
             public void onClick(View view) {
@@ -229,8 +229,8 @@ public final class MainActivity extends Activity {
                 MainActivity.this.liveTabShown = live;
                 appTab.setActivated(!live);
                 liveTab.setActivated(live);
-                appPage.setVisibility(live ? 8 : 0);
-                livePage.setVisibility(live ? 0 : 8);
+                appPage.setVisibility(live ? View.GONE : View.VISIBLE);
+                livePage.setVisibility(live ? View.VISIBLE : View.GONE);
             }
         };
         appTab.setOnClickListener(tabClick);
@@ -305,6 +305,61 @@ public final class MainActivity extends Activity {
         space(appPage, 12);
 
 
+        // Morning umbrella alert.
+        LinearLayout umbrella = card(appPage);
+        LinearLayout umbrellaRow = row(umbrella);
+        umbrellaRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        LinearLayout umbrellaText = new LinearLayout(this);
+        umbrellaText.setOrientation(LinearLayout.VERTICAL);
+        umbrellaRow.addView(umbrellaText, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        text("아침 우산 알림", 15, TEXT, umbrellaText).setTypeface(Typeface.create("sans-serif-medium", 0));
+        text("아침(5~11시) 화면을 처음 켤 때, 비 소식이 있으면 하루 한 번 알려요", 12, MUTED, umbrellaText);
+        final Button umbrellaSwitch = new Button(this);
+        umbrellaSwitch.setAllCaps(false);
+        umbrellaSwitch.setTextSize(12.0f);
+        umbrellaSwitch.setStateListAnimator(null);
+        umbrellaSwitch.setPadding(0, 0, 0, 0);
+        umbrellaSwitch.setBackground(stateBg(GOLD, 0x33FFFFFF, 0, 0, 16));
+        umbrellaSwitch.setTextColor(stateText(INK, TEXT));
+        umbrellaSwitch.setActivated(UmbrellaAlert.enabled(this.prefs));
+        umbrellaSwitch.setText(UmbrellaAlert.enabled(this.prefs) ? "켜짐" : "꺼짐");
+        umbrellaSwitch.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                boolean on = !UmbrellaAlert.enabled(MainActivity.this.prefs);
+                MainActivity.this.prefs.edit().putBoolean("umbrellaOn", on).apply();
+                umbrellaSwitch.setActivated(on);
+                umbrellaSwitch.setText(on ? "켜짐" : "꺼짐");
+                if (on && Build.VERSION.SDK_INT >= 33 && MainActivity.this.checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    MainActivity.this.requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 12);
+                }
+            }
+        });
+        LinearLayout.LayoutParams umbrellaLp = new LinearLayout.LayoutParams(dp(64.0f), dp(32.0f));
+        umbrellaLp.setMargins(dp(10.0f), 0, 0, 0);
+        umbrellaRow.addView(umbrellaSwitch, umbrellaLp);
+        text("강수확률 기준", 13, MUTED, umbrella);
+        LinearLayout pops = row(umbrella);
+        pops.setBackground(round(0x0FFFFFFF, 22));
+        pops.setPadding(dp(4.0f), dp(4.0f), dp(4.0f), dp(4.0f));
+        final Button[] popButtons = new Button[UmbrellaAlert.THRESHOLDS.length];
+        for (int k = 0; k < UmbrellaAlert.THRESHOLDS.length; k++) {
+            final int value = UmbrellaAlert.THRESHOLDS[k];
+            final Button b = segment(value + "% 이상", pops);
+            popButtons[k] = b;
+            b.setActivated(UmbrellaAlert.threshold(this.prefs) == value);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View view) {
+                    MainActivity.this.prefs.edit().putInt("umbrellaPop", value).apply();
+                    for (Button other : popButtons) {
+                        other.setActivated(other == b);
+                    }
+                }
+            });
+        }
+        space(appPage, 12);
+
         // Weather data and keys.
         LinearLayout card3 = card(appPage);
         text("지금의 날씨", 13, MUTED, card3);
@@ -356,10 +411,10 @@ public final class MainActivity extends Activity {
         space(livePage, 12);
         // On/off.
         LinearLayout power = card(livePage);
-        power.setOrientation(0);
-        power.setGravity(16);
+        power.setOrientation(LinearLayout.HORIZONTAL);
+        power.setGravity(android.view.Gravity.CENTER_VERTICAL);
         LinearLayout powerText = new LinearLayout(this);
-        powerText.setOrientation(1);
+        powerText.setOrientation(LinearLayout.VERTICAL);
         power.addView(powerText, new LinearLayout.LayoutParams(0, -2, 1.0f));
         text("날씨라이브 효과", 15, TEXT, powerText).setTypeface(Typeface.create("sans-serif-medium", 0));
         TextView powerDesc = text("홈·잠금화면에 날씨에 따라 효과가 자동으로 바뀌어요", 12, MUTED, powerText);
@@ -403,8 +458,8 @@ public final class MainActivity extends Activity {
         this.preview = new EffectsView(this);
         frameLayout.addView(this.preview, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout linearLayout3 = new LinearLayout(this);
-        linearLayout3.setOrientation(1);
-        linearLayout3.setGravity(80);
+        linearLayout3.setOrientation(LinearLayout.VERTICAL);
+        linearLayout3.setGravity(android.view.Gravity.BOTTOM);
         linearLayout3.setPadding(dp(16.0f), dp(12.0f), dp(16.0f), dp(12.0f));
         frameLayout.addView(linearLayout3, new FrameLayout.LayoutParams(-1, -1));
         text("라이브 미리보기", 11, GOLD, linearLayout3).setShadowLayer(dp(3.0f), 0.0f, dp(1.0f), -16777216);
@@ -442,7 +497,7 @@ public final class MainActivity extends Activity {
         });
         space(card2, 10);
         this.effects = new LinearLayout(this);
-        this.effects.setOrientation(1);
+        this.effects.setOrientation(LinearLayout.VERTICAL);
         card2.addView(this.effects);
         int columns = 4;
         for (int r = 0; r * columns < WeatherRules.EFFECTS.length; r++) {
@@ -774,7 +829,7 @@ public final class MainActivity extends Activity {
             title.setPadding(0, dp(16.0f), 0, dp(2.0f));
             box.addView(title);
             LinearLayout line = new LinearLayout(this);
-            line.setGravity(16);
+            line.setGravity(android.view.Gravity.CENTER_VERTICAL);
             EditText field = new EditText(this);
             field.setSingleLine();
             field.setInputType(129);
@@ -1036,7 +1091,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout card(LinearLayout linearLayout) {
         LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setOrientation(1);
+        linearLayout2.setOrientation(LinearLayout.VERTICAL);
         linearLayout2.setPadding(dp(16.0f), dp(14.0f), dp(16.0f), dp(14.0f));
         linearLayout2.setBackground(round(CARD, 20));
         linearLayout.addView(linearLayout2, new LinearLayout.LayoutParams(-1, -2));
@@ -1045,7 +1100,7 @@ public final class MainActivity extends Activity {
 
     private LinearLayout row(LinearLayout linearLayout) {
         LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setOrientation(0);
+        linearLayout2.setOrientation(LinearLayout.HORIZONTAL);
         linearLayout.addView(linearLayout2, new LinearLayout.LayoutParams(-1, -2));
         return linearLayout2;
     }
@@ -1124,7 +1179,7 @@ public final class MainActivity extends Activity {
         b.setAllCaps(false);
         b.setTextSize(16.0f);
         b.setTextColor(TEXT);
-        b.setGravity(8388627);
+        b.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
         b.setStateListAnimator(null);
         b.setPadding(0, 0, dp(4.0f), 0);
         b.setBackground(new android.graphics.drawable.RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null, round(-1, 8)));

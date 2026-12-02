@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <queries>
         <intent>
@@ -29,6 +30,13 @@
         android:usesCleartextTraffic="false"
         android:roundIcon="@mipmap/app_launcher"
         android:dataExtractionRules="@xml/data_extraction_rules">
+        <receiver
+            android:name="kr.weathermood.app.UmbrellaReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name="kr.weathermood.app.WidgetProvider$ClockBoth"
             android:label="4×3 시계+시간별+주간"

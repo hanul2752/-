@@ -207,6 +207,10 @@ public class MoodWallpaperService extends WallpaperService {
         @Override // android.service.wallpaper.WallpaperService.Engine
         public void onVisibilityChanged(boolean z) {
             this.visible = z;
+            if (z && !isPreview()) {
+                // The wallpaper shows again: the screen was turned on or the home screen returned.
+                UmbrellaAlert.maybeNotify(MoodWallpaperService.this);
+            }
             this.handler.removeCallbacks(this.frame);
             this.handler.removeCallbacks(this.weather);
             if (this.renderer != null) {

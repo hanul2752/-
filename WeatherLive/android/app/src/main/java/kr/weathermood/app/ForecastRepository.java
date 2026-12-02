@@ -123,6 +123,7 @@ final class ForecastRepository {
                 prefs.edit().putLong("forecastAt", System.currentTimeMillis()).remove(place.key("forecastError")).apply();
                 if (place.here()) {
                     WidgetProvider.updateAll(app);
+                    UmbrellaAlert.maybeNotify(app);
                 }
             } catch (Exception e) {
                 String message = e instanceof IOException ? e.getMessage() : "예보 응답 형식을 확인해 주세요";

@@ -1,7 +1,7 @@
 {
-  "versionCode": 117,
-  "versionName": "1.1.6",
-  "apk": "WeatherLive-1.1.6.apk",
-  "sha256": "d77e9c9a19330c31e1aac5afa1099c312afd62f6b56f50e5dbe787b0dde548d1",
-  "notes": "배경사진: 두 번 톡 원래대로, 확대 막대·가운데 버튼 정리"
+  "versionCode": 118,
+  "versionName": "1.1.7",
+  "apk": "WeatherLive-1.1.7.apk",
+  "sha256": "d84cf0076430a689dda8628efd7257c8d9831385b12e6c6550cbafa6b3cdc1a5",
+  "notes": "아침 우산 알림: 아침에 화면을 처음 켤 때 비 소식이 있으면 하루 한 번 알려줘요 (설정에서 켜기/끄기, 강수확률 기준)"
 }
