@@ -92,6 +92,8 @@ final class MoodRenderer {
     private int snowCount;
     private final int[] snowOrder;
     private final Shader snowSoft;
+    private final Shader snowSharp;
+    private final Path crystal = new Path();
     private ColorMatrixColorFilter sourceVisibility;
     private final Paint spritePaint;
     private final Rect spriteSource;
@@ -289,6 +291,7 @@ final class MoodRenderer {
         this.channels = new LightningGeometry();
         this.lensHalo = new RadialGradient(0.0f, 0.0f, 1.0f, new int[]{13089791, 13089791, 632268020, 1356773276, 417049984, 14464420}, new float[]{0.0f, 0.62f, 0.79f, 0.9f, 0.96f, 1.0f}, Shader.TileMode.CLAMP);
         this.lensGhosts = new Shader[]{new RadialGradient(0.0f, 0.0f, 1.0f, new int[]{1889259385, 1382854503, 10142073}, new float[]{0.0f, 0.62f, 1.0f}, Shader.TileMode.CLAMP), new RadialGradient(0.0f, 0.0f, 1.0f, new int[]{1493161851, 1223469665, 14267523}, new float[]{0.0f, 0.54f, 1.0f}, Shader.TileMode.CLAMP), new RadialGradient(0.0f, 0.0f, 1.0f, new int[]{1353694957, 949657556, 10134753}, new float[]{0.0f, 0.65f, 1.0f}, Shader.TileMode.CLAMP)};
+        this.snowSharp = new RadialGradient(0.0f, 0.0f, 1.0f, new int[]{-1, -1, -419430401, 16777215}, new float[]{0.0f, 0.45f, 0.75f, 1.0f}, Shader.TileMode.CLAMP);
         this.snowSoft = new RadialGradient(0.0f, 0.0f, 1.0f, new int[]{-100663297, -906888961, 15595519}, new float[]{0.0f, 0.42f, 1.0f}, Shader.TileMode.CLAMP);
         this.rainTrail = new LinearGradient(0.0f, -1.0f, 0.0f, 0.0f, new int[]{15265778, -2132217870, -386467591}, new float[]{0.0f, 0.72f, 1.0f}, Shader.TileMode.CLAMP);
         this.airRibbon = new LinearGradient(-1.0f, 0.0f, 0.0f, 0.0f, new int[]{15661305, -386991879, 15661305}, new float[]{0.0f, 0.5f, 1.0f}, Shader.TileMode.CLAMP);
@@ -597,6 +600,7 @@ final class MoodRenderer {
                 break;
             case "snow":
                 botanicals(canvas, "snow", f, max, false);
+                windowFlakes(canvas, f, amount);
                 break;
             case "rain":
                 wind(canvas, f * 1.5625f, -(max * 2));
@@ -737,11 +741,14 @@ final class MoodRenderer {
                         }
                     }
                 } else {
+                    // 함박눈: near flakes (depth -> 1) are large, dense and crisp;
+                    // far flakes are small, faint and soft.
                     int i7 = i6 % 5;
-                    float f5 = this.motion.size * (i7 == 0 ? 0.4f : 0.29f);
+                    float near = GroundPerspective.projected(this.motion.depth);
+                    float f5 = this.motion.size * (i7 == 0 ? 0.4f : 0.29f) * (0.55f + near * 1.5f);
                     canvas.scale((this.motion.landed ? 1.25f : 1.0f) * f5, f5 * this.motion.scaleY);
-                    color(-1, Math.min(1.0f, f * 1.25f) * this.motion.fade * GroundPerspective.opacity(this.motion.depth) * (i7 == 0 ? 0.85f : 0.97f));
-                    this.paint.setShader(this.snowSoft);
+                    color(-1, Math.min(1.0f, f * 1.25f) * this.motion.fade * (0.3f + near * 0.7f) * (i7 == 0 ? 0.9f : 1.0f));
+                    this.paint.setShader(near > 0.55f ? this.snowSharp : this.snowSoft);
                     canvas.drawCircle(0.0f, 0.0f, 1.0f, this.paint);
                     this.paint.setShader(shader);
                     i2 = i5;
@@ -754,6 +761,79 @@ final class MoodRenderer {
             shader = null;
         }
         this.paint.setStyle(Paint.Style.FILL);
+    }
+
+    /**
+     * Snow on the window: now and then a flake lands on the glass, shows its
+     * six-armed crystal for a moment, then melts away (shrinks and fades; no
+     * water drop is left). Stateless: each slot repeats on its own cycle.
+     */
+    private void windowFlakes(Canvas canvas, float f, int amount) {
+        int slots = Math.min(8, 3 + amount / 20);
+        float period = 3.4f;
+        Paint.Style oldStyle = this.paint.getStyle();
+        for (int k = 0; k < slots; k++) {
+            float phase = (this.t * 0.6f + k * period / slots) / period;
+            int cycle = (int) Math.floor(phase);
+            float local = (phase - cycle) * period;
+            if (local > 2.6f) {
+                continue;
+            }
+            int seed = k * 7919 + cycle * 104729;
+            float x = 24.0f + rnd(seed, 41) * 352.0f;
+            float y = 24.0f + rnd(seed, 42) * Math.max(40.0f, this.sceneHeight - 48.0f);
+            float size = 9.0f + rnd(seed, 43) * 9.0f;
+            float scale;
+            float alpha;
+            if (local < 0.18f) {
+                scale = 0.7f + local / 0.18f * 0.3f;
+                alpha = local / 0.18f;
+            } else if (local < 1.1f) {
+                scale = 1.0f;
+                alpha = 1.0f;
+            } else {
+                float m = (local - 1.1f) / 1.5f;
+                scale = 1.0f - m * 0.45f;
+                alpha = 1.0f - m * m * (3.0f - 2.0f * m);
+            }
+            if (alpha <= 0.01f) {
+                continue;
+            }
+            canvas.save();
+            canvas.translate(x, y);
+            canvas.rotate(rnd(seed, 44) * 60.0f);
+            canvas.scale(size * scale, size * scale);
+            // Soft glow behind the crystal.
+            color(-1, Math.min(1.0f, f) * alpha * 0.35f);
+            this.paint.setStyle(Paint.Style.FILL);
+            this.paint.setShader(this.snowSoft);
+            canvas.drawCircle(0.0f, 0.0f, 0.9f, this.paint);
+            this.paint.setShader(null);
+            // Six arms with side branches; arms get thinner as it melts.
+            color(-1, Math.min(1.0f, f * 1.2f) * alpha * 0.95f);
+            this.paint.setStyle(Paint.Style.STROKE);
+            this.paint.setStrokeCap(Paint.Cap.ROUND);
+            this.paint.setStrokeWidth(0.11f * (0.6f + 0.4f * scale));
+            crystal.reset();
+            for (int arm = 0; arm < 6; arm++) {
+                double a = Math.toRadians(arm * 60 - 90);
+                float cx = (float) Math.cos(a);
+                float cy = (float) Math.sin(a);
+                crystal.moveTo(0.0f, 0.0f);
+                crystal.lineTo(cx, cy);
+                for (float b : new float[]{0.45f, 0.72f}) {
+                    float len = b < 0.6f ? 0.32f : 0.22f;
+                    for (int side = -1; side <= 1; side += 2) {
+                        double ba = a + side * Math.toRadians(45);
+                        crystal.moveTo(cx * b, cy * b);
+                        crystal.lineTo(cx * b + (float) Math.cos(ba) * len, cy * b + (float) Math.sin(ba) * len);
+                    }
+                }
+            }
+            canvas.drawPath(crystal, this.paint);
+            canvas.restore();
+        }
+        this.paint.setStyle(oldStyle);
     }
 
     private void drawCloudSprite(Canvas canvas, float f, int i, boolean z, float f2) {

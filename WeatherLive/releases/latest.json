@@ -1,7 +1,7 @@
 {
-  "versionCode": 112,
-  "versionName": "1.1.1",
-  "apk": "WeatherLive-1.1.1.apk",
-  "sha256": "f419dfcfe13b359be23c6727413e502e06cf23f8c8d878fe796e74f5fef4d24e",
-  "notes": "바람 줄기가 서서히 나타나고 서서히 사라지게"
+  "versionCode": 113,
+  "versionName": "1.1.2",
+  "apk": "WeatherLive-1.1.2.apk",
+  "sha256": "e57e0f25650f6f9a802938ed7f677a016bb7a28601af0c2e00a5da5082881276",
+  "notes": "함박눈: 가까운 눈은 크고 진하게, 먼 눈은 흐리게, 창문에 닿은 눈 결정이 녹아 사라짐"
 }

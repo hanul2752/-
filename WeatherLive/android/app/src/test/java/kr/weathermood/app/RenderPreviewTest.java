@@ -156,6 +156,30 @@ public class RenderPreviewTest {
     }
 
     @Test
+    public void renderSnow() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null);
+        Application app = RuntimeEnvironment.getApplication();
+        Settings.get(app).edit().putBoolean("auto", false).putBoolean("random", false).putString("effect", "snow").apply();
+        float dens = app.getResources().getDisplayMetrics().density;
+        int w = Math.round(390 * dens / 2);
+        int h = Math.round(844 * dens / 2);
+        java.util.concurrent.atomic.AtomicLong clock = new java.util.concurrent.atomic.AtomicLong(1000);
+        MoodRenderer r = new MoodRenderer(app, clock::get, System::currentTimeMillis);
+        r.settle();
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        for (int i = 0; i < 260; i++) {
+            clock.addAndGet(33);
+            b.eraseColor(0xFF1B2838);
+            r.draw(c, w, h, true);
+            if (i >= 140 && i % 3 == 0) {
+                save(b, String.format(java.util.Locale.ROOT, "snowf_%03d.png", i));
+            }
+        }
+        r.close();
+    }
+
+    @Test
     public void renderNational() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null);
         Application app = RuntimeEnvironment.getApplication();
