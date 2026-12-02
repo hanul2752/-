@@ -243,7 +243,7 @@ final class MoodRenderer {
     }
 
     private void clouds(Canvas canvas, float f, int i) {
-        StormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, false);
+        this.stormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, false);
     }
 
     int frameDelay(int i) {
@@ -364,8 +364,8 @@ final class MoodRenderer {
         for (int i6 = 0; i6 < 5; i6++) {
             float[] fArr2 = fArr[i6];
             this.leafTints[i6] = new ColorMatrixColorFilter(new float[]{
-                    fArr2[0], 0.0f, 0.0f, 0.0f, 9.0f,
-                    0.0f, fArr2[1], 0.0f, 0.0f, 6.0f,
+                    fArr2[0], 0.0f, 0.0f, 0.0f, 24.0f,
+                    0.0f, fArr2[1], 0.0f, 0.0f, 16.0f,
                     0.0f, 0.0f, fArr2[2], 0.0f, 2.0f,
                     0.0f, 0.0f, 0.0f, 1.0f, 0.0f});
         }
@@ -374,6 +374,7 @@ final class MoodRenderer {
 
     void close() {
         this.billowCloud.close();
+        this.stormLight.clouds.close();
         this.rainGlass.close();
         if (this.petalAtlas != null) {
             this.petalAtlas.recycle();
@@ -394,6 +395,12 @@ final class MoodRenderer {
         this.frostTexture.close();
         this.dayCloud = null;
         this.stormCloud = null;
+        for (int k = 0; k < this.ginkgoLeaves.length; k++) {
+            if (this.ginkgoLeaves[k] != null) {
+                this.ginkgoLeaves[k].recycle();
+                this.ginkgoLeaves[k] = null;
+            }
+        }
         if (this.botanicalAtlas != null) {
             this.botanicalAtlas.recycle();
             this.botanicalAtlas = null;
@@ -556,7 +563,7 @@ final class MoodRenderer {
             float[][] fArr = {new float[]{1.2f, 1.08f, 0.9f}, new float[]{1.3f, 0.98f, 0.74f}, new float[]{1.18f, 1.19f, 0.8f}, new float[]{1.32f, 1.03f, 0.76f}, new float[]{1.23f, 1.13f, 0.83f}};
             for (int i = 0; i < 5; i++) {
                 float[] fArr2 = fArr[i];
-                this.leafTints[i] = new ColorMatrixColorFilter(new float[]{fArr2[0], 0.0f, 0.0f, 0.0f, 9.0f, 0.0f, fArr2[1], 0.0f, 0.0f, 6.0f, 0.0f, 0.0f, fArr2[2], 0.0f, 2.0f, 0.0f, 0.0f, 0.0f, textureGain, 0.0f});
+                this.leafTints[i] = new ColorMatrixColorFilter(new float[]{fArr2[0], 0.0f, 0.0f, 0.0f, 24.0f, 0.0f, fArr2[1], 0.0f, 0.0f, 16.0f, 0.0f, 0.0f, fArr2[2], 0.0f, 2.0f, 0.0f, 0.0f, 0.0f, textureGain, 0.0f});
             }
         }
     }
@@ -608,9 +615,10 @@ final class MoodRenderer {
             case "thunder":
                 LightningTiming.sample(this.t, this.strike);
                 // No falling streaks: the storm reads as dark sky, lightning and drops on the glass.
-                StormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, true);
+                this.stormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, true);
                 if (Float.isInfinite(this.retireCutoff)) {
-                    glassRain(canvas, -f, EffectDensity.glass(effectValue));
+                    // Fewer drops on the glass than before: a few clear drops read as more real than many.
+                    glassRain(canvas, -f, EffectDensity.glass(Math.round(effectValue * 0.5f)));
                 }
                 this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
                 break;
@@ -619,6 +627,15 @@ final class MoodRenderer {
                 botanicals(canvas, str, f, Math.min(256, Math.round(EffectDensity.botanicals(this.quality.amount(effectValue)) * 1.7f)), false);
                 break;
         }
+    }
+
+    private final Bitmap[] ginkgoLeaves = new Bitmap[3];
+
+    private Bitmap ginkgo(int tone) {
+        if (this.ginkgoLeaves[tone] == null) {
+            this.ginkgoLeaves[tone] = GinkgoLeaf.draw(tone * 0.45f);
+        }
+        return this.ginkgoLeaves[tone];
     }
 
     private Bitmap readAtlas(String str) {
@@ -730,7 +747,18 @@ final class MoodRenderer {
                         i3 = 1;
                     } else {
                         i2 = i5;
-                        if (this.botanicalAtlas != null) {
+                        boolean ginkgo = equals2 && Math.floorMod(i6 * 7 + this.motion.generation * 3, 5) < 2;
+                        if (ginkgo) {
+                            // 가을: about two in five leaves are golden ginkgo leaves.
+                            canvas.scale(this.motion.scaleX, this.motion.scaleY);
+                            Bitmap leaf = ginkgo(Math.floorMod(i6 + this.motion.generation, 3));
+                            float half = this.motion.size * 0.56f;
+                            this.spriteTarget.set(-half, -half, half, half);
+                            this.spritePaint.setColorFilter(this.sourceVisibility);
+                            this.spritePaint.setAlpha(Math.round(Math.min(1.0f, 1.28f * f) * 255.0f * this.motion.fade));
+                            canvas.drawBitmap(leaf, (Rect) null, this.spriteTarget, this.spritePaint);
+                            i3 = 1;
+                        } else if (this.botanicalAtlas != null) {
                             canvas.scale(this.motion.scaleX, this.motion.scaleY);
                             int variant = equals2 ? LeafMix.variant(i6, this.motion.generation) : i6 % 2;
                             int width = this.botanicalAtlas.getWidth() / 2;
@@ -756,11 +784,11 @@ final class MoodRenderer {
                     i2 = i5;
                     i3 = 1;
                     if (!this.motion.landed) {
-                        float near = GroundPerspective.projected(this.motion.depth);
-                        boolean defocused = near > 0.82f;
-                        float base = this.motion.size * 0.5f * (0.45f + near * 1.7f) * (defocused ? 1.6f : 1.0f);
-                        float alpha = Math.min(1.0f, f * 1.25f) * this.motion.fade
-                                * (defocused ? 0.42f : 0.28f + near * 0.72f);
+                        // Only far and middle distances: very close, very large flakes looked unnatural.
+                        float near = Math.min(0.72f, GroundPerspective.projected(this.motion.depth));
+                        boolean defocused = false;
+                        float base = this.motion.size * 0.42f * (0.45f + near * 1.5f);
+                        float alpha = Math.min(1.0f, f * 1.25f) * this.motion.fade * (0.3f + near * 0.85f);
                         canvas.scale(base, base * this.motion.scaleY);
                         this.paint.setShader(defocused || near < 0.3f ? this.snowSoft : this.snowSharp);
                         this.paint.setColor(-1);

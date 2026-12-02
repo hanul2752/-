@@ -25,11 +25,13 @@ final class StormLight {
     private static boolean tintStorm;
 
     /** Dims and cools the photo; storms are darker (deep navy) at the top. Shadows drift slowly. */
-    static void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
+    final CloudLayer clouds = new CloudLayer();
+
+    void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
-                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xD8060E26, 0xB00A1530, 0x9A0B1428}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
-                    : new LinearGradient(0f, 0f, 0f, height, new int[]{0x5A2A3442, 0x3A303842, 0x2A30363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
+                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xE0041038, 0xC0081A44, 0xA8081436}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
+                    : new LinearGradient(0f, 0f, 0f, height, new int[]{0x402A3442, 0x2A303842, 0x1E30363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             tintHeight = height;
             tintStorm = storm;
         }
@@ -55,6 +57,7 @@ final class StormLight {
             canvas.restore();
         }
         paint.setShader(null);
+        clouds.draw(canvas, height, t, f, storm);
     }
 
     /** One lightning event: a bolt (or a flash hidden in the clouds) that flickers and fades. */
@@ -105,13 +108,13 @@ final class StormLight {
             if (bolt.id != id || bolt.height != height) {
                 build(bolt, id, height);
             }
-            sky = Math.max(sky, b * (bolt.near ? 0.38f : bolt.hidden ? 0.22f : 0.12f));
-            drawBolt(canvas, paint, bolt, b, Math.min(1f, age / 0.07f));
+            sky = Math.max(sky, b * (bolt.near ? 0.45f : bolt.hidden ? 0.3f : 0.14f));
+            drawBolt(canvas, paint, bolt, b, Math.min(1f, age / 0.07f), height, t);
         }
         if (sky > 0.002f) {
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFFD9DEFF);
+            paint.setColor(0xFFAFC0FF);
             paint.setAlpha(clamp255(sky));
             canvas.drawRect(0f, 0f, 400f, height, paint);
         }
@@ -129,18 +132,30 @@ final class StormLight {
         return decay * flicker * tail;
     }
 
-    private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow) {
-        // The cloud the bolt leaves from glows violet-white.
+    private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
+        // The cloud the bolt leaves from lights up from inside.
+        float r = bolt.near ? 270f : bolt.hidden ? 200f : 130f;
+        clouds.drawLit(canvas, height, t, bolt.topX, bolt.topY, r, Math.min(1f, (bolt.near ? 1.6f : bolt.hidden ? 1.2f : 0.8f) * b));
         canvas.save();
         canvas.translate(bolt.topX, bolt.topY);
-        float r = bolt.near ? 190f : bolt.hidden ? 150f : 95f;
         canvas.scale(r, r * 0.55f);
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(CLOUD_GLOW);
         paint.setColor(0xFFFFFFFF);
-        paint.setAlpha(clamp255((bolt.near ? 0.85f : bolt.hidden ? 0.7f : 0.5f) * b));
+        paint.setAlpha(clamp255((bolt.near ? 0.8f : bolt.hidden ? 0.6f : 0.4f) * b));
         canvas.drawCircle(0f, 0f, 1f, paint);
         canvas.restore();
+        // A sharp burst of light where the channel leaves the cloud.
+        if (!bolt.hidden) {
+            float core = bolt.near ? 70f : 30f;
+            canvas.save();
+            canvas.translate(bolt.topX, bolt.topY);
+            canvas.scale(core, core);
+            paint.setShader(BURST);
+            paint.setAlpha(clamp255(Math.min(1f, 1.3f * b)));
+            canvas.drawCircle(0f, 0f, 1f, paint);
+            canvas.restore();
+        }
         paint.setShader(null);
         if (bolt.hidden) {
             return;
@@ -160,18 +175,21 @@ final class StormLight {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        stroke(canvas, paint, path, 0xFF8C86FF, 14f * w, 0.10f * a * b);
-        stroke(canvas, paint, path, 0xFFB9B4FF, 5.5f * w, 0.28f * a * b);
-        stroke(canvas, paint, path, 0xFFE6E8FF, 2.4f * w, 0.7f * a * b);
-        stroke(canvas, paint, path, 0xFFFFFFFF, 1.1f * w, Math.min(1f, 1.5f * a * b));
+        stroke(canvas, paint, path, 0xFF8C86FF, 26f * w, 0.10f * a * b);
+        stroke(canvas, paint, path, 0xFFA39CFF, 12f * w, 0.18f * a * b);
+        stroke(canvas, paint, path, 0xFFC9C4FF, 5.5f * w, 0.45f * a * b);
+        stroke(canvas, paint, path, 0xFFEEF0FF, 3f * w, 0.85f * a * b);
+        stroke(canvas, paint, path, 0xFFFFFFFF, 1.6f * w, Math.min(1f, 1.8f * a * b));
         if (grow >= 1f) {
-            stroke(canvas, paint, bolt.forks, 0xFFB9B4FF, 2.6f * w, 0.18f * a * b);
+            stroke(canvas, paint, bolt.forks, 0xFFB9B4FF, 4f * w, 0.2f * a * b);
             stroke(canvas, paint, bolt.forks, 0xFFF2F2FF, 0.75f * w, 0.8f * a * b);
         }
         paint.setStyle(Paint.Style.FILL);
     }
 
     private final Path scratch = new Path();
+    private static final Shader BURST = new RadialGradient(0f, 0f, 1f,
+            new int[]{0xFFFFFFFF, 0xF0F4F2FF, 0x80D8CCFF, 0x00D8CCFF}, new float[]{0f, 0.18f, 0.45f, 1f}, Shader.TileMode.CLAMP);
     private static final Shader CLOUD_GLOW = new RadialGradient(0f, 0f, 1f,
             new int[]{0xFFF1E9FF, 0xB0C9B8F0, 0x40806FC0, 0x00806FC0}, new float[]{0f, 0.25f, 0.6f, 1f}, Shader.TileMode.CLAMP);
 
@@ -194,12 +212,12 @@ final class StormLight {
         float len;
         if (bolt.near) {
             bolt.topX = 50f + 300f * r.nextFloat();
-            bolt.topY = height * (0.02f + 0.08f * r.nextFloat());
-            len = height * (0.4f + 0.3f * r.nextFloat());
+            bolt.topY = height * (0.2f + 0.12f * r.nextFloat());
+            len = height * (0.3f + 0.25f * r.nextFloat());
         } else {
             bolt.topX = 30f + 340f * r.nextFloat();
-            bolt.topY = height * (0.18f + 0.22f * r.nextFloat());
-            len = height * (0.1f + 0.14f * r.nextFloat());
+            bolt.topY = height * (0.34f + 0.12f * r.nextFloat());
+            len = height * (0.08f + 0.12f * r.nextFloat());
         }
         bolt.px[0] = bolt.topX;
         bolt.py[0] = bolt.topY;

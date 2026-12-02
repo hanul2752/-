@@ -1,7 +1,7 @@
 {
-  "versionCode": 126,
-  "versionName": "1.2.5",
-  "apk": "WeatherLive-1.2.5.apk",
-  "sha256": "06b2a59b5a7bc8c78651ddaa35010241fe1293792521767e14879c987dc944d1",
-  "notes": "천둥번개: 빗줄기 빼고 창문 빗방울만, 꽃잎·단풍: 좌우로 흔들리며 떨어지고 가장자리에서 튀지 않게"
+  "versionCode": 127,
+  "versionName": "1.2.6",
+  "apk": "WeatherLive-1.2.6.apk",
+  "sha256": "71c7838ab1945dc669d9c602f14c991cc6f2d274ad01940662e641bcdd25a4a4",
+  "notes": "천둥번개: 남색 먹구름과 구름 속 빛, 번개 섬광 강화 / 흐림: 흘러가는 구름 / 가을(은행잎 추가) / 창문 빗방울 줄이고 실사감 / 함박눈 큰 눈 제거"
 }
