@@ -24,6 +24,7 @@ public final class PhotoPositionView extends View {
     private float zoom;
     /** Two-finger zoom; the activity's zoom slider follows it through zoomListener. */
     private final android.view.ScaleGestureDetector scaler;
+    private final android.view.GestureDetector taps;
     private Runnable zoomListener;
 
     void setZoomListener(Runnable listener) {
@@ -80,8 +81,27 @@ public final class PhotoPositionView extends View {
         this.zoom = 1.0f;
         this.paint = new Paint(3);
         this.bounds = new RectF();
-        setContentDescription("배경사진 위치 조정. 사진을 드래그해 원하는 중심을 맞추고, 두 손가락으로 벌려 확대하세요.");
+        setContentDescription("배경사진 위치 조정. 끌어서 위치, 두 손가락으로 확대, 두 번 누르면 원래대로.");
         setClickable(true);
+        // Double tap: back to the original size, centred.
+        this.taps = new android.view.GestureDetector(context, new android.view.GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onDoubleTap(MotionEvent e) {
+                SharedPreferences prefs = Settings.get(getContext());
+                if (PhotoPositionView.this.draft) {
+                    PhotoPositionView.this.zoom = 1.0f;
+                    PhotoPositionView.this.anchorX = 0.5f;
+                    PhotoPositionView.this.anchorY = 0.5f;
+                } else {
+                    prefs.edit().putFloat("photoZoom", 1.0f).putFloat("photoAnchorX", 0.5f).putFloat("photoAnchorY", 0.5f).apply();
+                }
+                invalidate();
+                if (PhotoPositionView.this.zoomListener != null) {
+                    PhotoPositionView.this.zoomListener.run();
+                }
+                return true;
+            }
+        });
         this.scaler = new android.view.ScaleGestureDetector(context, new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public boolean onScale(android.view.ScaleGestureDetector detector) {
@@ -136,6 +156,7 @@ public final class PhotoPositionView extends View {
         if (this.photo == null || this.photo.isRecycled()) {
             return false;
         }
+        this.taps.onTouchEvent(motionEvent);
         this.scaler.onTouchEvent(motionEvent);
         if (motionEvent.getPointerCount() > 1 || this.scaler.isInProgress()) {
             // Pinching: no dragging until a single finger moves again from a fresh point.

@@ -231,6 +231,16 @@ public class RenderPreviewTest {
         System.out.println("zoom after pinch " + v.zoom() + " listener calls " + calls[0]);
         org.junit.Assert.assertTrue("zoom " + v.zoom(), v.zoom() > 1.5f);
         org.junit.Assert.assertTrue(calls[0] > 0);
+        long u = t + 2000;
+        for (int tap = 0; tap < 2; tap++) {
+            long d = u + tap * 120;
+            v.onTouchEvent(android.view.MotionEvent.obtain(d, d, android.view.MotionEvent.ACTION_DOWN, 200, 400, 0));
+            v.onTouchEvent(android.view.MotionEvent.obtain(d, d + 40, android.view.MotionEvent.ACTION_UP, 200, 400, 0));
+            ShadowLooper.idleMainLooper();
+        }
+        System.out.println("zoom after double tap " + v.zoom() + " anchor " + v.anchorX() + "," + v.anchorY());
+        org.junit.Assert.assertEquals(1.0f, v.zoom(), 0.001f);
+        org.junit.Assert.assertEquals(0.5f, v.anchorX(), 0.001f);
     }
 
     @Test

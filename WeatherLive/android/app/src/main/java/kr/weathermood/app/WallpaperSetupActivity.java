@@ -42,7 +42,6 @@ public final class WallpaperSetupActivity extends Activity {
     private boolean importing;
     private PhotoPositionView photo;
     private TextView status;
-    private SeekBar zoom;
 
     static Intent previewIntent(Context context) {
         return new Intent("android.service.wallpaper.CHANGE_LIVE_WALLPAPER").putExtra("android.service.wallpaper.extra.LIVE_WALLPAPER_COMPONENT", new ComponentName(context, (Class<?>) MoodWallpaperService.class));
@@ -118,24 +117,8 @@ public final class WallpaperSetupActivity extends Activity {
         });
         this.status = new TextView(this);
         this.status.setTextColor(-1);
-        this.status.setText("사진을 고르고 아래 미리보기에서 끌어서 위치를, 두 손가락으로 확대를 조절하세요. ‘사진·구도 적용’을 누르기 전에는 실제 배경이 바뀌지 않습니다.");
+        this.status.setText("사진을 고르고 아래 미리보기에서 한 손가락으로 끌어 위치를, 두 손가락으로 벌려 확대를 조절하세요. 두 번 톡 누르면 원래 크기·가운데로 돌아가요. ‘사진·구도 적용’을 누르기 전에는 실제 배경이 바뀌지 않습니다.");
         linearLayout.addView(this.status);
-        LinearLayout linearLayout2 = new LinearLayout(this);
-        linearLayout2.setOrientation(1);
-        linearLayout.addView(linearLayout2);
-        button("사진 위치 가운데로", linearLayout2).setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.WallpaperSetupActivity$$ExternalSyntheticLambda9
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                WallpaperSetupActivity.this.m40lambda$4$krweathermoodappWallpaperSetupActivity(view);
-            }
-        });
-        TextView textView2 = new TextView(this);
-        textView2.setText("사진 확대 · 1~3배 · 미리보기를 두 손가락으로 벌려도 돼요");
-        textView2.setTextColor(-1);
-        linearLayout2.addView(textView2);
-        this.zoom = new SeekBar(this);
-        this.zoom.setMax(200);
-        linearLayout2.addView(this.zoom);
         FrameLayout frameLayout = new FrameLayout(this) { // from class: kr.weathermood.app.WallpaperSetupActivity.1
             private final Rect screen = new Rect();
 
@@ -166,29 +149,6 @@ public final class WallpaperSetupActivity extends Activity {
         SharedPreferences sharedPreferences = Settings.get(this);
         this.photo.useDraft(bundle == null ? sharedPreferences.getFloat("photoAnchorX", 0.5f) : bundle.getFloat("x", 0.5f), bundle == null ? sharedPreferences.getFloat("photoAnchorY", 0.5f) : bundle.getFloat("y", 0.5f), bundle == null ? sharedPreferences.getFloat("photoZoom", 1.0f) : bundle.getFloat("zoom", 1.0f));
         loadPhoto();
-        this.zoom.setProgress(Math.round((this.photo.zoom() - 1.0f) * 100.0f));
-        this.photo.setZoomListener(new Runnable() {
-            @Override
-            public void run() {
-                WallpaperSetupActivity.this.zoom.setProgress(Math.round((WallpaperSetupActivity.this.photo.zoom() - 1.0f) * 100.0f));
-            }
-        });
-        this.zoom.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { // from class: kr.weathermood.app.WallpaperSetupActivity.2
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
-            public void onProgressChanged(SeekBar seekBar, int i, boolean z) {
-                if (z) {
-                    WallpaperSetupActivity.this.photo.setZoom((i / 100.0f) + 1.0f);
-                }
-            }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
-
-            @Override // android.widget.SeekBar.OnSeekBarChangeListener
-            public void onStopTrackingTouch(SeekBar seekBar) {
-            }
-        });
         if (bundle != null || !getIntent().getBooleanExtra("choosePhoto", false)) {
             return;
         }
@@ -345,7 +305,6 @@ public final class WallpaperSetupActivity extends Activity {
         }
         if (z) {
             this.photo.useDraft(0.5f, 0.5f, 1.0f);
-            this.zoom.setProgress(0);
             loadPhoto();
             textView = this.status;
             str = "사진을 움직이거나 확대하고 ‘사진·구도 적용’을 누르세요.";
