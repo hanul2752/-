@@ -41,9 +41,13 @@ public final class WidgetListService extends RemoteViewsService {
             today = LocalDate.now(KmaLogic.KST);
             JSONObject forecast = ForecastRepository.load(context);
             if (days) {
-                dayRows = WidgetRows.dayRows(WeeklyDays.build(forecast, WeeklyRepository.load(context), today));
+                // Days: one row of seven, no scrolling.
+                List<WeeklyDays.Day[]> all = WidgetRows.dayRows(WeeklyDays.build(forecast, WeeklyRepository.load(context), today));
+                dayRows = new ArrayList<>(all.subList(0, Math.min(1, all.size())));
             } else {
-                hourRows = WidgetRows.hourRows(forecast, nowStamp);
+                // Hours: the first seven and one more row below.
+                List<JSONObject[]> all = WidgetRows.hourRows(forecast, nowStamp);
+                hourRows = new ArrayList<>(all.subList(0, Math.min(2, all.size())));
             }
         }
 

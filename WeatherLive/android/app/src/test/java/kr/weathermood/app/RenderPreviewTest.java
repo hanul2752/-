@@ -316,11 +316,11 @@ public class RenderPreviewTest {
         Application app = seed("rain");
         Settings.get(app).edit().putBoolean("wallpaperEnabled", true).putInt("widgetOpacity", Integer.parseInt(System.getenv().getOrDefault("OPACITY", "60"))).apply();
         WidgetRenderer r = new WidgetRenderer(app);
-        int[] kinds = {WidgetProvider.CLOCK_NOW, WidgetProvider.HOURS, WidgetProvider.DAYS, WidgetProvider.CLOCK_HOURS, WidgetProvider.CLOCK_DAYS, WidgetProvider.CLOCK_BOTH};
-        String[] names = {"w_clock_now", "w_hours", "w_days", "w_clock_hours", "w_clock_days", "w_clock_both"};
+        int[] kinds = {WidgetProvider.CLOCK_NOW, WidgetProvider.HOURS, WidgetProvider.DAYS, WidgetProvider.CLOCK_HOURS, WidgetProvider.CLOCK_DAYS};
+        String[] names = {"w_clock_now", "w_hours", "w_days", "w_clock_hours", "w_clock_days"};
         for (int i = 0; i < kinds.length; i++) {
             boolean tall = kinds[i] == WidgetProvider.CLOCK_HOURS || kinds[i] == WidgetProvider.CLOCK_DAYS;
-            Bitmap b = widgetImage(app, r, kinds[i], 360, kinds[i] == WidgetProvider.CLOCK_BOTH ? 290 : tall ? 200 : 110, 0xFF3A5A70, false);
+            Bitmap b = widgetImage(app, r, kinds[i], 360, tall ? 200 : 110, 0xFF3A5A70, false);
             save(b, names[i] + ".png");
         }
     }
@@ -344,7 +344,7 @@ public class RenderPreviewTest {
         WidgetRenderer r = new WidgetRenderer(app);
         Object[][] list = {{WidgetProvider.SMALL, "small", 180, 90}, {WidgetProvider.HOURS, "hours", 340, 105}, {WidgetProvider.DAYS, "days", 340, 105},
                 {WidgetProvider.CLOCK_NOW, "clock_now", 340, 105}, {WidgetProvider.CLOCK_HOURS, "clock_hours", 340, 200},
-                {WidgetProvider.CLOCK_DAYS, "clock_days", 340, 200}, {WidgetProvider.CLOCK_BOTH, "clock_both", 340, 290}};
+                {WidgetProvider.CLOCK_DAYS, "clock_days", 340, 200}};
         for (Object[] o : list) {
             Bitmap b = widgetImage(app, r, (Integer) o[0], (Integer) o[2], (Integer) o[3], 0x00000000, true);
             Bitmap small = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * 0.62f), Math.round(b.getHeight() * 0.62f), true);
@@ -386,8 +386,8 @@ public class RenderPreviewTest {
         host.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
         host.layout(0, 0, w, h);
         host.draw(c);
-        for (int li = 0; li < 2; li++) {
-            View list = host.findViewById(li == 0 ? R.id.widget_list : R.id.widget_list2);
+        for (int li = 0; li < 1; li++) {
+            View list = host.findViewById(R.id.widget_list);
             if (list == null) {
                 continue;
             }

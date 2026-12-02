@@ -25,11 +25,11 @@ import java.util.Locale;
  * six hours or six days that scroll up and down.
  */
 public abstract class WidgetProvider extends AppWidgetProvider {
-    static final int SMALL = 0, HOURS = 1, CLOCK_HOURS = 2, CLOCK_NOW = 3, DAYS = 4, CLOCK_DAYS = 5, CLOCK_BOTH = 6;
+    static final int SMALL = 0, HOURS = 1, CLOCK_HOURS = 2, CLOCK_NOW = 3, DAYS = 4, CLOCK_DAYS = 5;
     private static final Handler HANDLER = new Handler(Looper.getMainLooper());
     private static final Runnable[] PENDING = new Runnable[1];
-    private static final Class<?>[] CLASSES = {Small.class, Medium.class, Large.class, ClockNow.class, Days.class, ClockDays.class, ClockBoth.class};
-    private static final int[] KINDS = {SMALL, HOURS, CLOCK_HOURS, CLOCK_NOW, DAYS, CLOCK_DAYS, CLOCK_BOTH};
+    private static final Class<?>[] CLASSES = {Small.class, Medium.class, Large.class, ClockNow.class, Days.class, ClockDays.class};
+    private static final int[] KINDS = {SMALL, HOURS, CLOCK_HOURS, CLOCK_NOW, DAYS, CLOCK_DAYS};
 
     abstract int kind();
 
@@ -78,14 +78,6 @@ public abstract class WidgetProvider extends AppWidgetProvider {
         @Override
         int kind() {
             return CLOCK_DAYS;
-        }
-    }
-
-    /** 4×3 시계+시간별+주간: two rows that scroll on their own. */
-    public static final class ClockBoth extends WidgetProvider {
-        @Override
-        int kind() {
-            return CLOCK_BOTH;
         }
     }
 
@@ -174,11 +166,11 @@ public abstract class WidgetProvider extends AppWidgetProvider {
                 float density = app.getResources().getDisplayMetrics().density;
                 for (int id : ids) {
                     Bundle o = m.getAppWidgetOptions(id);
-                    boolean tall = kind == CLOCK_HOURS || kind == CLOCK_DAYS || kind == CLOCK_BOTH;
+                    boolean tall = kind == CLOCK_HOURS || kind == CLOCK_DAYS;
                     int wDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0);
                     int hDp = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
                     wDp = wDp > 0 ? wDp : kind == SMALL ? 150 : 320;
-                    hDp = hDp > 0 ? hDp : kind == CLOCK_BOTH ? 260 : tall ? 170 : 90;
+                    hDp = hDp > 0 ? hDp : tall ? 170 : 90;
                     int w = Math.round(wDp * density);
                     int h = Math.round(hDp * density);
                     // Keep the image within the widget memory limit.
@@ -189,9 +181,6 @@ public abstract class WidgetProvider extends AppWidgetProvider {
                     m.updateAppWidget(id, views);
                     if (kind != SMALL && kind != CLOCK_NOW) {
                         m.notifyAppWidgetViewDataChanged(id, R.id.widget_list);
-                    }
-                    if (kind == CLOCK_BOTH) {
-                        m.notifyAppWidgetViewDataChanged(id, R.id.widget_list2);
                     }
                 }
             } catch (RuntimeException e) {
@@ -216,12 +205,12 @@ public abstract class WidgetProvider extends AppWidgetProvider {
             return views;
         }
         int layout = kind == CLOCK_NOW ? R.layout.widget_clock_now : kind == HOURS || kind == DAYS ? R.layout.widget_rows
-                : kind == CLOCK_BOTH ? R.layout.widget_clock_both : R.layout.widget_clock_rows;
+                : R.layout.widget_clock_rows;
         RemoteViews views = new RemoteViews(app.getPackageName(), layout);
         views.setImageViewBitmap(R.id.widget_bg, renderer.renderBackground(w, h));
         views.setOnClickPendingIntent(R.id.widget_root, openPi);
         WidgetRenderer.Data x = renderer.data();
-        if (kind == CLOCK_NOW || kind == CLOCK_HOURS || kind == CLOCK_DAYS || kind == CLOCK_BOTH) {
+        if (kind == CLOCK_NOW || kind == CLOCK_HOURS || kind == CLOCK_DAYS) {
             fillNow(app, views, x);
             views.setOnClickPendingIntent(R.id.now_block, openPi);
             Class<?> cls = CLASSES[0];
@@ -240,13 +229,10 @@ public abstract class WidgetProvider extends AppWidgetProvider {
         if (kind != CLOCK_NOW) {
             boolean days = kind == DAYS || kind == CLOCK_DAYS;
             list(app, views, R.id.widget_list, days, id, open);
-            if (kind == CLOCK_BOTH) {
-                list(app, views, R.id.widget_list2, true, id, open);
-            }
         }
         if (kind == HOURS || kind == DAYS) {
             String at = x.at > 0 ? Instant.ofEpochMilli(x.at).atZone(KmaLogic.KST).format(DateTimeFormatter.ofPattern("HH:mm")) + " 갱신" : "";
-            views.setTextViewText(R.id.widget_footer, x.place + (at.isEmpty() ? "" : " · " + at) + " · 위아래로 넘겨 보기");
+            views.setTextViewText(R.id.widget_footer, x.place + (at.isEmpty() ? "" : " · " + at) + (kind == HOURS ? " · 위아래로 넘겨 보기" : ""));
         }
         return views;
     }

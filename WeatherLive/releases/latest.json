@@ -1,7 +1,7 @@
 {
-  "versionCode": 120,
-  "versionName": "1.1.9",
-  "apk": "WeatherLive-1.1.9.apk",
-  "sha256": "88cb562de5c69d68962d13afe01c03453ebc7915571b7307059c4e454dbcae2d",
-  "notes": "위젯 새로고침 버튼을 왼쪽 위로 옮기고 크게"
+  "versionCode": 121,
+  "versionName": "1.2.0",
+  "apk": "WeatherLive-1.2.0.apk",
+  "sha256": "1ec7743a13f68acd5cd90b9a86a238753ff6d7df8b908f86f0ce20b5dfbc0442",
+  "notes": "위젯 정리: 시간별은 다음 7시간까지만 넘기기, 주간은 7일 고정, 4×3 위젯 삭제"
 }
