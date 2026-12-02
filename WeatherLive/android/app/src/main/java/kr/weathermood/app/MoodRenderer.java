@@ -375,7 +375,6 @@ final class MoodRenderer {
 
     void close() {
         this.billowCloud.close();
-        this.stormLight.clouds.close();
         this.rainGlass.close();
         if (this.petalAtlas != null) {
             this.petalAtlas.recycle();
@@ -622,6 +621,7 @@ final class MoodRenderer {
                     // Fewer drops on the glass than before: a few clear drops read as more real than many.
                     glassRain(canvas, -f, EffectDensity.glass(Math.round(effectValue * 0.5f)));
                 }
+                this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
                 break;
             default:
                 // The wrap area is larger than the screen; more pieces keep the same density on screen.

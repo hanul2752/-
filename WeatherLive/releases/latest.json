@@ -1,7 +1,7 @@
 {
-  "versionCode": 128,
-  "versionName": "1.2.7",
-  "apk": "WeatherLive-1.2.7.apk",
-  "sha256": "e937aee2e4cb36eb7576c3974d52bc75cd516b136f00db056e67168f123dfb02",
-  "notes": "흐림·천둥번개: 예전 구름 영상으로 되돌리고 끊김·튐·아래 경계·흰 테두리 개선, 번개 칠 때 화면 번쩍 / 맑음: 렌즈 플레어 모양 추가"
+  "versionCode": 129,
+  "versionName": "1.2.8",
+  "apk": "WeatherLive-1.2.8.apk",
+  "sha256": "69819ff69cf506abc1ce0f4f385980d4d1e2fdae5dcb3e96bcc6f28e1d0c6775",
+  "notes": "흐림: 새 구름 영상(화면 위 60%, 아래로 자연스럽게) / 천둥번개: 같은 구름을 어두운 남색으로, 번개·섬광·구름 빛 / 앱 용량 감소"
 }

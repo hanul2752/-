@@ -25,8 +25,6 @@ final class StormLight {
     private static boolean tintStorm;
 
     /** Dims and cools the photo; storms are darker (deep navy) at the top. Shadows drift slowly. */
-    final CloudLayer clouds = new CloudLayer();
-
     void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
@@ -59,11 +57,21 @@ final class StormLight {
         paint.setShader(null);
     }
 
-    /** The cloud clips (sky video sheets in the assets). */
-    private final ClipPlayer stormClip = new ClipPlayer("thunder/%03d.webp", 66, 10, 30f, 1, 700, 3980,
-            (sheet, tile, out) -> out.set(0, tile * 398 + 3, 700, tile * 398 + 396));
-    private final ClipPlayer greyClip = new ClipPlayer("overcast/%03d.webp", 64, 12, 24f, 3, 1740, 1168,
-            (sheet, tile, out) -> out.set((tile % 3) * 580 + 2, (tile / 3) * 292 + 2, (tile % 3) * 580 + 578, (tile / 3) * 292 + 290));
+    /** Storm: the same sky clip, graded to a dark night navy; lightning is drawn on top. */
+    private final ClipPlayer stormClip = new ClipPlayer("sky/%03d.webp", 36, 4, 18f, 0, 1200, 1544,
+            (sheet, tile, out) -> out.set((tile % 2) * 600, (tile / 2) * 772, (tile % 2) * 600 + 600, (tile / 2) * 772 + 772));
+
+    {
+        stormClip.setGrade(new float[]{
+                0.30f, 0.02f, 0.00f, 0f, 2f,
+                0.00f, 0.36f, 0.02f, 0f, 6f,
+                0.00f, 0.04f, 0.62f, 0f, 26f,
+                0f, 0f, 0f, 1f, 0f});
+    }
+
+    /** Overcast: Pexels clip 31363708 (sky part only), 144 frames looping seamlessly, 4 per sheet. */
+    private final ClipPlayer greyClip = new ClipPlayer("sky/%03d.webp", 36, 4, 18f, 0, 1200, 1544,
+            (sheet, tile, out) -> out.set((tile % 2) * 600, (tile / 2) * 772, (tile % 2) * 600 + 600, (tile / 2) * 772 + 772));
     private final android.graphics.Rect crop = new android.graphics.Rect();
     private final android.graphics.RectF dest = new android.graphics.RectF();
 
@@ -74,30 +82,28 @@ final class StormLight {
      */
     void clip(android.content.res.AssetManager assets, Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (storm) {
-            float h = Math.min(height * 0.62f, 440f);
-            // Same framing as before: a centre crop that pans slowly sideways.
-            int w = Math.min(700, Math.max(372, Math.round(158400f / Math.min(h, 425.8f))));
-            int x0 = (700 - w) / 2;
-            int x = x0 + Math.round(Math.min(x0, (w - 372) / 4) * (float) Math.sin(t * 0.2856f));
-            crop.set(x, 0, x + w, 393);
+            float h = height * 0.62f;
             dest.set(0f, 0f, 400f, h);
-            if (stormClip.draw(assets, canvas, t, dest, 0.38f, crop, f)) {
-                float flash = stormClip.flash() * f;
-                if (flash > 0.002f) {
-                    paint.setShader(null);
-                    paint.setStyle(Paint.Style.FILL);
-                    paint.setColor(0xFFB4C4FF);
-                    paint.setAlpha(clamp255(0.32f * flash));
-                    canvas.drawRect(0f, 0f, 400f, height, paint);
-                }
-            }
+            skyCrop(h);
+            stormClip.draw(assets, canvas, t, dest, 0.5f, crop, f);
         } else {
-            float h = Math.min(360f, height * 0.6f);
-            float w = 2f * h;
-            dest.set((400f - w) / 2f, 0f, (400f + w) / 2f, h);
-            greyClip.setTone(0.82f);
-            greyClip.draw(assets, canvas, t, dest, 0.4f, null, f);
+            // Top 60% of the screen, fading into the photo over its lower half.
+            float h = height * 0.6f;
+            dest.set(0f, 0f, 400f, h);
+            skyCrop(h);
+            greyClip.draw(assets, canvas, t, dest, 0.5f, crop, f);
         }
+    }
+
+    /** Fills the width with the 600x772 frame, keeping its proportions (crops height or width). */
+    private void skyCrop(float h) {
+        int sw = 600;
+        int sh = Math.round(600f * h / 400f);
+        if (sh > 772) {
+            sh = 772;
+            sw = Math.round(772f * 400f / h);
+        }
+        crop.set((600 - sw) / 2, 0, (600 - sw) / 2 + sw, sh);
     }
 
     /** One lightning event: a bolt (or a flash hidden in the clouds) that flickers and fades. */
@@ -173,17 +179,19 @@ final class StormLight {
     }
 
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
-        // The cloud the bolt leaves from lights up from inside.
-        float r = bolt.near ? 270f : bolt.hidden ? 200f : 130f;
-        clouds.drawLit(canvas, height, t, bolt.topX, bolt.topY, r, Math.min(1f, (bolt.near ? 1.6f : bolt.hidden ? 1.2f : 0.8f) * b));
+        // The cloud the bolt leaves from lights up from inside: a lavender glow
+        // added onto the clouds keeps their texture visible through the light.
+        float r = bolt.near ? 260f : bolt.hidden ? 200f : 130f;
         canvas.save();
         canvas.translate(bolt.topX, bolt.topY);
-        canvas.scale(r, r * 0.55f);
+        canvas.scale(r, r * 0.6f);
         paint.setStyle(Paint.Style.FILL);
         paint.setShader(CLOUD_GLOW);
         paint.setColor(0xFFFFFFFF);
-        paint.setAlpha(clamp255((bolt.near ? 0.8f : bolt.hidden ? 0.6f : 0.4f) * b));
+        paint.setXfermode(SCREEN);
+        paint.setAlpha(clamp255(Math.min(1f, (bolt.near ? 1.0f : bolt.hidden ? 0.8f : 0.5f) * b)));
         canvas.drawCircle(0f, 0f, 1f, paint);
+        paint.setXfermode(null);
         canvas.restore();
         // A sharp burst of light where the channel leaves the cloud.
         if (!bolt.hidden) {
@@ -228,6 +236,7 @@ final class StormLight {
     }
 
     private final Path scratch = new Path();
+    private static final android.graphics.Xfermode SCREEN = new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN);
     private static final Shader BURST = new RadialGradient(0f, 0f, 1f,
             new int[]{0xFFFFFFFF, 0xF0F4F2FF, 0x80D8CCFF, 0x00D8CCFF}, new float[]{0f, 0.18f, 0.45f, 1f}, Shader.TileMode.CLAMP);
     private static final Shader CLOUD_GLOW = new RadialGradient(0f, 0f, 1f,

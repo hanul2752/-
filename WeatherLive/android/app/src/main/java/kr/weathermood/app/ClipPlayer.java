@@ -116,6 +116,17 @@ final class ClipPlayer {
                 0f, 0f, 0f, 1.3f, -76f}));
     }
 
+    /** Colour grading for the whole clip (4x5 colour matrix; alpha row is kept as the fringe trim). */
+    void setGrade(float[] m) {
+        float[] g = m.clone();
+        g[15] = 0f;
+        g[16] = 0f;
+        g[17] = 0f;
+        g[18] = 1.3f;
+        g[19] = -76f;
+        paint.setColorFilter(new ColorMatrixColorFilter(g));
+    }
+
     boolean unavailable() {
         return unavailable;
     }
@@ -143,7 +154,7 @@ final class ClipPlayer {
             if (current == null && arrived.index == 0) {
                 current = arrived;
                 ready = null;
-            } else if (current != null && current.index == sheets - 1 && arrived.index == loopSheet - 1 && partner == null) {
+            } else if (loopSheet > 0 && current != null && current.index == sheets - 1 && arrived.index == loopSheet - 1 && partner == null) {
                 partner = arrived;
                 ready = null;
             }
@@ -180,7 +191,7 @@ final class ClipPlayer {
             }
         }
         // Keep the following sheet coming: on the last sheet, first the blend partner.
-        if (current.index == sheets - 1 && partner == null) {
+        if (current.index == sheets - 1 && partner == null && loopSheet > 0) {
             request(assets, loopSheet - 1);
         } else {
             request(assets, current.index == sheets - 1 ? loopSheet : next(current.index));
@@ -202,12 +213,13 @@ final class ClipPlayer {
             fadeShader = new LinearGradient(0f, start, 0f, dest.bottom, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
             fade.setShader(fadeShader);
         }
-        int save = canvas.saveLayer(dest.left, dest.top, dest.right, dest.bottom, null);
+        int save = canvas.saveLayer(dest.left - 1f, dest.top - 1f, dest.right + 1f, dest.bottom + 1f, null);
         drawTile(canvas, current.bitmap, tile, dest, crop, alpha * (1f - blend));
         if (blend > 0f) {
             drawTile(canvas, partner.bitmap, tile, dest, crop, alpha * blend);
         }
-        canvas.drawRect(dest, fade);
+        // A little past the edges so no partial pixel row escapes the fade.
+        canvas.drawRect(dest.left - 2f, dest.top - 2f, dest.right + 2f, dest.bottom + 2f, fade);
         canvas.restoreToCount(save);
         return true;
     }
