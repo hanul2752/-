@@ -177,14 +177,21 @@ public class RenderPreviewTest {
             r.settle();
             Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(b);
-            for (int i = 0; i <= 420; i++) {
+            String frames = "," + System.getenv().getOrDefault("FRAMES", "120,270,420") + ",";
+            int last = 0;
+            for (String fs : frames.split(",")) {
+                if (!fs.isEmpty()) {
+                    last = Math.max(last, Integer.parseInt(fs));
+                }
+            }
+            for (int i = 0; i <= last; i++) {
                 clock.addAndGet(33);
                 c.drawBitmap(bg, 0, 0, null);
                 r.draw(c, w, h, true);
                 if (i % 30 == 0) {
                     Thread.sleep(400); // let frame chunks load
                 }
-                if (i == 120 || i == 270 || i == 420) {
+                if (frames.contains("," + i + ",")) {
                     try (FileOutputStream f = new FileOutputStream(new File(System.getenv("EFFECTS_DIR"), e + "_" + i + ".png"))) {
                         b.compress(Bitmap.CompressFormat.PNG, 100, f);
                     }

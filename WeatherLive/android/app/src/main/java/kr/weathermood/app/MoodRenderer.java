@@ -67,7 +67,7 @@ final class MoodRenderer {
     private final Shader[] lensGhosts;
     private final Shader lensHalo;
     private final ParticleMotion.Sample motion;
-    private OvercastMotion overcast;
+    private final StormLight stormLight = new StormLight();
     private final Paint paint;
     private float particleVisibilityScale;
     private Bitmap petalAtlas;
@@ -243,16 +243,7 @@ final class MoodRenderer {
     }
 
     private void clouds(Canvas canvas, float f, int i) {
-        cloudBanks(canvas, f, i, false, 0.0f);
-    }
-
-    private void cloudBanks(Canvas canvas, float f, int i, boolean z, float f2) {
-        if (this.overcast == null) {
-            this.overcast = new OvercastMotion();
-        }
-        if (!this.overcast.draw(this.context.getAssets(), canvas, this.sceneHeight, this.t, f, z ? f2 : 0.0f)) {
-            drawCloudSprite(canvas, f, i, z, f2);
-        }
+        StormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, false);
     }
 
     int frameDelay(int i) {
@@ -616,11 +607,12 @@ final class MoodRenderer {
                 break;
             case "thunder":
                 LightningTiming.sample(this.t, this.strike);
-                cloudBanks(canvas, f, amount, true, -1.0f);
+                StormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, true);
                 rain(canvas, f, max * 2, min);
                 if (Float.isInfinite(this.retireCutoff)) {
                     glassRain(canvas, -f, EffectDensity.glass(effectValue));
                 }
+                this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.strike, f);
                 break;
             default:
                 botanicals(canvas, str, f, EffectDensity.botanicals(this.quality.amount(effectValue)), false);

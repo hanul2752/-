@@ -1,7 +1,7 @@
 {
-  "versionCode": 123,
-  "versionName": "1.2.2",
-  "apk": "WeatherLive-1.2.2.apk",
-  "sha256": "921120512b768a2526af5c6bbad123c83214183336a00b9ae71d8a5832c31847",
-  "notes": "효과를 바꿀 때 눈 결정 등 이전 효과가 2.5초 안에 사라지게, 맑음의 해 밝기를 낮춤"
+  "versionCode": 124,
+  "versionName": "1.2.3",
+  "apk": "WeatherLive-1.2.3.apk",
+  "sha256": "212a5c392341f98ae0b9ac69c85f1eefafc9f6cb9d47e7d6f47fc3957c6dac74",
+  "notes": "천둥번개·흐림: 구름 영상 대신 사진 빛 변화(어두워짐, 구름 그림자, 번쩍임과 번개 줄기)"
 }
