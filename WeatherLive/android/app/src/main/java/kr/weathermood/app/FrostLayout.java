@@ -1,31 +1,68 @@
 package kr.weathermood.app;
 
-/* loaded from: classes.dex */
-final class FrostLayout {
-    static final int MAX = 8;
-    int count;
-    final float[] x = new float[23];
-    final float[] y = new float[23];
-    final float[] width = new float[23];
-    final float[] depth = new float[23];
-    final float[] angle = new float[23];
-    final int[] tile = new int[23];
-    final boolean[] edge = new boolean[23];
+import java.util.Random;
 
-    void generate(long j, float f) {
-        int[] iArr = {677663406, 282609481, 1176642113, 353950860, 1339197587, 852945499, 127266078, 1397905623, 793363595, 1233716827, 113789982, 621302156, 1326075722, 621533629, 780722971, 214509391, 1124706832, 1342762801, 130507100, 1401298346, 788991837, 818343747, 361145606};
-        int[] iArr2 = {31147279, 29173296, 30244430, 26433901, 25497603, 25508189, 26816575, 27211899, 24164130, 22070118, 23115563, 22069401, 24169996, 25088421, 22732172, 24435319, 23122785, 22733739, 21406807, 20747468, 19704400, 19702398, 22453171};
-        this.count = 23;
-        float min = Math.min(1.0f, f / 620.0f);
-        for (int i = 0; i < this.count; i++) {
-            int i2 = iArr[i];
-            this.x[i] = (i2 & 127) * 4.0f;
-            this.y[i] = ((i2 >>> 7) & 127) * 0.01f * f;
-            this.width[i] = ((i2 >>> 14) & 255) * 1.1111112f * min;
-            this.angle[i] = ((i2 >>> 22) & 127) - 45;
-            int i3 = iArr2[i];
-            this.depth[i] = (i3 & 255) * 0.01f;
-            this.tile[i] = ((i3 >>> MAX) * 4) + (i2 >>> 29);
+/**
+ * Where the frost crystals sit on the glass. Real frost starts at the edges
+ * and corners of a window and creeps inward, so crystals are packed near the
+ * edges (largest and earliest there) and thin out, smaller and later, toward
+ * the middle, which stays clear.
+ */
+final class FrostLayout {
+    static final int MAX = 56;
+    int count;
+    final float[] x = new float[MAX];
+    final float[] y = new float[MAX];
+    final float[] width = new float[MAX];
+    /** Growth time before this crystal starts (0..5.1 scale of FrostTexture). */
+    final float[] depth = new float[MAX];
+    final float[] angle = new float[MAX];
+    /** type (bits 0-1) | growth duration / 0.0129 (bits 2-10) | alpha (bits 11+). */
+    final int[] tile = new int[MAX];
+    final boolean[] edge = new boolean[MAX];
+
+    void generate(long epoch, float height) {
+        Random r = new Random(epoch * 31L + 7L);
+        float scale = Math.min(1.0f, height / 620.0f);
+        count = MAX;
+        float perimeter = 2f * (400f + height);
+        for (int i = 0; i < count; i++) {
+            // Distance in from the nearest edge: mostly close to it.
+            float d = 4f + (float) Math.pow(r.nextFloat(), 1.9) * 120f;
+            float along;
+            if (r.nextFloat() < 0.35f) {
+                // Corners collect the most frost.
+                along = (r.nextInt(4) * 0.25f + (r.nextFloat() - 0.5f) * 0.08f) * perimeter;
+            } else {
+                along = r.nextFloat() * perimeter;
+            }
+            along = ((along % perimeter) + perimeter) % perimeter;
+            float px;
+            float py;
+            if (along < 400f) {
+                px = along;
+                py = d;
+            } else if (along < 400f + height) {
+                px = 400f - d;
+                py = along - 400f;
+            } else if (along < 800f + height) {
+                px = 800f + height - along;
+                py = height - d;
+            } else {
+                px = d;
+                py = perimeter - along;
+            }
+            x[i] = px;
+            y[i] = py;
+            float inward = d / 124f;
+            width[i] = (22f + (1f - inward) * 46f * (0.55f + 0.45f * r.nextFloat())) * (0.8f + 0.2f * scale);
+            angle[i] = r.nextFloat() * 90f - 45f;
+            depth[i] = inward * 2.3f + r.nextFloat() * 0.5f;
+            int type = r.nextInt(3);
+            int duration = Math.round((1.5f + r.nextFloat() * 1.1f) / 0.0129f);
+            int alpha = 170 + r.nextInt(70);
+            tile[i] = (alpha << 11) | (duration << 2) | type;
+            edge[i] = d < 30f;
         }
     }
 

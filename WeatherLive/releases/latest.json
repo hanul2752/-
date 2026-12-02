@@ -1,7 +1,7 @@
 {
-  "versionCode": 124,
-  "versionName": "1.2.3",
-  "apk": "WeatherLive-1.2.3.apk",
-  "sha256": "212a5c392341f98ae0b9ac69c85f1eefafc9f6cb9d47e7d6f47fc3957c6dac74",
-  "notes": "천둥번개·흐림: 구름 영상 대신 사진 빛 변화(어두워짐, 구름 그림자, 번쩍임과 번개 줄기)"
+  "versionCode": 125,
+  "versionName": "1.2.4",
+  "apk": "WeatherLive-1.2.4.apk",
+  "sha256": "03be85e9f7b296e6d9c52d9cd23ce07653eec9063b3ce65c10de8a213d45fd75",
+  "notes": "천둥번개: 남색 폭풍 분위기, 멀고 가까운 번개와 구름 빛, 서리꽃: 가장자리부터 하얗게, 함박눈: 솜뭉치 모양과 원근감"
 }

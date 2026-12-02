@@ -19,27 +19,16 @@ final class StormLight {
     /** Soft dark blob; drawn scaled as a drifting cloud shadow. */
     private static final Shader SHADOW = new RadialGradient(0f, 0f, 1f,
             new int[]{0xFF101826, 0xA0101826, 0x00101826}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP);
-    private static final Shader FLASH_GLOW = new RadialGradient(0f, 0f, 1f,
-            new int[]{0xFFEFF3FF, 0x80C9D6FF, 0x00C9D6FF}, new float[]{0f, 0.35f, 1f}, Shader.TileMode.CLAMP);
 
     private static Shader tint;
     private static float tintHeight = -1f;
     private static boolean tintStorm;
 
-    private final Path bolt = new Path();
-    private final Path branches = new Path();
-    private int boltId = -1;
-    private float boltHeight = -1f;
-    private float topX;
-    /** Main channel points, for drawing it growing from the top. */
-    private final float[] px = new float[65];
-    private final float[] py = new float[65];
-
-    /** Dims and cools the photo; storms are darker at the top. Shadows drift slowly. */
+    /** Dims and cools the photo; storms are darker (deep navy) at the top. Shadows drift slowly. */
     static void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
-                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xC00B1322, 0x8A121B2A, 0x70161E2A}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
+                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xD8060E26, 0xB00A1530, 0x9A0B1428}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
                     : new LinearGradient(0f, 0f, 0f, height, new int[]{0x5A2A3442, 0x3A303842, 0x2A30363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             tintHeight = height;
             tintStorm = storm;
@@ -50,8 +39,7 @@ final class StormLight {
         paint.setShader(tint);
         canvas.drawRect(0f, 0f, 400f, height, paint);
         // Cloud shadows: a few very large soft patches crossing the screen.
-        int n = 5;
-        for (int i = 0; i < n; i++) {
+        for (int i = 0; i < 5; i++) {
             float r = 170f + 120f * hash(i, 1);
             float speed = (storm ? 9f : 5f) + 5f * hash(i, 2);
             float span = 400f + 2f * r;
@@ -69,57 +57,123 @@ final class StormLight {
         paint.setShader(null);
     }
 
-    /** Flash and bolt for the current strike, if any. */
-    void lightning(Canvas canvas, Paint paint, float height, LightningTiming.Sample s, float f) {
-        if (s.strike < 0 || f <= 0.001f) {
+    /** One lightning event: a bolt (or a flash hidden in the clouds) that flickers and fades. */
+    private static final class Bolt {
+        final Path main = new Path();
+        final Path forks = new Path();
+        final float[] px = new float[65];
+        final float[] py = new float[65];
+        int id = Integer.MIN_VALUE;
+        float height = -1f;
+        float topX;
+        float topY;
+        boolean near;
+        boolean hidden;
+    }
+
+    /** Seconds between possible strikes on each of the two independent channels. */
+    private static final float SLOT = 2.3f;
+    /** How long one strike lasts, flicker included. */
+    private static final float LIFE = 1.1f;
+
+    private final Bolt[] bolts = {new Bolt(), new Bolt()};
+
+    /**
+     * Stormy-night lightning: distant small bolts low in the sky, near large
+     * bolts from the top that light up the cloud they come from, flashes inside
+     * the clouds, and now and then a flash over the whole sky. Two channels
+     * run out of step, so strikes sometimes overlap.
+     */
+    void lightning(Canvas canvas, Paint paint, float height, float t, float f) {
+        if (f <= 0.001f) {
             return;
         }
-        int id = s.burst * 3 + s.strike;
-        // Real return strokes flicker a few times.
-        float flicker = 0.78f + 0.22f * (float) Math.cos(s.age * 47f);
-        float b = Math.min(1f, s.brightness * flicker) * f;
-        // Every third strike stays inside the clouds: only the sky lights up.
-        boolean visible = Math.floorMod(id * 7 + 3, 3) != 0;
-        if (id != boltId || height != boltHeight) {
-            build(id, height);
+        float sky = 0f;
+        for (int ch = 0; ch < 2; ch++) {
+            float local = t + ch * SLOT * 0.47f;
+            int slot = (int) Math.floor(local / SLOT);
+            float age = local - slot * SLOT - hash(slot, 40 + ch) * (SLOT - LIFE);
+            int id = slot * 2 + ch;
+            if (age < 0f || age > LIFE || hash(id, 41) < 0.3f) {
+                continue;
+            }
+            float b = envelope(age, id) * f;
+            if (b <= 0.002f) {
+                continue;
+            }
+            Bolt bolt = bolts[ch];
+            if (bolt.id != id || bolt.height != height) {
+                build(bolt, id, height);
+            }
+            sky = Math.max(sky, b * (bolt.near ? 0.38f : bolt.hidden ? 0.22f : 0.12f));
+            drawBolt(canvas, paint, bolt, b, Math.min(1f, age / 0.07f));
         }
-        paint.setStyle(Paint.Style.FILL);
-        paint.setShader(null);
-        paint.setColor(0xFFDDE6FF);
-        paint.setAlpha(clamp255((visible ? 0.42f : 0.30f) * b + 0.3f * s.cloudLight * f));
-        canvas.drawRect(0f, 0f, 400f, height, paint);
+        if (sky > 0.002f) {
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFFD9DEFF);
+            paint.setAlpha(clamp255(sky));
+            canvas.drawRect(0f, 0f, 400f, height, paint);
+        }
+    }
+
+    /** A quick rise, two or three return strokes, then a fade. */
+    private static float envelope(float age, int id) {
+        if (age < 0.05f) {
+            return age / 0.05f;
+        }
+        float strokes = 2f + Math.round(hash(id, 42) * 2f);
+        float decay = (float) Math.exp(-(age - 0.05f) * 3.2f);
+        float flicker = 0.55f + 0.45f * (float) Math.abs(Math.cos((age - 0.05f) * Math.PI * strokes / LIFE));
+        float tail = age > LIFE - 0.25f ? (LIFE - age) / 0.25f : 1f;
+        return decay * flicker * tail;
+    }
+
+    private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow) {
+        // The cloud the bolt leaves from glows violet-white.
         canvas.save();
-        canvas.translate(topX, height * 0.04f);
-        canvas.scale(320f, 300f);
-        paint.setShader(FLASH_GLOW);
+        canvas.translate(bolt.topX, bolt.topY);
+        float r = bolt.near ? 190f : bolt.hidden ? 150f : 95f;
+        canvas.scale(r, r * 0.55f);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setShader(CLOUD_GLOW);
         paint.setColor(0xFFFFFFFF);
-        paint.setAlpha(clamp255(0.75f * b));
+        paint.setAlpha(clamp255((bolt.near ? 0.85f : bolt.hidden ? 0.7f : 0.5f) * b));
         canvas.drawCircle(0f, 0f, 1f, paint);
         canvas.restore();
         paint.setShader(null);
-        if (!visible) {
+        if (bolt.hidden) {
             return;
         }
-        // The channel grows down quickly, then holds while it fades.
-        int shown = Math.max(1, Math.round(Math.min(1f, s.growth * 2.2f) * (px.length - 1)));
-        bolt.reset();
-        bolt.moveTo(px[0], py[0]);
-        for (int i = 1; i <= shown; i++) {
-            bolt.lineTo(px[i], py[i]);
+        Path path = bolt.main;
+        if (grow < 1f) {
+            int shown = Math.max(1, Math.round(grow * (bolt.px.length - 1)));
+            path = scratch;
+            path.reset();
+            path.moveTo(bolt.px[0], bolt.py[0]);
+            for (int i = 1; i <= shown; i++) {
+                path.lineTo(bolt.px[i], bolt.py[i]);
+            }
         }
+        float w = bolt.near ? 1f : 0.55f;
+        float a = bolt.near ? 1f : 0.7f;
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setStrokeCap(Paint.Cap.ROUND);
-        stroke(canvas, paint, bolt, 0xFF9DB2FF, 16f, 0.12f * b);
-        stroke(canvas, paint, bolt, 0xFFAFC2FF, 7f, 0.22f * b);
-        stroke(canvas, paint, bolt, 0xFFD6E0FF, 3.4f, 0.55f * b);
-        stroke(canvas, paint, bolt, 0xFFFFFFFF, 1.7f, Math.min(1f, 1.6f * b));
-        if (shown == px.length - 1) {
-            stroke(canvas, paint, branches, 0xFFC4D2FF, 2.2f, 0.22f * b);
-            stroke(canvas, paint, branches, 0xFFF4F7FF, 0.8f, 0.75f * b);
+        stroke(canvas, paint, path, 0xFF8C86FF, 14f * w, 0.10f * a * b);
+        stroke(canvas, paint, path, 0xFFB9B4FF, 5.5f * w, 0.28f * a * b);
+        stroke(canvas, paint, path, 0xFFE6E8FF, 2.4f * w, 0.7f * a * b);
+        stroke(canvas, paint, path, 0xFFFFFFFF, 1.1f * w, Math.min(1f, 1.5f * a * b));
+        if (grow >= 1f) {
+            stroke(canvas, paint, bolt.forks, 0xFFB9B4FF, 2.6f * w, 0.18f * a * b);
+            stroke(canvas, paint, bolt.forks, 0xFFF2F2FF, 0.75f * w, 0.8f * a * b);
         }
         paint.setStyle(Paint.Style.FILL);
     }
+
+    private final Path scratch = new Path();
+    private static final Shader CLOUD_GLOW = new RadialGradient(0f, 0f, 1f,
+            new int[]{0xFFF1E9FF, 0xB0C9B8F0, 0x40806FC0, 0x00806FC0}, new float[]{0f, 0.25f, 0.6f, 1f}, Shader.TileMode.CLAMP);
 
     private static void stroke(Canvas canvas, Paint paint, Path path, int color, float width, float alpha) {
         paint.setColor(color);
@@ -128,37 +182,61 @@ final class StormLight {
         canvas.drawPath(path, paint);
     }
 
-    /** A jagged cloud-to-ground channel with a few forks (midpoint displacement). */
-    private void build(int id, float height) {
-        boltId = id;
-        boltHeight = height;
+    /** A jagged channel (midpoint displacement) with forks that fork again. */
+    private static void build(Bolt bolt, int id, float height) {
+        bolt.id = id;
+        bolt.height = height;
         Random r = new Random(id * 92821L + 17L);
-        int n = px.length - 1;
-        topX = 60f + 280f * r.nextFloat();
-        float endX = topX + (r.nextFloat() - 0.5f) * 140f;
-        float endY = height * (0.42f + 0.4f * r.nextFloat());
-        px[0] = topX;
-        py[0] = -6f;
-        px[n] = endX;
-        py[n] = endY;
-        displace(px, py, 0, n, endY * 0.16f, r);
-        branches.reset();
-        int forks = 2 + r.nextInt(4);
-        float[] bx = new float[17];
-        float[] by = new float[17];
+        float kind = r.nextFloat();
+        bolt.near = kind < 0.4f;
+        bolt.hidden = !bolt.near && kind > 0.8f;
+        int n = bolt.px.length - 1;
+        float len;
+        if (bolt.near) {
+            bolt.topX = 50f + 300f * r.nextFloat();
+            bolt.topY = height * (0.02f + 0.08f * r.nextFloat());
+            len = height * (0.4f + 0.3f * r.nextFloat());
+        } else {
+            bolt.topX = 30f + 340f * r.nextFloat();
+            bolt.topY = height * (0.18f + 0.22f * r.nextFloat());
+            len = height * (0.1f + 0.14f * r.nextFloat());
+        }
+        bolt.px[0] = bolt.topX;
+        bolt.py[0] = bolt.topY;
+        bolt.px[n] = bolt.topX + (r.nextFloat() - 0.5f) * len * 0.35f;
+        bolt.py[n] = bolt.topY + len;
+        displace(bolt.px, bolt.py, 0, n, len * 0.12f, r);
+        bolt.main.reset();
+        bolt.main.moveTo(bolt.px[0], bolt.py[0]);
+        for (int i = 1; i <= n; i++) {
+            bolt.main.lineTo(bolt.px[i], bolt.py[i]);
+        }
+        bolt.forks.reset();
+        int forks = (bolt.near ? 5 : 2) + r.nextInt(bolt.near ? 5 : 2);
         for (int k = 0; k < forks; k++) {
-            int at = 8 + r.nextInt(n / 2);
-            float side = r.nextBoolean() ? 1f : -1f;
-            double ang = Math.toRadians(side * (22 + 38 * r.nextFloat()));
-            float len = 30f + 90f * r.nextFloat();
-            bx[0] = px[at];
-            by[0] = py[at];
-            bx[16] = bx[0] + (float) Math.sin(ang) * len;
-            by[16] = by[0] + (float) Math.cos(ang) * len;
-            displace(bx, by, 0, 16, len * 0.22f, r);
-            branches.moveTo(bx[0], by[0]);
-            for (int i = 1; i <= 16; i++) {
-                branches.lineTo(bx[i], by[i]);
+            int at = 4 + r.nextInt(n * 3 / 4);
+            fork(bolt.forks, bolt.px[at], bolt.py[at], len * (0.12f + 0.22f * r.nextFloat()), r, 1);
+        }
+    }
+
+    private static void fork(Path out, float x0, float y0, float len, Random r, int level) {
+        float[] x = new float[17];
+        float[] y = new float[17];
+        double ang = Math.toRadians((r.nextBoolean() ? 1 : -1) * (20 + 45 * r.nextFloat()));
+        x[0] = x0;
+        y[0] = y0;
+        x[16] = x0 + (float) Math.sin(ang) * len;
+        y[16] = y0 + (float) Math.cos(ang) * len;
+        displace(x, y, 0, 16, len * 0.2f, r);
+        out.moveTo(x[0], y[0]);
+        for (int i = 1; i <= 16; i++) {
+            out.lineTo(x[i], y[i]);
+        }
+        if (level > 0) {
+            int subs = r.nextInt(3);
+            for (int k = 0; k < subs; k++) {
+                int at = 3 + r.nextInt(10);
+                fork(out, x[at], y[at], len * (0.3f + 0.3f * r.nextFloat()), r, level - 1);
             }
         }
     }

@@ -172,7 +172,9 @@ public class RenderPreviewTest {
             Settings.get(app).edit().putBoolean("auto", false).putBoolean("random", false).putString("effect", e)
                     .putFloat("observedTemp", e.equals("frost") ? -6f : 5f).putLong("observedAt", System.currentTimeMillis()).apply();
             java.util.concurrent.atomic.AtomicLong clock = new java.util.concurrent.atomic.AtomicLong(1000);
-            MoodRenderer r = new MoodRenderer(app, clock::get, System::currentTimeMillis);
+            long wallBase = System.currentTimeMillis();
+            Settings.get(app).edit().putBoolean("frostCold", false).apply();
+            MoodRenderer r = new MoodRenderer(app, clock::get, () -> wallBase + clock.get());
             r.setRainBackground(bg, 0.5f, 0.5f, 1f);
             r.settle();
             Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);

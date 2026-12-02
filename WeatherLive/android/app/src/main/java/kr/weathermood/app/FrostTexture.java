@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
@@ -60,10 +62,48 @@ final class FrostTexture {
                 canvas.restore();
             }
         }
+        rim(canvas, f, f2 * Math.min(1.0f, f3 * 1.4f));
         return true;
     }
 
+    private final Paint rimPaint = new Paint(1);
+    private Shader rimTop;
+    private Shader rimSide;
+    private float rimHeight = -1.0f;
+
+    /** A thin frosted haze along the edges of the glass, thickest in the corners. */
+    private void rim(Canvas canvas, float height, float alpha) {
+        if (alpha <= 0.001f) {
+            return;
+        }
+        if (this.rimHeight != height) {
+            this.rimHeight = height;
+            this.rimTop = new LinearGradient(0.0f, 0.0f, 0.0f, 64.0f, new int[]{0x50EAF2FA, 0x00EAF2FA}, null, Shader.TileMode.CLAMP);
+            this.rimSide = new LinearGradient(0.0f, 0.0f, 56.0f, 0.0f, new int[]{0x50EAF2FA, 0x00EAF2FA}, null, Shader.TileMode.CLAMP);
+        }
+        this.rimPaint.setAlpha(Math.round(Math.min(1.0f, alpha) * 255.0f));
+        for (int k = 0; k < 2; k++) {
+            canvas.save();
+            if (k == 1) {
+                canvas.translate(400.0f, height);
+                canvas.rotate(180.0f);
+            }
+            this.rimPaint.setShader(this.rimTop);
+            canvas.drawRect(0.0f, 0.0f, 400.0f, 64.0f, this.rimPaint);
+            this.rimPaint.setShader(this.rimSide);
+            canvas.drawRect(0.0f, 0.0f, 56.0f, height, this.rimPaint);
+            canvas.restore();
+        }
+        this.rimPaint.setShader(null);
+    }
+
     FrostTexture() {
+        // Lift the crystals toward a bright icy white so they never read as grey stains.
+        this.ice.setColorFilter(new ColorMatrixColorFilter(new float[]{
+                0.5f, 0.0f, 0.0f, 0.0f, 124.0f,
+                0.0f, 0.5f, 0.0f, 0.0f, 128.0f,
+                0.0f, 0.0f, 0.5f, 0.0f, 134.0f,
+                0.0f, 0.0f, 0.0f, 1.0f, 0.0f}));
         this.mask.setAntiAlias(false);
         this.mask.setShader(this.reveal);
         this.mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));

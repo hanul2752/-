@@ -596,7 +596,7 @@ final class MoodRenderer {
                 // Frost is drawn by frost(); "none" draws nothing.
                 break;
             case "snow":
-                botanicals(canvas, "snow", f, max, false);
+                botanicals(canvas, "snow", f, Math.round(max * 1.6f), false);
                 windowFlakes(canvas, f, amount);
                 break;
             case "rain":
@@ -612,7 +612,7 @@ final class MoodRenderer {
                 if (Float.isInfinite(this.retireCutoff)) {
                     glassRain(canvas, -f, EffectDensity.glass(effectValue));
                 }
-                this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.strike, f);
+                this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
                 break;
             default:
                 botanicals(canvas, str, f, EffectDensity.botanicals(this.quality.amount(effectValue)), false);
@@ -704,9 +704,6 @@ final class MoodRenderer {
                 i3 = 1;
             } else {
                 canvas.save();
-                if (equals && this.motion.landed) {
-                    canvas.clipRect(0.0f, this.sceneHeight * 0.7f, 400.0f, this.sceneHeight);
-                }
                 canvas.translate(this.motion.x, this.motion.y);
                 canvas.rotate(this.motion.angle);
                 canvas.scale(this.particleVisibilityScale, this.particleVisibilityScale);
@@ -739,18 +736,36 @@ final class MoodRenderer {
                         }
                     }
                 } else {
-                    // 함박눈: near flakes (depth -> 1) are large, dense and crisp;
-                    // far flakes are small, faint and soft.
-                    int i7 = i6 % 5;
-                    float near = GroundPerspective.projected(this.motion.depth);
-                    float f5 = this.motion.size * (i7 == 0 ? 0.4f : 0.29f) * (0.55f + near * 1.5f);
-                    canvas.scale((this.motion.landed ? 1.25f : 1.0f) * f5, f5 * this.motion.scaleY);
-                    color(-1, Math.min(1.0f, f * 1.25f) * this.motion.fade * (0.3f + near * 0.7f) * (i7 == 0 ? 0.9f : 1.0f));
-                    this.paint.setShader(near > 0.55f ? this.snowSharp : this.snowSoft);
-                    canvas.drawCircle(0.0f, 0.0f, 1.0f, this.paint);
-                    this.paint.setShader(shader);
+                    // 함박눈: each flake is a soft, irregular clump of crystals.
+                    // Far flakes are small and faint; middle ones are crisp;
+                    // the nearest are large and out of focus (soft, see-through),
+                    // the way a camera or the eye sees snow right in front.
                     i2 = i5;
                     i3 = 1;
+                    if (!this.motion.landed) {
+                        float near = GroundPerspective.projected(this.motion.depth);
+                        boolean defocused = near > 0.82f;
+                        float base = this.motion.size * 0.5f * (0.45f + near * 1.7f) * (defocused ? 1.6f : 1.0f);
+                        float alpha = Math.min(1.0f, f * 1.25f) * this.motion.fade
+                                * (defocused ? 0.42f : 0.28f + near * 0.72f);
+                        canvas.scale(base, base * this.motion.scaleY);
+                        this.paint.setShader(defocused || near < 0.3f ? this.snowSoft : this.snowSharp);
+                        this.paint.setColor(-1);
+                        this.paint.setStyle(Paint.Style.FILL);
+                        // Three overlapping puffs make an uneven outline.
+                        for (int k = 0; k < 3; k++) {
+                            float ox = k == 0 ? 0.0f : (rnd(i6, 10 + k) - 0.5f) * 0.9f;
+                            float oy = k == 0 ? 0.0f : (rnd(i6, 13 + k) - 0.5f) * 0.9f;
+                            float rr = k == 0 ? 1.0f : 0.55f + rnd(i6, 16 + k) * 0.35f;
+                            this.paint.setAlpha(Math.max(0, Math.min(255, Math.round(alpha * (k == 0 ? 1.0f : 0.8f) * 255.0f))));
+                            canvas.save();
+                            canvas.translate(ox, oy);
+                            canvas.scale(rr, rr);
+                            canvas.drawCircle(0.0f, 0.0f, 1.0f, this.paint);
+                            canvas.restore();
+                        }
+                        this.paint.setShader(null);
+                    }
                 }
                 canvas.restore();
             }
@@ -786,7 +801,7 @@ final class MoodRenderer {
             int seed = k * 7919 + cycle * 104729;
             float x = 24.0f + rnd(seed, 41) * 352.0f;
             float y = 24.0f + rnd(seed, 42) * Math.max(40.0f, this.sceneHeight - 48.0f);
-            float size = 9.0f + rnd(seed, 43) * 9.0f;
+            float size = 5.5f + rnd(seed, 43) * 6.0f;
             float scale;
             float alpha;
             if (local < 0.18f) {
@@ -814,7 +829,7 @@ final class MoodRenderer {
             canvas.drawCircle(0.0f, 0.0f, 0.9f, this.paint);
             this.paint.setShader(null);
             // Six arms with side branches; arms get thinner as it melts.
-            color(-1, Math.min(1.0f, f * 1.2f) * alpha * 0.95f);
+            color(-1, Math.min(1.0f, f * 1.2f) * alpha * 0.8f);
             this.paint.setStyle(Paint.Style.STROKE);
             this.paint.setStrokeCap(Paint.Cap.ROUND);
             this.paint.setStrokeWidth(0.11f * (0.6f + 0.4f * scale));
