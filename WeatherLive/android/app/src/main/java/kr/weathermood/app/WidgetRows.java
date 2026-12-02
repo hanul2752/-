@@ -151,6 +151,7 @@ final class WidgetRows {
             sb.setSpan(new ForegroundColorSpan(COLD), 0, lo.length(), 0);
             sb.append(" ").append(Double.isNaN(d.max) ? "-" : Math.round(d.max) + "°");
             v.setTextViewText(TEMP[i], sb);
+            v.setTextViewTextSize(TEMP[i], android.util.TypedValue.COMPLEX_UNIT_SP, 14);
             int pop = Math.max(d.amPop, d.pmPop);
             v.setTextViewText(POP[i], pop >= 0 ? pop + "%" : "");
             v.setTextColor(POP[i], pop >= 30 ? RAIN : SOFT);

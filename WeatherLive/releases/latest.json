@@ -1,7 +1,7 @@
 {
-  "versionCode": 118,
-  "versionName": "1.1.7",
-  "apk": "WeatherLive-1.1.7.apk",
-  "sha256": "d84cf0076430a689dda8628efd7257c8d9831385b12e6c6550cbafa6b3cdc1a5",
-  "notes": "아침 우산 알림: 아침에 화면을 처음 켤 때 비 소식이 있으면 하루 한 번 알려줘요 (설정에서 켜기/끄기, 강수확률 기준)"
+  "versionCode": 119,
+  "versionName": "1.1.8",
+  "apk": "WeatherLive-1.1.8.apk",
+  "sha256": "fd14370584e8b261d8260e82a0c6b8c784667ed0db31f3a8923e809375e01187",
+  "notes": "위젯: 시간·날짜 글씨를 키우고 다음 줄이 잘려 보이지 않게, 지역명 옆 ↻ 새로고침 버튼 추가"
 }

@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row"
     android:layout_width="match_parent"
-    android:layout_height="88dp"
+    android:layout_height="112dp"
     android:orientation="horizontal"
     android:paddingStart="6dp"
     android:paddingEnd="6dp">
@@ -11,8 +11,9 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:gravity="center_horizontal|top"
+        android:orientation="vertical"
+        android:paddingTop="4dp">
 
         <TextView
             android:id="@+id/c0_label"
@@ -25,14 +26,14 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFC9D4DF"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <ImageView
             android:id="@+id/c0_icon"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
             android:contentDescription="@null" />
 
         <TextView
@@ -45,7 +46,7 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
-            android:textSize="15sp" />
+            android:textSize="17sp" />
 
         <TextView
             android:id="@+id/c0_pop"
@@ -57,15 +58,16 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:gravity="center_horizontal|top"
+        android:orientation="vertical"
+        android:paddingTop="4dp">
 
         <TextView
             android:id="@+id/c1_label"
@@ -78,14 +80,14 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFC9D4DF"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <ImageView
             android:id="@+id/c1_icon"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
             android:contentDescription="@null" />
 
         <TextView
@@ -98,7 +100,7 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
-            android:textSize="15sp" />
+            android:textSize="17sp" />
 
         <TextView
             android:id="@+id/c1_pop"
@@ -110,15 +112,16 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:gravity="center_horizontal|top"
+        android:orientation="vertical"
+        android:paddingTop="4dp">
 
         <TextView
             android:id="@+id/c2_label"
@@ -131,14 +134,14 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFC9D4DF"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <ImageView
             android:id="@+id/c2_icon"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
             android:contentDescription="@null" />
 
         <TextView
@@ -151,7 +154,7 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
-            android:textSize="15sp" />
+            android:textSize="17sp" />
 
         <TextView
             android:id="@+id/c2_pop"
@@ -163,15 +166,16 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:gravity="center_horizontal|top"
+        android:orientation="vertical"
+        android:paddingTop="4dp">
 
         <TextView
             android:id="@+id/c3_label"
@@ -184,14 +188,14 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFC9D4DF"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <ImageView
             android:id="@+id/c3_icon"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
             android:contentDescription="@null" />
 
         <TextView
@@ -204,7 +208,7 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
-            android:textSize="15sp" />
+            android:textSize="17sp" />
 
         <TextView
             android:id="@+id/c3_pop"
@@ -216,15 +220,16 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:gravity="center_horizontal|top"
+        android:orientation="vertical"
+        android:paddingTop="4dp">
 
         <TextView
             android:id="@+id/c4_label"
@@ -237,14 +242,14 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFC9D4DF"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <ImageView
             android:id="@+id/c4_icon"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
             android:contentDescription="@null" />
 
         <TextView
@@ -257,7 +262,7 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
-            android:textSize="15sp" />
+            android:textSize="17sp" />
 
         <TextView
             android:id="@+id/c4_pop"
@@ -269,15 +274,16 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:gravity="center_horizontal|top"
+        android:orientation="vertical"
+        android:paddingTop="4dp">
 
         <TextView
             android:id="@+id/c5_label"
@@ -290,14 +296,14 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFC9D4DF"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <ImageView
             android:id="@+id/c5_icon"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
             android:contentDescription="@null" />
 
         <TextView
@@ -310,7 +316,7 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
-            android:textSize="15sp" />
+            android:textSize="17sp" />
 
         <TextView
             android:id="@+id/c5_pop"
@@ -322,15 +328,16 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical">
+        android:gravity="center_horizontal|top"
+        android:orientation="vertical"
+        android:paddingTop="4dp">
 
         <TextView
             android:id="@+id/c6_label"
@@ -343,14 +350,14 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFC9D4DF"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <ImageView
             android:id="@+id/c6_icon"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="2dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="1dp"
+            android:layout_marginBottom="1dp"
             android:contentDescription="@null" />
 
         <TextView
@@ -363,7 +370,7 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FFEEF2F6"
-            android:textSize="15sp" />
+            android:textSize="17sp" />
 
         <TextView
             android:id="@+id/c6_pop"
@@ -375,6 +382,6 @@
             android:shadowDy="1"
             android:shadowRadius="3"
             android:textColor="#FF8EC3F5"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

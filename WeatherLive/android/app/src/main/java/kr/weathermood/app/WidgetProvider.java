@@ -102,6 +102,49 @@ public abstract class WidgetProvider extends AppWidgetProvider {
         }
     }
 
+    static final String ACTION_REFRESH = "kr.weathermood.app.WIDGET_REFRESH";
+    /** How long the refresh spinner may turn when an answer never comes. */
+    private static final long REFRESH_WAIT_MS = 20_000L;
+
+    @Override
+    public void onReceive(Context context, Intent intent) {
+        if (ACTION_REFRESH.equals(intent.getAction())) {
+            Context app = context.getApplicationContext();
+            Settings.get(app).edit().putLong("widgetRefreshAt", System.currentTimeMillis()).commit();
+            redrawAll(app);
+            if (WeatherRepository.configured(Settings.get(app))) {
+                WeatherRepository.refresh(app, true);
+                ForecastRepository.refresh(app, true);
+                WeeklyRepository.refresh(app, true);
+                AirRepository.refresh(app, true);
+            }
+            // Stop the spinner even when the network never answers.
+            HANDLER.postDelayed(() -> redrawAll(app), REFRESH_WAIT_MS + 500);
+            return;
+        }
+        super.onReceive(context, intent);
+    }
+
+    /** True while a tap on ↻ is waiting for a new forecast. */
+    static boolean refreshing(Context app) {
+        long at = Settings.get(app).getLong("widgetRefreshAt", 0L);
+        if (System.currentTimeMillis() - at > REFRESH_WAIT_MS) {
+            return false;
+        }
+        org.json.JSONObject f = ForecastRepository.load(app);
+        return f == null || f.optLong("fetchedAt") < at;
+    }
+
+    private static void redrawAll(Context app) {
+        AppWidgetManager m = AppWidgetManager.getInstance(app);
+        for (int i = 0; i < CLASSES.length; i++) {
+            int[] ids = m.getAppWidgetIds(new ComponentName(app, CLASSES[i]));
+            if (ids != null && ids.length > 0) {
+                draw(app, KINDS[i], ids, null);
+            }
+        }
+    }
+
     @Override
     public void onAppWidgetOptionsChanged(Context context, AppWidgetManager manager, int id, Bundle options) {
         draw(context, kind(), new int[]{id}, goAsync());
@@ -116,13 +159,7 @@ public abstract class WidgetProvider extends AppWidgetProvider {
             }
             PENDING[0] = () -> {
                 PENDING[0] = null;
-                AppWidgetManager m = AppWidgetManager.getInstance(app);
-                for (int i = 0; i < CLASSES.length; i++) {
-                    int[] ids = m.getAppWidgetIds(new ComponentName(app, CLASSES[i]));
-                    if (ids != null && ids.length > 0) {
-                        draw(app, KINDS[i], ids, null);
-                    }
-                }
+                redrawAll(app);
             };
             HANDLER.postDelayed(PENDING[0], 1500);
         });
@@ -187,6 +224,18 @@ public abstract class WidgetProvider extends AppWidgetProvider {
         if (kind == CLOCK_NOW || kind == CLOCK_HOURS || kind == CLOCK_DAYS || kind == CLOCK_BOTH) {
             fillNow(app, views, x);
             views.setOnClickPendingIntent(R.id.now_block, openPi);
+            Class<?> cls = CLASSES[0];
+            for (int i = 0; i < KINDS.length; i++) {
+                if (KINDS[i] == kind) {
+                    cls = CLASSES[i];
+                }
+            }
+            Intent refresh = new Intent(app, cls).setAction(ACTION_REFRESH);
+            views.setOnClickPendingIntent(R.id.now_refresh, PendingIntent.getBroadcast(app, 40 + kind, refresh,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            boolean spin = refreshing(app);
+            views.setViewVisibility(R.id.now_refresh_icon, spin ? android.view.View.INVISIBLE : android.view.View.VISIBLE);
+            views.setViewVisibility(R.id.now_refresh_spin, spin ? android.view.View.VISIBLE : android.view.View.GONE);
         }
         if (kind != CLOCK_NOW) {
             boolean days = kind == DAYS || kind == CLOCK_DAYS;
