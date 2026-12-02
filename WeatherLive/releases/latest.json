@@ -1,7 +1,7 @@
 {
-  "versionCode": 111,
-  "versionName": "1.1.0",
-  "apk": "WeatherLive-1.1.0.apk",
-  "sha256": "d4d27e672fc56fcadd8f63d94ac099d061e040a576c7aeaee5206cf0ca480a12",
-  "notes": "지역 관리: 밀어서 지역 바꾸기, 지역 카드, 순서·삭제, 새 지역 추가 화면"
+  "versionCode": 112,
+  "versionName": "1.1.1",
+  "apk": "WeatherLive-1.1.1.apk",
+  "sha256": "f419dfcfe13b359be23c6727413e502e06cf23f8c8d878fe796e74f5fef4d24e",
+  "notes": "바람 줄기가 서서히 나타나고 서서히 사라지게"
 }

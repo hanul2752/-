@@ -135,7 +135,7 @@ final class WindMapView extends View {
             respawn(k);
             age[k] = random.nextInt(life[k]);
         }
-        for (int c = 0; c < COLORS.length; c++) {
+        for (int c = 0; c < COLORS.length * LEVELS; c++) {
             for (int t = 0; t < TAIL; t++) {
                 buckets[c][t] = new float[n * 4];
             }
@@ -161,10 +161,21 @@ final class WindMapView extends View {
     private int[] head;
     private int[] len;
     private float[] speed;
-    private final float[][][] buckets = new float[COLORS.length][TAIL][];
-    private final int[][] counts = new int[COLORS.length][TAIL];
-    private final float[][] tips = new float[COLORS.length][];
-    private final int[] tipCounts = new int[COLORS.length];
+    /** Fade steps: a streak fades in when born and out at the end of its life, all of it at once. */
+    private static final int LEVELS = 4;
+    private static final int FADE_IN = 24;
+    private static final int FADE_OUT = 40;
+    private final float[][][] buckets = new float[COLORS.length * LEVELS][TAIL][];
+    private final int[][] counts = new int[COLORS.length * LEVELS][TAIL];
+    private final float[][] tips = new float[COLORS.length * LEVELS][];
+    private final int[] tipCounts = new int[COLORS.length * LEVELS];
+
+    /** 0 (invisible) .. LEVELS (full) from the particle's age. */
+    private int fadeLevel(int p) {
+        float in = Math.min(1f, age[p] / (float) FADE_IN);
+        float out = Math.min(1f, (life[p] - age[p]) / (float) FADE_OUT);
+        return Math.round(Math.max(0f, Math.min(in, out)) * LEVELS);
+    }
 
     private static int colorIndex(float speed) {
         return speed < 2 ? 0 : speed < 5 ? 1 : speed < 9 ? 2 : speed < 14 ? 3 : 4;
@@ -192,13 +203,14 @@ final class WindMapView extends View {
         // 10 m/s crosses the map width in about 4 seconds at 60 frames per second.
         float k = getWidth() / 2400f;
         for (int p = 0; p < px.length; p++) {
-            if (age[p] > life[p] || px[p] < -20 || py[p] < -20 || px[p] > getWidth() + 20 || py[p] > getHeight() + 20) {
-                // Ending: the tail retracts into the head, then the particle starts again elsewhere.
-                len[p] -= 1;
-                if (len[p] <= 1) {
-                    respawn(p);
-                }
+            if (age[p] >= life[p]) {
+                // Fully faded out: start again elsewhere (invisible, so no jump).
+                respawn(p);
                 continue;
+            }
+            if ((px[p] < 0 || py[p] < 0 || px[p] > getWidth() || py[p] > getHeight()) && life[p] - age[p] > FADE_OUT) {
+                // Leaving the map: start the normal fade-out now, so it dims gradually instead of being cut.
+                life[p] = age[p] + FADE_OUT;
             }
             age[p]++;
             wind(px[p], py[p], uvTmp);
@@ -225,12 +237,16 @@ final class WindMapView extends View {
      * light tip: the streaks read as lifted above the map.
      */
     private void drawTrails(Canvas canvas) {
-        for (int c = 0; c < COLORS.length; c++) {
+        for (int c = 0; c < COLORS.length * LEVELS; c++) {
             java.util.Arrays.fill(counts[c], 0);
             tipCounts[c] = 0;
         }
         for (int p = 0; p < px.length; p++) {
-            int c = colorIndex(speed[p]);
+            int level = fadeLevel(p);
+            if (level == 0) {
+                continue;
+            }
+            int c = colorIndex(speed[p]) * LEVELS + (level - 1);
             for (int t = 0; t + 1 < len[p]; t++) {
                 int i0 = ((head[p] - t) % TAIL + TAIL) % TAIL;
                 int i1 = ((head[p] - t - 1) % TAIL + TAIL) % TAIL;
@@ -257,9 +273,10 @@ final class WindMapView extends View {
         for (int t = 0; t < TAIL / 2; t++) {
             float f = 1 - t / (float) (TAIL - 1);
             line.setStrokeWidth((0.8f + 3.2f * f) * d);
-            line.setColor(Color.argb(Math.round(70 * f * f), 0, 0, 0));
-            for (int c = 0; c < COLORS.length; c++) {
+            for (int c = 0; c < COLORS.length * LEVELS; c++) {
                 if (counts[c][t] > 0) {
+                    float fade = (c % LEVELS + 1) / (float) LEVELS;
+                    line.setColor(Color.argb(Math.round(70 * f * f * fade), 0, 0, 0));
                     canvas.drawLines(buckets[c][t], 0, counts[c][t], line);
                 }
             }
@@ -268,19 +285,22 @@ final class WindMapView extends View {
         for (int t = TAIL - 2; t >= 0; t--) {
             float f = 1 - t / (float) (TAIL - 1);
             line.setStrokeWidth((0.5f + 2.3f * f * f) * d);
-            int alpha = Math.round(235 * (float) Math.pow(f, 1.6));
-            for (int c = 0; c < COLORS.length; c++) {
+            float base = 235 * (float) Math.pow(f, 1.6);
+            for (int c = 0; c < COLORS.length * LEVELS; c++) {
                 if (counts[c][t] > 0) {
-                    line.setColor((COLORS[c] & 0x00FFFFFF) | (alpha << 24));
+                    float fade = (c % LEVELS + 1) / (float) LEVELS;
+                    line.setColor((COLORS[c / LEVELS] & 0x00FFFFFF) | (Math.round(base * fade) << 24));
                     canvas.drawLines(buckets[c][t], 0, counts[c][t], line);
                 }
             }
         }
         line.setStrokeCap(Paint.Cap.ROUND);
         line.setStrokeWidth(2.4f * d);
-        for (int c = 0; c < COLORS.length; c++) {
+        for (int c = 0; c < COLORS.length * LEVELS; c++) {
             if (tipCounts[c] > 0) {
-                line.setColor(blendWhite(COLORS[c]));
+                float fade = (c % LEVELS + 1) / (float) LEVELS;
+                int tip = blendWhite(COLORS[c / LEVELS]);
+                line.setColor((tip & 0x00FFFFFF) | (Math.round(0xF0 * fade) << 24));
                 canvas.drawPoints(tips[c], 0, tipCounts[c], line);
             }
         }

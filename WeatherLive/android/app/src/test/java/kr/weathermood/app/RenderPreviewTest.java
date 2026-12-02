@@ -112,6 +112,49 @@ public class RenderPreviewTest {
         save(b, "wind.png");
     }
 
+    /** No streak may vanish from visible to gone in one frame (fade in and out only). */
+    @Test
+    public void windStreaksFadeSmoothly() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null);
+        Application app = RuntimeEnvironment.getApplication();
+        JSONArray cities = new JSONArray();
+        Object[][] c = {{"서울", 37.57, 126.98, 315, 4.0}, {"부산", 35.18, 129.08, 300, 2.0}, {"제주", 33.5, 126.53, 350, 3.0}, {"강릉", 37.75, 128.88, 270, 2.0}};
+        for (Object[] o : c) {
+            cities.put(new JSONObject().put("name", o[0]).put("lat", o[1]).put("lon", o[2]).put("vec", o[3]).put("wsd", o[4]));
+        }
+        float dens = app.getResources().getDisplayMetrics().density;
+        int w = Math.round(380 * dens);
+        int h = Math.round(560 * dens);
+        WindMapView v = new WindMapView(app);
+        v.setCities(cities);
+        v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, w, h);
+        java.lang.reflect.Method level = WindMapView.class.getDeclaredMethod("fadeLevel", int.class);
+        level.setAccessible(true);
+        java.lang.reflect.Field pxField = WindMapView.class.getDeclaredField("px");
+        pxField.setAccessible(true);
+        int n = ((float[]) pxField.get(v)).length;
+        int[] last = new int[n];
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(b);
+        int jumps = 0;
+        for (int frame = 0; frame < 300; frame++) {
+            b.eraseColor(0xFF0E1622);
+            v.draw(canvas);
+            for (int p = 0; p < n; p++) {
+                int now = (Integer) level.invoke(v, p);
+                if (frame > 0 && last[p] - now > 1) {
+                    jumps++;
+                }
+                last[p] = now;
+            }
+            if (frame >= 150 && frame % 3 == 0) {
+                save(Bitmap.createScaledBitmap(b, w / 3, h / 3, true), String.format(java.util.Locale.ROOT, "windf_%03d.png", frame));
+            }
+        }
+        org.junit.Assert.assertEquals("streaks that vanished in one frame", 0, jumps);
+    }
+
     @Test
     public void renderNational() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null);
