@@ -194,6 +194,45 @@ public class RenderPreviewTest {
         save(b, "wallpaper_setup.png");
     }
 
+    /** Two fingers spreading apart zoom the wallpaper photo in and update the slider. */
+    @Test
+    public void photoPinchZooms() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        PhotoPositionView v = new PhotoPositionView(app);
+        v.setPhoto(Bitmap.createBitmap(800, 1200, Bitmap.Config.ARGB_8888));
+        v.useDraft(0.5f, 0.5f, 1.0f);
+        v.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
+        v.layout(0, 0, 400, 800);
+        android.widget.FrameLayout parent = new android.widget.FrameLayout(app);
+        parent.addView(v);
+        final int[] calls = {0};
+        v.setZoomListener(() -> calls[0]++);
+        long t = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent.PointerProperties[] props = new android.view.MotionEvent.PointerProperties[2];
+        for (int i = 0; i < 2; i++) {
+            props[i] = new android.view.MotionEvent.PointerProperties();
+            props[i].id = i;
+            props[i].toolType = android.view.MotionEvent.TOOL_TYPE_FINGER;
+        }
+        v.onTouchEvent(android.view.MotionEvent.obtain(t, t, android.view.MotionEvent.ACTION_DOWN, 200, 380, 0));
+        float gap = 300;
+        for (int step = 0; step <= 12; step++) {
+            android.view.MotionEvent.PointerCoords[] coords = new android.view.MotionEvent.PointerCoords[2];
+            coords[0] = new android.view.MotionEvent.PointerCoords();
+            coords[1] = new android.view.MotionEvent.PointerCoords();
+            coords[0].x = 200;
+            coords[0].y = 400 - gap;
+            coords[1].x = 200;
+            coords[1].y = 400 + gap;
+            int action = step == 0 ? (android.view.MotionEvent.ACTION_POINTER_DOWN | (1 << android.view.MotionEvent.ACTION_POINTER_INDEX_SHIFT)) : android.view.MotionEvent.ACTION_MOVE;
+            v.onTouchEvent(android.view.MotionEvent.obtain(t, t + 20 * (step + 1), action, 2, props, coords, 0, 0, 1, 1, 0, 0, 0, 0));
+            gap += 40;
+        }
+        System.out.println("zoom after pinch " + v.zoom() + " listener calls " + calls[0]);
+        org.junit.Assert.assertTrue("zoom " + v.zoom(), v.zoom() > 1.5f);
+        org.junit.Assert.assertTrue(calls[0] > 0);
+    }
+
     @Test
     public void renderNational() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null);

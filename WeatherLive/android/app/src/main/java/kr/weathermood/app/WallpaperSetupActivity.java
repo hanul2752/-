@@ -118,7 +118,7 @@ public final class WallpaperSetupActivity extends Activity {
         });
         this.status = new TextView(this);
         this.status.setTextColor(-1);
-        this.status.setText("사진을 고르고 아래 미리보기에서 위치·확대를 조절하세요. ‘사진·구도 적용’을 누르기 전에는 실제 배경이 바뀌지 않습니다.");
+        this.status.setText("사진을 고르고 아래 미리보기에서 끌어서 위치를, 두 손가락으로 확대를 조절하세요. ‘사진·구도 적용’을 누르기 전에는 실제 배경이 바뀌지 않습니다.");
         linearLayout.addView(this.status);
         LinearLayout linearLayout2 = new LinearLayout(this);
         linearLayout2.setOrientation(1);
@@ -130,7 +130,7 @@ public final class WallpaperSetupActivity extends Activity {
             }
         });
         TextView textView2 = new TextView(this);
-        textView2.setText("사진 확대 · 1~3배");
+        textView2.setText("사진 확대 · 1~3배 · 미리보기를 두 손가락으로 벌려도 돼요");
         textView2.setTextColor(-1);
         linearLayout2.addView(textView2);
         this.zoom = new SeekBar(this);
@@ -146,11 +146,11 @@ public final class WallpaperSetupActivity extends Activity {
                 } else {
                     this.screen.set(0, 0, getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
                 }
-                // A small preview with the screen's shape: at most 40% of the screen height,
-                // so it never fills the page and the page scrolls beside it.
+                // 80% of the width with the screen's shape: a margin on each side
+                // lets the page scroll without moving the photo.
                 float shape = this.screen.height() / (float) Math.max(1, this.screen.width());
-                int height = Math.round(Math.min(View.MeasureSpec.getSize(i) * 0.6f * shape, this.screen.height() * 0.4f));
-                int width = Math.max(1, Math.round(height / shape));
+                int width = Math.max(1, Math.round(View.MeasureSpec.getSize(i) * 0.8f));
+                int height = Math.round(width * shape);
                 super.onMeasure(View.MeasureSpec.makeMeasureSpec(width, 1073741824), View.MeasureSpec.makeMeasureSpec(Math.max(1, height), 1073741824));
             }
         };
@@ -167,6 +167,12 @@ public final class WallpaperSetupActivity extends Activity {
         this.photo.useDraft(bundle == null ? sharedPreferences.getFloat("photoAnchorX", 0.5f) : bundle.getFloat("x", 0.5f), bundle == null ? sharedPreferences.getFloat("photoAnchorY", 0.5f) : bundle.getFloat("y", 0.5f), bundle == null ? sharedPreferences.getFloat("photoZoom", 1.0f) : bundle.getFloat("zoom", 1.0f));
         loadPhoto();
         this.zoom.setProgress(Math.round((this.photo.zoom() - 1.0f) * 100.0f));
+        this.photo.setZoomListener(new Runnable() {
+            @Override
+            public void run() {
+                WallpaperSetupActivity.this.zoom.setProgress(Math.round((WallpaperSetupActivity.this.photo.zoom() - 1.0f) * 100.0f));
+            }
+        });
         this.zoom.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { // from class: kr.weathermood.app.WallpaperSetupActivity.2
             @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onProgressChanged(SeekBar seekBar, int i, boolean z) {

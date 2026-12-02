@@ -1,7 +1,7 @@
 {
-  "versionCode": 115,
-  "versionName": "1.1.4",
-  "apk": "WeatherLive-1.1.4.apk",
-  "sha256": "36528d21988aa58940e1a18c05c38e15f0b8e3b5ef5899673401b6fb89022b84",
-  "notes": "배경사진 미리보기 크기 줄임"
+  "versionCode": 116,
+  "versionName": "1.1.5",
+  "apk": "WeatherLive-1.1.5.apk",
+  "sha256": "b20b828ef38ca77ea358b3266282689693152c63c708e6190b657249add8394d",
+  "notes": "배경사진 두 손가락 확대, 미리보기 80%"
 }

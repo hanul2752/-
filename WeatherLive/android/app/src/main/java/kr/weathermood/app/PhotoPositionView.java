@@ -22,6 +22,13 @@ public final class PhotoPositionView extends View {
     private final Paint paint;
     private Bitmap photo;
     private float zoom;
+    /** Two-finger zoom; the activity's zoom slider follows it through zoomListener. */
+    private final android.view.ScaleGestureDetector scaler;
+    private Runnable zoomListener;
+
+    void setZoomListener(Runnable listener) {
+        this.zoomListener = listener;
+    }
 
     void useDraft(float f, float f2, float f3) {
         this.draft = true;
@@ -73,8 +80,25 @@ public final class PhotoPositionView extends View {
         this.zoom = 1.0f;
         this.paint = new Paint(3);
         this.bounds = new RectF();
-        setContentDescription("배경사진 위치 조정. 사진을 드래그해 원하는 중심을 맞추세요.");
+        setContentDescription("배경사진 위치 조정. 사진을 드래그해 원하는 중심을 맞추고, 두 손가락으로 벌려 확대하세요.");
         setClickable(true);
+        this.scaler = new android.view.ScaleGestureDetector(context, new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override
+            public boolean onScale(android.view.ScaleGestureDetector detector) {
+                SharedPreferences prefs = Settings.get(getContext());
+                float next = PhotoFraming.zoom(z(prefs) * detector.getScaleFactor());
+                if (PhotoPositionView.this.draft) {
+                    PhotoPositionView.this.zoom = next;
+                } else {
+                    prefs.edit().putFloat("photoZoom", next).apply();
+                }
+                invalidate();
+                if (PhotoPositionView.this.zoomListener != null) {
+                    PhotoPositionView.this.zoomListener.run();
+                }
+                return true;
+            }
+        });
     }
 
     void setPhoto(Bitmap bitmap) {
@@ -111,6 +135,19 @@ public final class PhotoPositionView extends View {
     public boolean onTouchEvent(MotionEvent motionEvent) {
         if (this.photo == null || this.photo.isRecycled()) {
             return false;
+        }
+        this.scaler.onTouchEvent(motionEvent);
+        if (motionEvent.getPointerCount() > 1 || this.scaler.isInProgress()) {
+            // Pinching: no dragging until a single finger moves again from a fresh point.
+            this.dragging = false;
+            getParent().requestDisallowInterceptTouchEvent(true);
+            return true;
+        }
+        if (motionEvent.getActionMasked() == MotionEvent.ACTION_MOVE && !this.dragging) {
+            this.dragging = true;
+            this.lastX = motionEvent.getX();
+            this.lastY = motionEvent.getY();
+            return true;
         }
         switch (motionEvent.getActionMasked()) {
             case LeafMix.MAPLE /* 0 */:
