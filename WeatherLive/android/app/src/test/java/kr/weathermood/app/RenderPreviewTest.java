@@ -180,6 +180,21 @@ public class RenderPreviewTest {
     }
 
     @Test
+    public void renderWallpaperSetup() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null);
+        WallpaperSetupActivity a = Robolectric.buildActivity(WallpaperSetupActivity.class).setup().get();
+        ShadowLooper.idleMainLooper();
+        View root = a.getWindow().getDecorView();
+        int w = root.getResources().getDisplayMetrics().widthPixels;
+        int h = root.getResources().getDisplayMetrics().heightPixels;
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, w, h);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        root.draw(new Canvas(b));
+        save(b, "wallpaper_setup.png");
+    }
+
+    @Test
     public void renderNational() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null);
         Application app = RuntimeEnvironment.getApplication();
@@ -468,6 +483,10 @@ public class RenderPreviewTest {
         assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
         Application app = seed("rain");
         org.robolectric.Shadows.shadowOf(app).grantPermissions("android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION");
+        if (System.getenv("WALLPAPER_LOST") != null) {
+            Settings.get(app).edit().putBoolean("wallpaperEnabled", true).apply();
+            Files.write(MoodWallpaperService.photoFile(app).toPath(), new byte[]{1});
+        }
         ForecastActivity a = Robolectric.buildActivity(ForecastActivity.class).setup().get();
         ShadowLooper.idleMainLooper();
         View root = a.getWindow().getDecorView();

@@ -97,6 +97,13 @@ public final class WallpaperSetupActivity extends Activity {
                 WallpaperSetupActivity.this.m35lambda$1$krweathermoodappWallpaperSetupActivity(view);
             }
         });
+        // The main action sits at the top so it is found without scrolling.
+        button("홈·잠금화면에 적용", linearLayout).setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.WallpaperSetupActivity$$ExternalSyntheticLambda10
+            @Override // android.view.View.OnClickListener
+            public final void onClick(View view) {
+                WallpaperSetupActivity.this.m41lambda$5$krweathermoodappWallpaperSetupActivity(view);
+            }
+        });
         button("배경사진 선택 · 갤러리", linearLayout).setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.WallpaperSetupActivity$$ExternalSyntheticLambda7
             @Override // android.view.View.OnClickListener
             public final void onClick(View view) {
@@ -166,12 +173,6 @@ public final class WallpaperSetupActivity extends Activity {
 
             @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onStopTrackingTouch(SeekBar seekBar) {
-            }
-        });
-        button("홈·잠금화면에 적용", linearLayout).setOnClickListener(new View.OnClickListener() { // from class: kr.weathermood.app.WallpaperSetupActivity$$ExternalSyntheticLambda10
-            @Override // android.view.View.OnClickListener
-            public final void onClick(View view) {
-                WallpaperSetupActivity.this.m41lambda$5$krweathermoodappWallpaperSetupActivity(view);
             }
         });
         if (bundle != null || !getIntent().getBooleanExtra("choosePhoto", false)) {

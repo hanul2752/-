@@ -340,6 +340,20 @@ public final class MainActivity extends Activity {
         });
 
         // ---- 날씨라이브 ----
+        // Applying to the home and lock screens comes first.
+        LinearLayout applyCard = card(livePage);
+        applyCard.setPadding(dp(16.0f), dp(4.0f), dp(16.0f), dp(4.0f));
+        Button button2 = listRow("홈·잠금화면에 적용", applyCard);
+        this.enable = button2;
+        button2.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                MainActivity.this.m24lambda$4$krweathermoodappMainActivity(view);
+            }
+        });
+        this.homeStatus = text("", 12, MUTED, applyCard);
+        this.homeStatus.setPadding(0, 0, 0, dp(8.0f));
+        space(livePage, 12);
         // On/off.
         LinearLayout power = card(livePage);
         power.setOrientation(0);
@@ -475,23 +489,12 @@ public final class MainActivity extends Activity {
         // Live effects on the phone: wallpaper, battery, defaults.
         LinearLayout links = card(livePage);
         links.setPadding(dp(16.0f), dp(4.0f), dp(16.0f), dp(4.0f));
-        Button button2 = listRow("홈·잠금화면에 적용", links);
-        this.enable = button2;
-        button2.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                MainActivity.this.m24lambda$4$krweathermoodappMainActivity(view);
-            }
-        });
-        this.homeStatus = text("", 12, MUTED, links);
-        this.homeStatus.setPadding(0, 0, 0, dp(8.0f));
         View.OnClickListener onClickListener = new View.OnClickListener() {
             @Override
             public void onClick(View view) {
                 MainActivity.this.m21lambda$19$krweathermoodappMainActivity(view);
             }
         };
-        divider(links);
         Button button7 = listRow("배터리 절약 모드 · 권장", links);
         this.frostMinus = button7;
         button7.setTag("eco");

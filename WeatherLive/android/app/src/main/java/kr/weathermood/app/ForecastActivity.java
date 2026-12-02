@@ -47,6 +47,7 @@ public class ForecastActivity extends Activity {
     private final NavIconView[] tabIcons = new NavIconView[TABS.length];
     private final TextView[] tabLabels = new TextView[TABS.length];
     private LinearLayout dots;
+    private LinearLayout wallpaperBar;
     private int tab;
     /** 0 radar, 1 satellite. */
     private int media;
@@ -183,6 +184,41 @@ public class ForecastActivity extends Activity {
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, dp(44));
         ulp.setMargins(dp(12), 0, dp(12), dp(4));
         column.addView(updateBar, ulp);
+        // Shown when the live wallpaper was turned off by the system (for example after an update).
+        wallpaperBar = new LinearLayout(this);
+        wallpaperBar.setGravity(Gravity.CENTER_VERTICAL);
+        wallpaperBar.setPadding(dp(16), 0, dp(4), 0);
+        wallpaperBar.setBackground(round(0xF2E8D29A, 22));
+        TextView wallpaperText = new TextView(this);
+        wallpaperText.setText("업데이트 후 배경화면이 해제됐어요 · 눌러서 다시 적용");
+        wallpaperText.setTextColor(0xFF0E1622);
+        wallpaperText.setTextSize(14);
+        wallpaperText.setTypeface(Typeface.DEFAULT_BOLD);
+        wallpaperText.setMaxLines(2);
+        wallpaperBar.addView(wallpaperText, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        TextView wallpaperClose = new TextView(this);
+        wallpaperClose.setText("✕");
+        wallpaperClose.setTextColor(0xFF0E1622);
+        wallpaperClose.setTextSize(18);
+        wallpaperClose.setGravity(Gravity.CENTER);
+        wallpaperClose.setContentDescription("그만 보기");
+        wallpaperClose.setOnClickListener(v -> {
+            prefs.edit().putBoolean("liveWallpaperSet", false).apply();
+            renderWallpaperBar();
+        });
+        wallpaperBar.addView(wallpaperClose, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        wallpaperBar.setClickable(true);
+        wallpaperBar.setOnClickListener(v -> {
+            try {
+                startActivity(WallpaperSetupActivity.previewIntent(this));
+            } catch (RuntimeException e) {
+                startActivity(new Intent(this, WallpaperSetupActivity.class));
+            }
+        });
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, -2);
+        wlp.setMargins(dp(12), dp(6), dp(12), dp(4));
+        wallpaperBar.setMinimumHeight(dp(48));
+        column.addView(wallpaperBar, wlp);
 
         page = new FrameLayout(this);
         column.addView(page, new LinearLayout.LayoutParams(-1, 0, 1.0f));
@@ -306,6 +342,7 @@ public class ForecastActivity extends Activity {
 
     private void render() {
         renderUpdate();
+        renderWallpaperBar();
         place.setText(placeLabel(Places.active(this)));
         effects.setForcedEffect(placeEffect(Places.active(this)));
         for (int i = 0; i < TABS.length; i++) {
@@ -344,6 +381,21 @@ public class ForecastActivity extends Activity {
     }
 
     /** Banner shown only when a newer version is published, with download progress or error. */
+    /**
+     * Remembers that our live wallpaper is in use; when the system later drops it
+     * (as some phones do on an app update), offers to apply it again.
+     */
+    private void renderWallpaperBar() {
+        boolean selected = MoodWallpaperService.selected(this);
+        if (selected && !prefs.getBoolean("liveWallpaperSet", false)) {
+            prefs.edit().putBoolean("liveWallpaperSet", true).apply();
+        }
+        // Before this check existed: effects on and a photo saved means it had been applied.
+        boolean was = prefs.contains("liveWallpaperSet") ? prefs.getBoolean("liveWallpaperSet", false)
+                : prefs.getBoolean("wallpaperEnabled", false) && MoodWallpaperService.photoFile(this).exists();
+        wallpaperBar.setVisibility(!selected && was ? View.VISIBLE : View.GONE);
+    }
+
     private void renderUpdate() {
         if (!UpdateManager.available(prefs)) {
             updateBar.setVisibility(View.GONE);
