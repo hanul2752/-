@@ -1,7 +1,7 @@
 {
-  "versionCode": 122,
-  "versionName": "1.2.1",
-  "apk": "WeatherLive-1.2.1.apk",
-  "sha256": "d9142bbf956774c0344a64cc1fa9b628a198994410925847d816b5e2abe40459",
-  "notes": "위젯 시계와 날짜 글씨를 크게"
+  "versionCode": 123,
+  "versionName": "1.2.2",
+  "apk": "WeatherLive-1.2.2.apk",
+  "sha256": "921120512b768a2526af5c6bbad123c83214183336a00b9ae71d8a5832c31847",
+  "notes": "효과를 바꿀 때 눈 결정 등 이전 효과가 2.5초 안에 사라지게, 맑음의 해 밝기를 낮춤"
 }

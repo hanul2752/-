@@ -194,6 +194,59 @@ public class RenderPreviewTest {
         }
     }
 
+    /** Snow, then a switch to rain: the snow must be gone within a few seconds. */
+    @Test
+    public void snowLeavesAfterSwitch() throws Exception {
+        Application app = RuntimeEnvironment.getApplication();
+        Settings.get(app).edit().putBoolean("auto", false).putBoolean("random", false).putString("effect", "snow").apply();
+        int w = 200, h = 430;
+        java.util.concurrent.atomic.AtomicLong clock = new java.util.concurrent.atomic.AtomicLong(1000);
+        MoodRenderer r = new MoodRenderer(app, clock::get, System::currentTimeMillis);
+        r.settle();
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b);
+        for (int i = 0; i < 300; i++) {
+            clock.addAndGet(33);
+            b.eraseColor(0);
+            r.draw(c, w, h, true);
+        }
+        org.junit.Assert.assertTrue("snow is drawn", lit(b) > 0);
+        Settings.get(app).edit().putString("effect", "none").apply();
+        for (int i = 0; i < 100; i++) { // 3.3 s
+            clock.addAndGet(33);
+            b.eraseColor(0);
+            r.draw(c, w, h, true);
+        }
+        // Cloud frames load from assets in the background; snow pixels are white and small.
+        org.junit.Assert.assertEquals("snow left after the switch", 0, white(b));
+        r.close();
+    }
+
+    private static int lit(Bitmap b) {
+        int n = 0;
+        for (int y = 0; y < b.getHeight(); y++) {
+            for (int x = 0; x < b.getWidth(); x++) {
+                if (android.graphics.Color.alpha(b.getPixel(x, y)) > 40) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
+    private static int white(Bitmap b) {
+        int n = 0;
+        for (int y = 0; y < b.getHeight(); y++) {
+            for (int x = 0; x < b.getWidth(); x++) {
+                int p = b.getPixel(x, y);
+                if (android.graphics.Color.alpha(p) > 40 && android.graphics.Color.red(p) > 230 && android.graphics.Color.blue(p) > 230 && android.graphics.Color.green(p) > 230) {
+                    n++;
+                }
+            }
+        }
+        return n;
+    }
+
     @Test
     public void renderSnow() throws Exception {
         assumeTrue(System.getenv("PREVIEW_DIR") != null);

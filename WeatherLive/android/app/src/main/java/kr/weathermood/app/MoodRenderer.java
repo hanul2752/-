@@ -117,6 +117,9 @@ final class MoodRenderer {
     private final float[] windX;
     private final float[] windY;
 
+    /** How long the previous effect takes to fade out after a switch. */
+    private static final long RETIRE_FADE_MS = 2500L;
+
     private void frost(Canvas canvas, float f) {
         long asLong = this.wallClock.getAsLong();
         long frostEpoch = Settings.frostEpoch(this.prefs, asLong);
@@ -501,9 +504,12 @@ final class MoodRenderer {
         if (!this.previous.isEmpty() && ((!this.current.equals("petals") && !this.current.equals("leaves")) || (!this.previous.equals("petals") && !this.previous.equals("leaves")))) {
             boolean falling = falling(this.previous);
             float outgoingLifetime = outgoingLifetime();
+            float leaving = 1.0f - Math.min(1.0f, (asLong - this.changed) / (float) RETIRE_FADE_MS);
             if (falling && this.t - this.retiredAt < outgoingLifetime) {
+                // What is already falling keeps moving but fades out quickly,
+                // so two effects are never mixed for long.
                 this.retireCutoff = this.retiredAt;
-                effect(canvas, this.previous, f2);
+                effect(canvas, this.previous, f2 * leaving);
             } else if (min2 < 1.0f) {
                 effect(canvas, this.previous, (1.0f - min2) * f2);
             }
@@ -535,7 +541,7 @@ final class MoodRenderer {
             return false;
         }
         if (falling(this.previous)) {
-            if (this.t - this.retiredAt < outgoingLifetime()) {
+            if (this.t - this.retiredAt < outgoingLifetime() && this.clock.getAsLong() - this.changed < RETIRE_FADE_MS) {
                 return true;
             }
         } else if (this.clock.getAsLong() - this.changed < 1400) {
@@ -779,6 +785,12 @@ final class MoodRenderer {
             if (local > 2.6f) {
                 continue;
             }
+            // While snow is giving way to another effect, no new flake lands;
+            // the ones already on the glass melt as usual.
+            float landedAt = (cycle * period - k * period / slots) / 0.6f;
+            if (landedAt > this.retireCutoff) {
+                continue;
+            }
             int seed = k * 7919 + cycle * 104729;
             float x = 24.0f + rnd(seed, 41) * 352.0f;
             float y = 24.0f + rnd(seed, 42) * Math.max(40.0f, this.sceneHeight - 48.0f);
@@ -904,6 +916,11 @@ final class MoodRenderer {
         }
     }
 
+    /** The sun itself (not the lens flares) is kept softer so the photo is not washed out. */
+    private static final float SUN_GLOW = 0.62f;
+    private static final float SUN_CORE = 0.8f;
+    private static final float SUN_BLOOM_SIZE = 0.8f;
+
     private void sun(Canvas canvas, float f, int i) {
         if (!this.sunAttempted) {
             this.sunAttempted = true;
@@ -922,9 +939,9 @@ final class MoodRenderer {
         float sin3 = ((((float) Math.sin(this.t * 1.05f)) * 0.18f) + 0.78f + (((float) Math.sin((this.t * 2.25f) + 1.4f)) * 0.12f) + (0.26f * pow)) * ((0.0069f * f4) + 0.62f);
         canvas.save();
         canvas.translate(sin, sin2);
-        float sin4 = (((float) Math.sin(this.t * 1.05f)) * 28.0f) + 240.0f + (18.0f * pow);
+        float sin4 = ((((float) Math.sin(this.t * 1.05f)) * 28.0f) + 240.0f + (18.0f * pow)) * SUN_BLOOM_SIZE;
         canvas.scale(sin4, sin4);
-        color(-1, Math.min(1.0f, 1.65f * f) * sin3);
+        color(-1, Math.min(1.0f, 1.65f * f) * sin3 * SUN_GLOW);
         this.paint.setShader(this.sunBloom);
         canvas.drawCircle(0.0f, 0.0f, 1.0f, this.paint);
         canvas.restore();
@@ -958,15 +975,15 @@ final class MoodRenderer {
             float f12 = -sin8;
             this.spriteTarget.set(f12, f12 * height, sin8, height * sin8);
             this.spritePaint.setColorFilter(this.sourceVisibility);
-            this.spritePaint.setAlpha(Math.round(Math.min(1.0f, Math.min(1.0f, 1.7f * f) * sin3) * 255.0f));
+            this.spritePaint.setAlpha(Math.round(Math.min(1.0f, Math.min(1.0f, 1.7f * f) * sin3) * SUN_GLOW * 255.0f));
             canvas.drawBitmap(this.sunTexture, (Rect) null, this.spriteTarget, this.spritePaint);
             canvas.restore();
         }
         canvas.save();
         canvas.translate(sin, sin2);
-        float f8 = (7.0f * pow) + 51.0f;
+        float f8 = ((7.0f * pow) + 51.0f) * 0.8f;
         canvas.scale(f8, f8);
-        color(-1, Math.min(1.0f, 2.2f * f) * sin3);
+        color(-1, Math.min(1.0f, 2.2f * f) * sin3 * SUN_CORE);
         this.paint.setShader(this.sunCore);
         canvas.drawCircle(0.0f, 0.0f, 1.0f, this.paint);
         canvas.restore();
