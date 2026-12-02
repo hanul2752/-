@@ -244,6 +244,7 @@ final class MoodRenderer {
 
     private void clouds(Canvas canvas, float f, int i) {
         this.stormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, false);
+        this.stormLight.clip(this.context.getAssets(), canvas, this.paint, this.sceneHeight, this.t, f, false);
     }
 
     int frameDelay(int i) {
@@ -616,11 +617,11 @@ final class MoodRenderer {
                 LightningTiming.sample(this.t, this.strike);
                 // No falling streaks: the storm reads as dark sky, lightning and drops on the glass.
                 this.stormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, true);
+                this.stormLight.clip(this.context.getAssets(), canvas, this.paint, this.sceneHeight, this.t, f, true);
                 if (Float.isInfinite(this.retireCutoff)) {
                     // Fewer drops on the glass than before: a few clear drops read as more real than many.
                     glassRain(canvas, -f, EffectDensity.glass(Math.round(effectValue * 0.5f)));
                 }
-                this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
                 break;
             default:
                 // The wrap area is larger than the screen; more pieces keep the same density on screen.
@@ -1084,9 +1085,12 @@ final class MoodRenderer {
             }
             canvas.restore();
         }
+        this.flares.draw(canvas, this.paint, sin, sin2, 200.0f, this.sceneHeight * 0.49f, this.t, f * sin3);
         this.paint.setShader(null);
         this.paint.setStyle(Paint.Style.FILL);
     }
+
+    private final LensFlares flares = new LensFlares();
 
     private void ribbonVertex(float[] fArr, float[] fArr2, float[] fArr3, float f, float f2, boolean z) {
         int length = fArr.length - 1;

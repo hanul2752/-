@@ -1,7 +1,7 @@
 {
-  "versionCode": 127,
-  "versionName": "1.2.6",
-  "apk": "WeatherLive-1.2.6.apk",
-  "sha256": "71c7838ab1945dc669d9c602f14c991cc6f2d274ad01940662e641bcdd25a4a4",
-  "notes": "천둥번개: 남색 먹구름과 구름 속 빛, 번개 섬광 강화 / 흐림: 흘러가는 구름 / 가을(은행잎 추가) / 창문 빗방울 줄이고 실사감 / 함박눈 큰 눈 제거"
+  "versionCode": 128,
+  "versionName": "1.2.7",
+  "apk": "WeatherLive-1.2.7.apk",
+  "sha256": "e937aee2e4cb36eb7576c3974d52bc75cd516b136f00db056e67168f123dfb02",
+  "notes": "흐림·천둥번개: 예전 구름 영상으로 되돌리고 끊김·튐·아래 경계·흰 테두리 개선, 번개 칠 때 화면 번쩍 / 맑음: 렌즈 플레어 모양 추가"
 }

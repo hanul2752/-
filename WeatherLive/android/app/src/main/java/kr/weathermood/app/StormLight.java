@@ -30,8 +30,8 @@ final class StormLight {
     void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
-                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xE0041038, 0xC0081A44, 0xA8081436}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
-                    : new LinearGradient(0f, 0f, 0f, height, new int[]{0x402A3442, 0x2A303842, 0x1E30363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
+                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0x90041038, 0x70081A44, 0x60081436}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
+                    : new LinearGradient(0f, 0f, 0f, height, new int[]{0x302A3442, 0x20303842, 0x1830363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             tintHeight = height;
             tintStorm = storm;
         }
@@ -57,7 +57,47 @@ final class StormLight {
             canvas.restore();
         }
         paint.setShader(null);
-        clouds.draw(canvas, height, t, f, storm);
+    }
+
+    /** The cloud clips (sky video sheets in the assets). */
+    private final ClipPlayer stormClip = new ClipPlayer("thunder/%03d.webp", 66, 10, 30f, 1, 700, 3980,
+            (sheet, tile, out) -> out.set(0, tile * 398 + 3, 700, tile * 398 + 396));
+    private final ClipPlayer greyClip = new ClipPlayer("overcast/%03d.webp", 64, 12, 24f, 3, 1740, 1168,
+            (sheet, tile, out) -> out.set((tile % 3) * 580 + 2, (tile / 3) * 292 + 2, (tile % 3) * 580 + 578, (tile / 3) * 292 + 290));
+    private final android.graphics.Rect crop = new android.graphics.Rect();
+    private final android.graphics.RectF dest = new android.graphics.RectF();
+
+    /**
+     * Clouds at the top of the screen: the storm clip (with its own lightning)
+     * or the overcast clip, fading softly into the photo. During a strike in
+     * the storm clip the whole screen flashes.
+     */
+    void clip(android.content.res.AssetManager assets, Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
+        if (storm) {
+            float h = Math.min(height * 0.62f, 440f);
+            // Same framing as before: a centre crop that pans slowly sideways.
+            int w = Math.min(700, Math.max(372, Math.round(158400f / Math.min(h, 425.8f))));
+            int x0 = (700 - w) / 2;
+            int x = x0 + Math.round(Math.min(x0, (w - 372) / 4) * (float) Math.sin(t * 0.2856f));
+            crop.set(x, 0, x + w, 393);
+            dest.set(0f, 0f, 400f, h);
+            if (stormClip.draw(assets, canvas, t, dest, 0.38f, crop, f)) {
+                float flash = stormClip.flash() * f;
+                if (flash > 0.002f) {
+                    paint.setShader(null);
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(0xFFB4C4FF);
+                    paint.setAlpha(clamp255(0.32f * flash));
+                    canvas.drawRect(0f, 0f, 400f, height, paint);
+                }
+            }
+        } else {
+            float h = Math.min(360f, height * 0.6f);
+            float w = 2f * h;
+            dest.set((400f - w) / 2f, 0f, (400f + w) / 2f, h);
+            greyClip.setTone(0.82f);
+            greyClip.draw(assets, canvas, t, dest, 0.4f, null, f);
+        }
     }
 
     /** One lightning event: a bolt (or a flash hidden in the clouds) that flickers and fades. */

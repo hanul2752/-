@@ -1,0 +1,272 @@
+package kr.weathermood.app;
+
+import android.content.res.AssetManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import java.io.InputStream;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Plays a cloud clip stored as numbered frame sheets in the assets, drawn at
+ * the top of the screen. Compared with the first players:
+ * <ul>
+ * <li>never skips: if the next sheet is not decoded yet, the current frame is
+ * held a moment instead of freezing and then jumping ahead;</li>
+ * <li>the loop point cross-fades (the last sheet blends into the sheet the
+ * loop returns to), so there is no cut every lap;</li>
+ * <li>the bottom of the clip fades softly into the photo instead of ending in
+ * a straight line, and the light fringe around cut-out clouds is trimmed;</li>
+ * <li>it reports how bright the current frame is, so the whole screen can
+ * flash with the lightning in the clip.</li>
+ * </ul>
+ */
+final class ClipPlayer {
+    /** Where one frame sits in a sheet. */
+    interface Layout {
+        void source(Bitmap sheet, int tile, Rect out);
+    }
+
+    private static final ExecutorService LOADER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "WeatherLive clip");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private final String pattern;
+    private final int sheets;
+    private final int tiles;
+    private final float fps;
+    /** Sheet the loop returns to; the sheet before it is the blend partner of the last sheet. */
+    private final int loopSheet;
+    private final Layout layout;
+    private final int width;
+    private final int height;
+
+    private Sheet current;
+    private Sheet partner;
+    private volatile Sheet ready;
+    private volatile boolean loading;
+    private volatile boolean unavailable;
+    private float position;
+    private float lastT = Float.NaN;
+    private float baseline = -1f;
+    private float flash;
+
+    private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint fade = new Paint();
+    private final Rect src = new Rect();
+    private final RectF dst = new RectF();
+    private Shader fadeShader;
+    private float fadeTop = -1f;
+    private float fadeBottom = -1f;
+
+    private static final class Sheet {
+        final int index;
+        final Bitmap bitmap;
+        final float[] light;
+
+        Sheet(int index, Bitmap bitmap, float[] light) {
+            this.index = index;
+            this.bitmap = bitmap;
+            this.light = light;
+        }
+    }
+
+    ClipPlayer(String pattern, int sheets, int tiles, float fps, int loopSheet, int width, int height, Layout layout) {
+        this.pattern = pattern;
+        this.sheets = sheets;
+        this.tiles = tiles;
+        this.fps = fps;
+        this.loopSheet = loopSheet;
+        this.width = width;
+        this.height = height;
+        this.layout = layout;
+        // Trim the light fringe left around cut-out clouds: alpha' = 1.3 a - 0.3.
+        paint.setColorFilter(new ColorMatrixColorFilter(new float[]{
+                1f, 0f, 0f, 0f, 0f,
+                0f, 1f, 0f, 0f, 0f,
+                0f, 0f, 1f, 0f, 0f,
+                0f, 0f, 0f, 1.3f, -76f}));
+        fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+    }
+
+    private float tone = 1f;
+
+    /** Darkens (below 1) the clip's colours; the fringe trim stays. */
+    void setTone(float k) {
+        if (k == tone) {
+            return;
+        }
+        tone = k;
+        paint.setColorFilter(new ColorMatrixColorFilter(new float[]{
+                k, 0f, 0f, 0f, 0f,
+                0f, k, 0f, 0f, 0f,
+                0f, 0f, k * 1.02f, 0f, 0f,
+                0f, 0f, 0f, 1.3f, -76f}));
+    }
+
+    boolean unavailable() {
+        return unavailable;
+    }
+
+    /** 0..1: how much brighter than usual the shown frame is (lightning in the clip). */
+    float flash() {
+        return flash;
+    }
+
+    private int next(int index) {
+        return index + 1 < sheets ? index + 1 : loopSheet;
+    }
+
+    /**
+     * Draws the clip into {@code dest} (scene units), fading out over its lower
+     * {@code fadePart}. {@code crop} picks the part of the frame shown
+     * (null for the whole frame).
+     */
+    boolean draw(AssetManager assets, Canvas canvas, float t, RectF dest, float fadePart, Rect crop, float alpha) {
+        if (unavailable) {
+            return false;
+        }
+        Sheet arrived = ready;
+        if (arrived != null) {
+            if (current == null && arrived.index == 0) {
+                current = arrived;
+                ready = null;
+            } else if (current != null && current.index == sheets - 1 && arrived.index == loopSheet - 1 && partner == null) {
+                partner = arrived;
+                ready = null;
+            }
+        }
+        if (current == null) {
+            request(assets, 0);
+            lastT = t;
+            return true;
+        }
+        float dt = Float.isNaN(lastT) ? 0f : Math.max(0f, Math.min(0.25f, t - lastT));
+        lastT = t;
+        position += dt * fps;
+        if (position >= tiles) {
+            // Move to the next sheet only when it is decoded; otherwise hold the last frame.
+            Sheet nextSheet = null;
+            int want = current.index == sheets - 1 ? loopSheet : current.index + 1;
+            Sheet r = ready;
+            if (r != null && r.index == want) {
+                nextSheet = r;
+                ready = null;
+            }
+            if (nextSheet != null) {
+                if (current.index == sheets - 1 && partner != null) {
+                    partner = null;
+                }
+                current = nextSheet;
+                position -= tiles;
+                if (position >= tiles) {
+                    position = 0f;
+                }
+            } else {
+                position = tiles - 0.001f;
+                request(assets, want);
+            }
+        }
+        // Keep the following sheet coming: on the last sheet, first the blend partner.
+        if (current.index == sheets - 1 && partner == null) {
+            request(assets, loopSheet - 1);
+        } else {
+            request(assets, current.index == sheets - 1 ? loopSheet : next(current.index));
+        }
+        int tile = Math.min(tiles - 1, (int) position);
+        float lum = current.light[tile];
+        float blend = 0f;
+        if (current.index == sheets - 1 && partner != null) {
+            blend = (position + 1f) / (tiles + 1f);
+            lum = lum * (1f - blend) + partner.light[tile] * blend;
+        }
+        baseline = baseline < 0f ? lum : Math.min(lum, baseline + 0.002f);
+        flash = Math.max(0f, Math.min(1f, (lum - baseline - 0.025f) * 5f));
+
+        if (fadeShader == null || fadeTop != dest.top || fadeBottom != dest.bottom) {
+            fadeTop = dest.top;
+            fadeBottom = dest.bottom;
+            float start = dest.bottom - dest.height() * fadePart;
+            fadeShader = new LinearGradient(0f, start, 0f, dest.bottom, 0xFF000000, 0x00000000, Shader.TileMode.CLAMP);
+            fade.setShader(fadeShader);
+        }
+        int save = canvas.saveLayer(dest.left, dest.top, dest.right, dest.bottom, null);
+        drawTile(canvas, current.bitmap, tile, dest, crop, alpha * (1f - blend));
+        if (blend > 0f) {
+            drawTile(canvas, partner.bitmap, tile, dest, crop, alpha * blend);
+        }
+        canvas.drawRect(dest, fade);
+        canvas.restoreToCount(save);
+        return true;
+    }
+
+    private void drawTile(Canvas canvas, Bitmap sheet, int tile, RectF dest, Rect crop, float alpha) {
+        layout.source(sheet, tile, src);
+        if (crop != null) {
+            src.set(src.left + crop.left, src.top + crop.top, src.left + crop.right, src.top + crop.bottom);
+        }
+        paint.setAlpha(Math.max(0, Math.min(255, Math.round(alpha * 255f))));
+        canvas.drawBitmap(sheet, src, dest, paint);
+    }
+
+    private void request(AssetManager assets, int index) {
+        if (loading) {
+            return;
+        }
+        Sheet r = ready;
+        if (r != null && r.index == index) {
+            return;
+        }
+        if ((current != null && current.index == index) || (partner != null && partner.index == index)) {
+            return;
+        }
+        loading = true;
+        LOADER.execute(() -> {
+            try (InputStream in = assets.open(String.format(Locale.ROOT, pattern, index))) {
+                Bitmap b = BitmapFactory.decodeStream(in);
+                if (b == null || b.getWidth() != width || b.getHeight() != height) {
+                    unavailable = true;
+                    return;
+                }
+                ready = new Sheet(index, b, measure(b));
+            } catch (Exception e) {
+                unavailable = true;
+            } finally {
+                loading = false;
+            }
+        });
+    }
+
+    /** Average brightness of each frame (sparse samples), for flashes. */
+    private float[] measure(Bitmap b) {
+        float[] out = new float[tiles];
+        Rect r = new Rect();
+        for (int i = 0; i < tiles; i++) {
+            layout.source(b, i, r);
+            float sum = 0f;
+            int n = 0;
+            for (int y = 0; y < 12; y++) {
+                for (int x = 0; x < 12; x++) {
+                    int px = b.getPixel(r.left + (x * 2 + 1) * r.width() / 24, r.top + (y * 2 + 1) * r.height() / 24);
+                    float a = ((px >>> 24) & 255) / 255f;
+                    sum += a * (0.3f * ((px >> 16) & 255) + 0.59f * ((px >> 8) & 255) + 0.11f * (px & 255)) / 255f;
+                    n++;
+                }
+            }
+            out[i] = sum / n;
+        }
+        return out;
+    }
+}
