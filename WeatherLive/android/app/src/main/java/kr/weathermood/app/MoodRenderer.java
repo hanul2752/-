@@ -376,6 +376,7 @@ final class MoodRenderer {
 
     void close() {
         this.billowCloud.close();
+        this.stormLight.pieces.close();
         this.rainGlass.close();
         if (this.petalAtlas != null) {
             this.petalAtlas.recycle();
@@ -621,7 +622,7 @@ final class MoodRenderer {
                 LightningTiming.sample(this.t, this.strike);
                 // No falling streaks: the storm reads as dark sky, lightning and drops on the glass.
                 this.stormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, true);
-                this.stormLight.clip(this.context.getAssets(), canvas, this.paint, this.sceneHeight, this.t, f, true);
+                this.stormLight.setAssets(this.context.getAssets());
                 this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
                 if (Float.isInfinite(this.retireCutoff)) {
                     // Drops on the glass are nearest of all: drawn last.
