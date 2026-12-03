@@ -445,7 +445,7 @@ public final class MainActivity extends Activity {
         FrameLayout frameLayout = new FrameLayout(this);
         frameLayout.setBackground(round(-14664376, 20));
         frameLayout.setClipToOutline(true);
-        livePage.addView(frameLayout, new LinearLayout.LayoutParams(-1, dp(170.0f)));
+        livePage.addView(frameLayout, new LinearLayout.LayoutParams(-1, dp(250.0f)));
         this.previewPhoto = new ImageView(this);
         this.previewPhoto.setScaleType(ImageView.ScaleType.MATRIX);
         frameLayout.addView(this.previewPhoto, new FrameLayout.LayoutParams(-1, -1));
@@ -466,6 +466,14 @@ public final class MainActivity extends Activity {
         this.summary = text("", 18, TEXT, linearLayout3);
         this.summary.setTypeface(Typeface.create("sans-serif-medium", 0));
         this.summary.setShadowLayer(dp(3.0f), 0.0f, dp(1.0f), -16777216);
+        space(livePage, 12);
+
+        // Sliders right under the preview, compact, so the change shows while adjusting.
+        LinearLayout card = card(livePage);
+        card.setPadding(dp(14.0f), dp(6.0f), dp(10.0f), dp(6.0f));
+        slider("효과의 양", "amount", 45, card);
+        slider("움직임 속도", "speed", 45, card);
+        slider("효과 투명도", "transparency", 50, card);
         space(livePage, 12);
 
         // Effect choice: mode segments and the effect tiles.
@@ -531,14 +539,6 @@ public final class MainActivity extends Activity {
                 row4.addView(tile, tlp);
             }
         }
-        space(livePage, 12);
-
-        // Sliders.
-        LinearLayout card = card(livePage);
-        slider("효과의 양", "amount", 45, card);
-        slider("움직임 속도", "speed", 45, card);
-        slider("효과 투명도", "transparency", 50, card);
-        text("효과 투명도를 낮추면 선명해져요.", 11, MUTED, card);
         space(livePage, 12);
 
         // Live effects on the phone: wallpaper, battery, defaults.
@@ -1039,28 +1039,33 @@ public final class MainActivity extends Activity {
 
     private void slider(String str, final String str2, int i, LinearLayout linearLayout) {
         int transparencyLevel = "transparency".equals(str2) ? Settings.transparencyLevel(this.prefs) : Math.max(0, Math.min(100, Settings.effectValue(this.prefs, str2, Settings.effect(this.prefs))));
+        // One line per setting: name, bar, value.
         LinearLayout row = row(linearLayout);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
         TextView textView = new TextView(this);
         textView.setText(str);
         textView.setTextColor(TEXT);
-        textView.setTextSize(16.0f);
-        row.addView(textView, new LinearLayout.LayoutParams(0, dp(34.0f), 1.0f));
-        final TextView textView2 = new TextView(this);
-        textView2.setText(String.format(Locale.KOREA, "%d%%", Integer.valueOf(transparencyLevel)));
-        textView2.setTextColor(ACCENT);
-        textView2.setTextSize(16.0f);
-        textView2.setTypeface(Typeface.create("sans-serif-medium", 0));
-        row.addView(textView2);
+        textView.setTextSize(14.0f);
+        textView.setMaxLines(1);
+        row.addView(textView, new LinearLayout.LayoutParams(dp(84.0f), dp(40.0f)));
+        textView.setGravity(android.view.Gravity.CENTER_VERTICAL);
         SeekBar seekBar = new SeekBar(this);
         seekBar.setMax(100);
         seekBar.setProgress(transparencyLevel);
         seekBar.setContentDescription(str);
         seekBar.setProgressTintList(ColorStateList.valueOf(ACCENT));
         seekBar.setThumbTintList(ColorStateList.valueOf(ACCENT));
+        seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(-13352106));
+        row.addView(seekBar, new LinearLayout.LayoutParams(0, dp(40.0f), 1.0f));
+        final TextView textView2 = new TextView(this);
+        textView2.setText(String.format(Locale.KOREA, "%d%%", Integer.valueOf(transparencyLevel)));
+        textView2.setTextColor(ACCENT);
+        textView2.setTextSize(14.0f);
+        textView2.setTypeface(Typeface.create("sans-serif-medium", 0));
+        textView2.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.END);
+        row.addView(textView2, new LinearLayout.LayoutParams(dp(44.0f), dp(40.0f)));
         this.profileBars.put(str2, seekBar);
         this.profileNumbers.put(str2, textView2);
-        seekBar.setProgressBackgroundTintList(ColorStateList.valueOf(-13352106));
-        linearLayout.addView(seekBar, new LinearLayout.LayoutParams(-1, dp(44.0f)));
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() { // from class: kr.weathermood.app.MainActivity.3
             @Override // android.widget.SeekBar.OnSeekBarChangeListener
             public void onProgressChanged(SeekBar seekBar2, int i2, boolean z) {
