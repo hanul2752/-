@@ -57,34 +57,11 @@ final class StormLight {
         paint.setShader(null);
     }
 
-    /**
-     * Storm grade: the clip's brightness, with more contrast, mapped onto a deep
-     * night navy. Dark cloud bases go almost black-blue, sunlit tops become a
-     * cold steel blue, so the sky reads as a heavy storm rather than a tinted day.
-     */
-    private static float[] storm() {
-        float c = 1.45f;
-        float pivot = 70f;
-        float[] k = {0.20f, 0.27f, 0.48f};
-        float[] base = {3f, 8f, 30f};
-        float[] m = new float[20];
-        for (int row = 0; row < 3; row++) {
-            float g = k[row] * c;
-            m[row * 5] = g * 0.3f;
-            m[row * 5 + 1] = g * 0.59f;
-            m[row * 5 + 2] = g * 0.11f;
-            m[row * 5 + 4] = base[row] - g * pivot + k[row] * pivot;
-        }
-        m[18] = 1f;
-        return m;
-    }
-
-    /** Storm: the same sky clip, graded to a dark night navy; lightning is drawn on top. */
-    private final ClipPlayer stormClip = new ClipPlayer("sky/%03d.webp", 144, 1, 8f, 0, 760, 839,
-            (sheet, tile, out) -> out.set(0, 0, 760, 839));
+    /** Storm: Pexels clip 3671663 (storm clouds), graded to a night navy ahead of time; lightning is drawn on top. */
+    private final ClipPlayer stormClip = new ClipPlayer("storm/%03d.webp", 162, 1, 8f, 0, 760, 1066,
+            (sheet, tile, out) -> out.set(0, 0, 760, 1066));
 
     {
-        stormClip.setGrade(storm());
     }
 
     /** Overcast: Pexels clip 31363708 (sky part only), 144 frames looping seamlessly, 4 per sheet. */
@@ -102,26 +79,26 @@ final class StormLight {
         if (storm) {
             float h = height * 0.62f;
             dest.set(0f, 0f, 400f, h);
-            skyCrop(h);
+            skyCrop(h, 760, 1066);
             stormClip.draw(assets, canvas, t, dest, 0.35f, crop, f);
         } else {
             // Top 60% of the screen, fading into the photo over its lower half.
             float h = height * 0.6f;
             dest.set(0f, 0f, 400f, h);
-            skyCrop(h);
+            skyCrop(h, 760, 839);
             greyClip.draw(assets, canvas, t, dest, 0.3f, crop, f);
         }
     }
 
-    /** Fills the width with the 760x839 frame, keeping its proportions (crops height or width). */
-    private void skyCrop(float h) {
-        int sw = 760;
-        int sh = Math.round(760f * h / 400f);
-        if (sh > 839) {
-            sh = 839;
-            sw = Math.round(839f * 400f / h);
+    /** Fills the width with a {@code fw} x {@code fh} frame, keeping its proportions (crops height or width). */
+    private void skyCrop(float h, int fw, int fh) {
+        int sw = fw;
+        int sh = Math.round(fw * h / 400f);
+        if (sh > fh) {
+            sh = fh;
+            sw = Math.round(fh * 400f / h);
         }
-        crop.set((760 - sw) / 2, 0, (760 - sw) / 2 + sw, sh);
+        crop.set((fw - sw) / 2, 0, (fw - sw) / 2 + sw, sh);
     }
 
     /** One lightning event: a bolt (or a flash hidden in the clouds) that flickers and fades. */

@@ -1,7 +1,7 @@
 {
-  "versionCode": 132,
-  "versionName": "1.3.1",
-  "apk": "WeatherLive-1.3.1.apk",
-  "sha256": "4ba1d01de11ac64954068b37030becd3e7d4469d9b016dd5fe642015c2853a6e",
-  "notes": "날씨라이브 설정: 미리보기를 크게, 효과 양·속도·투명도 조절을 미리보기 바로 아래 한 줄씩"
+  "versionCode": 133,
+  "versionName": "1.3.2",
+  "apk": "WeatherLive-1.3.2.apk",
+  "sha256": "71f8f459914bd92b1ebee7fb8d35754332adb4eb77770b76eb03bcd7889b57b3",
+  "notes": "천둥번개: 진짜 폭풍 구름 영상으로 교체(덩어리감 있는 먹구름, 남색 밤하늘 톤)"
 }
