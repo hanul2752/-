@@ -191,25 +191,14 @@ final class StormLight {
     }
 
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
-        // The cloud the bolt leaves from lights up from inside, showing its own shape
-        // (the cloud frame redrawn as light), rather than a round glow.
-        float rx = bolt.near ? 260f : bolt.hidden ? 230f : 120f;
-        float ry = rx * (bolt.near ? 0.5f : 0.45f);
-        stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - ry * 0.15f, rx, ry, Math.min(1f, (bolt.near ? 1.5f : bolt.hidden ? 1.1f : 0.8f) * b));
-        // A small, sharp point of light where the channel leaves the cloud.
-        if (!bolt.hidden) {
-            // The cloud base right above the channel glows white-hot, spread sideways.
-            float core = bolt.near ? 44f : 18f;
-            canvas.save();
-            canvas.translate(bolt.topX, bolt.topY);
-            canvas.scale(core * 1.4f, core * 0.8f);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFFFFFFFF);
-            paint.setShader(BURST);
-            paint.setAlpha(clamp255(Math.min(1f, 1.6f * b)));
-            canvas.drawCircle(0f, 0f, 1f, paint);
-            canvas.restore();
-        }
+        // Lightning lights the air and rain under the cloud base; the dark cloud
+        // hides the upper part of that light, so its underside stands out.
+        float rx = bolt.near ? 230f : bolt.hidden ? 200f : 110f;
+        float ry = bolt.near ? 210f : bolt.hidden ? 150f : 95f;
+        stormClip.drawGlowBehind(canvas, dest, crop, 0.35f, bolt.topX, bolt.topY + ry * 0.2f, rx, ry,
+                Math.min(1f, (bolt.near ? 1.25f : bolt.hidden ? 0.9f : 0.75f) * b));
+        // A faint light on the cloud's underside around the start of the channel.
+        stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - 10f, rx * 0.8f, ry * 0.45f, 0.35f * b);
         paint.setShader(null);
         if (bolt.hidden) {
             return;
@@ -266,12 +255,13 @@ final class StormLight {
         int n = bolt.px.length - 1;
         float len;
         if (bolt.near) {
+            // Near bolts leave the cloud deck at its base (where the clip fades out).
             bolt.topX = 50f + 300f * r.nextFloat();
-            bolt.topY = height * (0.2f + 0.12f * r.nextFloat());
-            len = height * (0.3f + 0.25f * r.nextFloat());
+            bolt.topY = height * (0.4f + 0.08f * r.nextFloat());
+            len = height * (0.28f + 0.2f * r.nextFloat());
         } else {
             bolt.topX = 30f + 340f * r.nextFloat();
-            bolt.topY = height * (0.34f + 0.12f * r.nextFloat());
+            bolt.topY = height * (0.44f + 0.1f * r.nextFloat());
             len = height * (0.08f + 0.12f * r.nextFloat());
         }
         bolt.px[0] = bolt.topX;

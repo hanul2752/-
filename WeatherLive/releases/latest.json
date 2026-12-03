@@ -1,7 +1,7 @@
 {
-  "versionCode": 137,
-  "versionName": "1.3.6",
-  "apk": "WeatherLive-1.3.6.apk",
-  "sha256": "8b482c532f94cccf01278bef7772706a8f575dcd4cf287404d1cdf6150554043",
-  "notes": "천둥번개: 짙은 파란 폭풍 하늘, 번개가 서서히 밝아져 1~2초 머물다 사라짐, 구름 밑면이 하얗게 빛남"
+  "versionCode": 138,
+  "versionName": "1.3.7",
+  "apk": "WeatherLive-1.3.7.apk",
+  "sha256": "0bedf6b6fea5aff9b20da5ca33e02946727aa4dee53dc282ece42dddb54e2f92",
+  "notes": "천둥번개: 번개 시작점 섬광을 구름 아래 공기가 빛나는 방식으로(구름 밑면 윤곽이 드러남)"
 }

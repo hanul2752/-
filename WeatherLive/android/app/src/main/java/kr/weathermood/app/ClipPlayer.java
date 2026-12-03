@@ -122,6 +122,14 @@ final class ClipPlayer {
         litMask.setShader(LIT_MASK);
         litMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         screen.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN));
+        // Occluder: alpha from darkness (dark cloud -> opaque, sky gaps -> clear).
+        occluder.setColorFilter(new ColorMatrixColorFilter(new float[]{
+                0f, 0f, 0f, 0f, 0f,
+                0f, 0f, 0f, 0f, 0f,
+                0f, 0f, 0f, 0f, 0f,
+                -1.09f, -2.15f, -0.4f, 0f, 408f}));
+        cutOut.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+        cutOut.setAlpha(205); // a little light still comes through thick cloud
     }
 
     private float tone = 1f;
@@ -163,6 +171,46 @@ final class ClipPlayer {
         litMatrix.postTranslate(x, y);
         LIT_MASK.setLocalMatrix(litMatrix);
         canvas.drawRect(l - 2f, t - 2f, r + 2f, b + 2f, litMask);
+        canvas.restoreToCount(save);
+    }
+
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint occluder = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint cutOut = new Paint();
+    private final Paint fadeIn = new Paint();
+    private final android.graphics.Matrix glowMatrix = new android.graphics.Matrix();
+    private static final Shader GLOW = new android.graphics.RadialGradient(0f, 0f, 1f,
+            new int[]{0xFFFFFFFF, 0xF2F4F0FF, 0xA0C8BEF4, 0x408A82D8, 0x008A82D8},
+            new float[]{0f, 0.18f, 0.45f, 0.75f, 1f}, Shader.TileMode.CLAMP);
+
+    /**
+     * Light under and behind the clouds, as when lightning lights the rain and
+     * air below the cloud base: a glow around (x, y) that thick, dark cloud in
+     * the frame now shown hides, so the cloud's underside stands out against it.
+     */
+    void drawGlowBehind(Canvas canvas, RectF dest, Rect crop, float fadePart, float x, float y, float rx, float ry, float alpha) {
+        Sheet s = current;
+        if (alpha <= 0.003f) {
+            return;
+        }
+        float l = x - rx;
+        float t = y - ry;
+        float r = x + rx;
+        float b = y + ry;
+        int save = canvas.saveLayer(l, t, r, b, screen);
+        glowMatrix.setScale(rx, ry);
+        glowMatrix.postTranslate(x, y);
+        GLOW.setLocalMatrix(glowMatrix);
+        glowPaint.setShader(GLOW);
+        glowPaint.setAlpha(Math.max(0, Math.min(255, Math.round(alpha * 255f))));
+        canvas.drawRect(l, t, r, b, glowPaint);
+        if (s != null) {
+            // Cut the glow where the cloud is thick (dark), fading like the clip itself.
+            int cut = canvas.saveLayer(Math.max(l, dest.left), Math.max(t, dest.top), Math.min(r, dest.right), Math.min(b, dest.bottom + 2f), cutOut);
+            drawTile(canvas, s.bitmap, shownTile, dest, crop, 1f, occluder, 1f);
+            canvas.drawRect(dest.left - 2f, dest.top - 2f, dest.right + 2f, dest.bottom + 2f, fade);
+            canvas.restoreToCount(cut);
+        }
         canvas.restoreToCount(save);
     }
 
