@@ -1,7 +1,7 @@
 {
-  "versionCode": 143,
-  "versionName": "1.4.2",
-  "apk": "WeatherLive-1.4.2.apk",
-  "sha256": "d3c222c5d13f3f0560646ac0733dc99d63b27c999d960f8ba5e86631884a5fa0",
-  "notes": "천둥번개: 먹구름과 어두운 하늘을 더 진하게, 번개 빛이 화면 크기에 맞게(폴더블 펼친 화면에서 덜 번지게)"
+  "versionCode": 144,
+  "versionName": "1.4.3",
+  "apk": "WeatherLive-1.4.3.apk",
+  "sha256": "35cd7ff9bd258bb29b266aa7c81e25b65dcffe0bd0c287ae3da4888379958a19",
+  "notes": "천둥번개: 직접 만든 뭉게구름 10겹으로 새로 구성(화면 위 40%, 맨 위까지 채움), 구름 아래 사진은 밝게"
 }
