@@ -1,7 +1,7 @@
 {
-  "versionCode": 144,
-  "versionName": "1.4.3",
-  "apk": "WeatherLive-1.4.3.apk",
-  "sha256": "35cd7ff9bd258bb29b266aa7c81e25b65dcffe0bd0c287ae3da4888379958a19",
-  "notes": "천둥번개: 직접 만든 뭉게구름 10겹으로 새로 구성(화면 위 40%, 맨 위까지 채움), 구름 아래 사진은 밝게"
+  "versionCode": 145,
+  "versionName": "1.4.4",
+  "apk": "WeatherLive-1.4.4.apk",
+  "sha256": "848d81b674f6c4a8cef942baabe6c431f0fb57ae6a54fdd4f8db2fb091e6cc49",
+  "notes": "천둥번개: 구름을 덜 빽빽하게(틈 사이로 하늘), 층마다 흐르는 속도 차이를 크게"
 }
