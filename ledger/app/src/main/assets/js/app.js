@@ -54,6 +54,9 @@
   const PALETTE = ['#e07a3f', '#3f7fbf', '#2f9e8f', '#8a63c9', '#d4508a', '#7d8f2e', '#c9813a', '#4a8fd4', '#b0533d', '#5f6fd1', '#2d8a5a', '#a35fa8'];
   const catColor = c => { let h = 0; for (const ch of String(c)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
   const acc = id => S.accounts.find(a => a.id === id);
+  // 카드사·은행 (값은 문자 파서가 돌려주는 이름과 같아야 함)
+  const ISSUERS = [['신한', '신한'], ['국민', 'KB국민'], ['삼성', '삼성'], ['현대', '현대'], ['롯데', '롯데'], ['하나', '하나'], ['우리', '우리'], ['BC', 'BC(비씨)'], ['농협', 'NH농협'], ['기업', 'IBK기업'], ['씨티', '씨티'], ['카카오뱅크', '카카오뱅크'], ['토스', '토스'], ['케이뱅크', '케이뱅크'], ['수협', '수협'], ['광주', '광주'], ['전북', '전북'], ['제주', '제주'], ['부산', 'BNK부산'], ['경남', 'BNK경남'], ['대구', 'iM뱅크(대구)'], ['우체국', '우체국'], ['새마을', '새마을금고'], ['신협', '신협']];
+  const issuerOf = a => { if (!a) return ''; if (a.issuer) return a.issuer; const base = a.name.replace(/\(.*?\)/g, '').replace(/\s/g, ''); const d = P.detectIssuer(/카드|체크/.test(base) ? base : base + '카드'); return d ? d.issuer : ''; };
   const accName = id => (acc(id) || {}).name || '미지정';
 
   // ---------- 아이콘 ----------
@@ -340,11 +343,14 @@
     const total = bills.reduce((x, y) => x + y.b.amount, 0);
     return `<div class="cols"><div class="col">
       <div class="card center"><span class="sticker">다가오는 카드 결제 합계</span><div class="big num">${won(total)}원</div><small class="muted">이용기간 사용액 − 취소 금액 기준 예상치</small></div>
-      <button class="btn block" onclick="A.editAcct('','card')">+ 카드 추가</button>
+      <button class="btn primary block" onclick="A.editAcct('','card')">+ 카드 등록</button>
+      <small class="muted" style="padding:0 4px">카드마다 '문자에서 이번 달 내역 불러오기'로 이미 받은 결제 문자를 한 번에 등록할 수 있어요.</small>
     </div><div class="col">
       ${bills.map(({ a, b }) => `<div class="card"><div class="row"><b>${esc(a.name)}</b><button class="link" onclick="A.editAcct('${a.id}')">설정 ›</button></div>
+        <small class="muted">${issuerOf(a) ? esc((ISSUERS.find(x => x[0] === issuerOf(a)) || [0, issuerOf(a)])[1]) + (a.last4 ? ' · 끝 ' + esc(a.last4) : '') : '카드사 미지정'}</small>
         <div class="kv" style="margin-top:6px"><div><span class="muted">결제일</span><b>${dLabel(b.payDate)}</b></div><div><span class="muted">예상 청구금액</span><b class="num">${won(b.amount)}원</b></div>
         <div><span class="muted">이용기간</span><b style="font-size:13px">${b.from.slice(5).replace('-', '/')} ~ ${b.to.slice(5).replace('-', '/')}</b></div><div><span class="muted">현재 미결제 잔액</span><b class="num">${won(b.outstanding)}</b></div></div>
+        <button class="btn small block" style="margin-top:10px" onclick="A.smsImport('${a.id}')">문자에서 이번 달 내역 불러오기</button>
         <details style="margin-top:8px"><summary class="muted" style="font-size:13px">이용 내역 ${b.items.length}건</summary>${txList(sortTx(b.items))}</details></div>`).join('') || '<div class="empty">등록된 카드가 없어요. 카드 결제 문자가 오면 자동으로 추가돼요.</div>'}
     </div></div>`;
   }
@@ -443,7 +449,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -596,19 +602,26 @@
         <label class="f"><span>이름</span><input class="in-f" id="a-name" value="${esc(a.name)}" placeholder="예: 국민은행 월급통장, 신한카드"></label>
         <label class="f"><span>종류</span><select class="in-f" id="a-kind" onchange="A.acctKind()" ${id === 'cash' ? 'disabled' : ''}>${Object.entries(C.ACCOUNT_KINDS).map(([k, v]) => `<option value="${k}" ${k === a.kind ? 'selected' : ''}>${v.name}${v.asset ? '' : ' (부채)'}</option>`).join('')}</select></label>
         <label class="f"><span id="a-open-l">${C.isLiability(a) ? '현재 남은 금액 (기초)' : '현재 잔액 (기초)'}</span><input class="in-f num" id="a-open" inputmode="numeric" value="${a.open ? won(a.open) : ''}" oninput="A.fmt(this)" placeholder="0"></label>
-        <div id="a-card" ${a.kind === 'card' ? '' : 'hidden'} class="stack"><div class="fgrid"><label class="f"><span>결제일</span><input class="in-f" type="number" min="1" max="31" id="a-pay" value="${a.payDay || 14}"></label><label class="f"><span>이용기간 시작일</span><input class="in-f" type="number" min="1" max="31" id="a-start" value="${a.startDay || 1}"></label></div>
-          <label class="f"><span>카드 끝 4자리 (문자 구분용, 선택)</span><input class="in-f" id="a-last4" inputmode="numeric" maxlength="4" value="${esc(a.last4 || '')}"></label>
+        <div id="a-card" ${a.kind === 'card' ? '' : 'hidden'} class="stack">
+          <label class="f"><span>카드사 (결제 문자 구분용)</span><select class="in-f" id="a-issuer" onchange="A.issuerPick()"><option value="">선택 안 함</option>${ISSUERS.map(([v, l]) => `<option value="${v}" ${v === issuerOf(a) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <div class="fgrid"><label class="f"><span>결제일</span><input class="in-f" type="number" min="1" max="31" id="a-pay" value="${a.payDay || 14}"></label><label class="f"><span>이용기간 시작일</span><input class="in-f" type="number" min="1" max="31" id="a-start" value="${a.startDay || 1}"></label></div>
+          <label class="f"><span>카드 끝 4자리 (같은 카드사 카드가 여러 장이면 입력)</span><input class="in-f" id="a-last4" inputmode="numeric" maxlength="4" value="${esc(a.last4 || '')}"></label>
           <small class="muted">이용기간 시작일이 1일이면 '전월 1일~말일' 사용분이, 그 외에는 '전전월 시작일~전월 시작일 전날' 사용분이 결제일에 청구된다고 계산해요. 카드사 안내에 맞춰 바꿔 주세요.</small></div>
         <div id="a-loan" ${a.kind === 'loan' ? '' : 'hidden'}><label class="f"><span>연 이자율 % (참고용)</span><input class="in-f" id="a-rate" inputmode="decimal" value="${esc(a.rate || '')}"></label></div>
         <small class="muted">기초 잔액은 기록을 시작하는 시점의 금액이에요. 이후 잔액은 거래와 이체로 자동 계산돼요.</small>
         <button class="btn primary" onclick="A.saveAcct('${a.id}')">저장</button>${id && id !== 'cash' ? `<button class="btn danger" onclick="A.delAcct('${a.id}')">삭제</button>` : ''}</div>`);
     },
+    issuerPick() { const v = val('a-issuer'); const n = $('a-name'); if (v && n && !n.value.trim()) n.value = (ISSUERS.find(x => x[0] === v) || [v, v])[1].replace(/\(.*\)/, '') + '카드'; },
     acctKind() { const k = val('a-kind'); $('a-card').hidden = k !== 'card'; $('a-loan').hidden = k !== 'loan'; $('a-open-l').textContent = C.ACCOUNT_KINDS[k].asset ? '현재 잔액 (기초)' : '현재 남은 금액 (기초)'; },
     saveAcct(id) {
       const name = val('a-name').trim(); if (!name) return toast('이름을 입력해 주세요');
       const a = acc(id) || { id }; const isNew = !acc(id);
-      Object.assign(a, { name, kind: id === 'cash' ? 'cash' : val('a-kind'), open: num(val('a-open')), payDay: Math.min(31, Math.max(1, num(val('a-pay')) || 14)), startDay: Math.min(31, Math.max(1, num(val('a-start')) || 1)), last4: val('a-last4').trim(), rate: val('a-rate').trim(), auto: false });
-      if (isNew) S.accounts.push(a); save(); closeSheet(); render(); toast('저장했어요');
+      Object.assign(a, { name, kind: id === 'cash' ? 'cash' : val('a-kind'), open: num(val('a-open')), payDay: Math.min(31, Math.max(1, num(val('a-pay')) || 14)), startDay: Math.min(31, Math.max(1, num(val('a-start')) || 1)), last4: val('a-last4').replace(/\D/g, '').slice(-4), rate: val('a-rate').trim(), auto: false });
+      if (a.kind === 'card') a.issuer = val('a-issuer') || issuerOf({ name }); else delete a.issuer;
+      if (isNew) S.accounts.push(a); save(); render();
+      if (isNew && a.kind === 'card') {
+        sheet('카드를 등록했어요', `<div class="stack"><p style="margin:0">${esc(a.name)}의 이번 달 사용내역을 문자함에서 불러올까요?</p><small class="muted">결제·취소 문자만 골라 보여드리고, 확인한 것만 등록해요.</small><div class="btns"><button class="btn" onclick="A.closeSheet()">나중에</button><button class="btn primary" onclick="A.smsImport('${a.id}')">문자에서 불러오기</button></div></div>`);
+      } else { closeSheet(); toast('저장했어요'); }
     },
     delAcct(id) {
       const used = S.tx.some(t => t.acct === id || t.toAcct === id) || S.trades.some(t => t.acct === id) || S.dividends.some(d => d.acct === id) || S.fixed.some(f => f.acct === id || f.toAcct === id);
@@ -699,6 +712,43 @@
       save(); closeSheet(); render(); toast('저장했어요');
     },
     delDiv(id) { ask('이 배당 기록을 삭제할까요?', '삭제', () => { S.dividends = S.dividends.filter(d => d.id !== id); save(); render(); }, true); },
+
+    // 문자함에서 카드 사용내역 불러오기 (이번 달 1일 ~ 지금)
+    async smsImport(cardId) {
+      const card = acc(cardId); if (!card) return;
+      const issuer = issuerOf(card);
+      if (!issuer) { toast('카드사를 먼저 골라 주세요'); return A.editAcct(cardId); }
+      if (!HAS_NATIVE) { closeSheet(); return toast('휴대폰 앱에서 사용할 수 있어요'); }
+      const now = new Date(); const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      sheet('문자 불러오기', '<div class="empty">문자함을 확인하는 중…</div>');
+      const r = await nativeAsync('readSms', String(from), String(now.getTime()));
+      if (!r.ok) {
+        if (r.error === 'blocked') return sheet('문자 읽기 권한 필요', `<div class="stack"><p style="margin:0">문자 읽기 권한이 꺼져 있어요. 앱 설정 &gt; 권한 &gt; SMS에서 허용해 주세요.</p><button class="btn primary" onclick="A.openAppSettings()">앱 설정 열기</button></div>`);
+        closeSheet(); return toast(r.error === 'denied' ? '문자 읽기 권한을 허용해야 불러올 수 있어요' : '문자를 읽지 못했어요');
+      }
+      const ym = C.monthOf(today());
+      A._imp = { cardId, items: C.planSmsImport(S, r.msgs || [], card, issuer, P.parse, ym + '-01', today()), scanned: r.scanned || 0, fin: (r.msgs || []).length };
+      A.smsImportView();
+    },
+    smsImportView() {
+      const imp = A._imp; const card = acc(imp.cardId); const items = imp.items; const n = items.filter(i => i.checked).length;
+      const badge = i => i.status === 'dup' ? '<span class="tag">이미 등록됨</span>' : i.status === 'similar' ? '<span class="tag warn">비슷한 거래 있음</span>' : '';
+      sheet(card.name + ' · 이번 달 문자', `<div class="stack">
+        <small class="muted">문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 이 카드 내역은 ${items.length}건이에요.${card.last4 ? ' (끝 4자리 ' + esc(card.last4) + ' 기준)' : ''}</small>
+        ${items.length ? `<div class="card tight">${items.map((i, k) => `<label class="tx" style="cursor:pointer"><input type="checkbox" ${i.checked ? 'checked' : ''} onchange="A.smsImportCheck(${k},this.checked)" style="width:20px;height:20px;flex:0 0 auto"><div class="t"><b>${esc(i.p.merchant || '(상호 없음)')}${i.p.cancel ? '<span class="tag warn">취소</span>' : ''}${badge(i)}</b><small>${i.p.date.slice(5).replace('-', '/')} ${i.p.time || ''}${i.p.installment ? ' · ' + esc(i.p.installment) : ''}${i.note && i.status === 'similar' ? ' · ' + esc(i.note) : ''}</small></div><div class="a num">${i.p.cancel ? '+' : '−'}${won(i.p.amount)}</div></label>`).join('')}</div>`
+          : `<div class="empty">이 카드의 이번 달 결제 문자를 찾지 못했어요.<br>카드사${card.last4 ? '와 끝 4자리' : ''}가 맞는지 확인해 주세요.</div>`}
+        <small class="muted">이미 등록된 결제는 빼고, 직접 입력한 거래와 날짜·금액이 같은 건 체크를 꺼 두었어요. 취소 문자는 원래 결제를 찾아 취소 처리해요.</small>
+        <div class="btns"><button class="btn" onclick="A.closeSheet()">닫기</button>${items.length ? `<button class="btn primary" onclick="A.smsImportDo()" ${n ? '' : 'disabled'}>선택한 ${n}건 등록</button>` : ''}</div></div>`);
+    },
+    smsImportCheck(k, on) { A._imp.items[k].checked = on; A.smsImportView(); },
+    smsImportDo() {
+      const imp = A._imp; const card = acc(imp.cardId); if (!card) return;
+      const r = C.importPlanned(S, imp.items, card, 'sms'); A._imp = null;
+      save(); checkBudget(); closeSheet(); render();
+      toast(`${r.added}건 등록${r.cancelled ? ', 취소 ' + r.cancelled + '건 반영' : ''}${r.dup ? ', 중복 ' + r.dup + '건 제외' : ''}`);
+      if (S.tx.some(t => t.review && t.acct === card.id)) setTimeout(() => A.sheetReview(), 600);
+    },
+    openAppSettings() { nativeSync('openAppSettings'); closeSheet(); },
 
     // 전체 메뉴
     sheetAll() {

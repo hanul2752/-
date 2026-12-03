@@ -20,6 +20,8 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
       biometric: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true })), 10),
       saveFile: (id, name, mime, b64) => { window.__calls.push(['saveFile', name, mime, b64]); setTimeout(() => App.cb(id, '{"ok":true}'), 10); },
       openFile: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true, text: window.__restore })), 10),
+      readSms: (id, from, to) => { window.__calls.push(['readSms', from, to]); setTimeout(() => App.cb(id, JSON.stringify(window.__readSms || { ok: true, msgs: [], scanned: 0 })), 10); },
+      openAppSettings: () => window.__calls.push(['openAppSettings']),
       http: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: false, error: 'offline' })), 10)
     };
   });
@@ -27,7 +29,7 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   ok(await p.evaluate(() => JSON.parse(window.__store).tx.length === 0), '휴대폰 첫 실행은 빈 데이터 (예시 데이터 없음)');
   // 1. 빠른 추가로 지출 입력 + 자동 분류 학습
   await p.click('.nav .plus'); await p.fill('#t-amt', '12500'); await p.fill('#t-merchant', '스타벅스 역삼점');
-  await p.click('#t-cats .chip:has-text("카페·간식")'); await p.click('text=저장');
+  await p.click('#t-cats .chip:has-text("카페·간식")'); await p.click('text=저장'); await p.waitForSelector('.sheet', { state: 'detached' });
   let st = await p.evaluate(() => JSON.parse(window.__store));
   ok(st.tx.length === 1 && st.tx[0].amount === 12500 && st.tx[0].cat === '카페·간식', '지출 입력 저장');
   ok(Object.values(st.rules).includes('카페·간식'), '상호명 분류 학습');
@@ -108,6 +110,35 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   await p.setViewportSize({ width: 344, height: 880 });
   for (const pg of ['home', 'calendar', 'list', 'stats', 'budget', 'fixed', 'assets', 'debts', 'invest', 'cards', 'settings']) { await p.evaluate(x => A.go(x), pg); if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) { fail++; console.log('FAIL 폴드 접힘(344px) 가로 넘침', pg); } }
   console.log('ok   폴드 접힘 화면(344px) 전 페이지 가로 넘침 점검');
+  // 12. 카드 등록 → 이번 달 문자 불러오기
+  await p.evaluate(() => { const d = new Date(); const md = (d.getMonth() + 1) + '/' + String(d.getDate()).padStart(2, '0'); const ts = d.getTime();
+    window.__readSms = { ok: true, scanned: 120, msgs: [
+      { text: `[Web발신]\n현대카드 승인 홍*동 33,000원 일시불 ${md} 09:10 쿠팡`, ts: ts - 3000 },
+      { text: `[Web발신]\n현대카드 승인 홍*동 4,500원 일시불 ${md} 09:30 메가커피`, ts: ts - 2000 },
+      { text: `[Web발신]\n현대카드 취소 홍*동 4,500원 ${md} 09:40 메가커피`, ts: ts - 1000 },
+      { text: `[Web발신]\n삼성카드 승인 홍*동 9,000원 일시불 ${md} 10:00 다른카드`, ts: ts } ] }; });
+  await p.evaluate(() => A.go('cards')); await p.click('text=+ 카드 등록');
+  await p.selectOption('#a-issuer', '현대');
+  ok(await p.inputValue('#a-name') === '현대카드', '카드사 고르면 이름 자동 입력');
+  await p.fill('#a-pay', '25'); await p.click('.sheet >> text=저장');
+  ok(await p.isVisible('text=문자에서 불러오기'), '카드 등록 직후 불러오기 안내');
+  await p.click('.sheet >> text=문자에서 불러오기'); await p.waitForTimeout(80);
+  const rs = await p.evaluate(() => window.__calls.find(c => c[0] === 'readSms'));
+  const fromD = new Date(Number(rs[1]));
+  ok(fromD.getDate() === 1 && fromD.getHours() === 0 && typeof rs[1] === 'string', '이번 달 1일 0시부터 조회');
+  ok(await p.$$eval('.sheet label.tx', l => l.length) === 3, '현대카드 문자만 3건 표시 (삼성 제외)');
+  await p.click('.sheet >> text=/선택한 3건 등록/'); await p.waitForTimeout(50);
+  st = await p.evaluate(() => JSON.parse(window.__store));
+  const hd = st.accounts.find(a => a.name === '현대카드');
+  ok(hd && hd.issuer === '현대' && hd.payDay === 25, '카드 등록 정보 저장');
+  const hdTx = st.tx.filter(t => t.acct === hd.id);
+  ok(hdTx.length === 3 && hdTx.find(t => t.merchant === '메가커피' && !t.isCancel).cancelled === true, '결제 2건 + 취소 1건 등록, 취소 연결');
+  await p.evaluate(() => A.closeSheet());
+  await p.evaluate(() => A.smsImport(JSON.parse(window.__store).accounts.find(a => a.name === '현대카드').id)); await p.waitForTimeout(80);
+  ok(await p.$$eval('.sheet .tag', t => t.filter(x => x.textContent === '이미 등록됨').length) === 3 && await p.isVisible('text=선택한 0건 등록'), '다시 불러오면 모두 이미 등록됨');
+  await p.evaluate(() => { window.__readSms = { ok: false, error: 'blocked' }; A.smsImport(JSON.parse(window.__store).accounts.find(a => a.name === '현대카드').id); }); await p.waitForTimeout(80);
+  ok(await p.isVisible('text=앱 설정 열기'), '권한 거부 시 앱 설정 안내');
+  await p.evaluate(() => A.closeSheet());
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();

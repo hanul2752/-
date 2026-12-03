@@ -493,17 +493,28 @@
 
   // ---------- 자동 기록(문자·알림) 적용 ----------
   // parsed: Parser.parse() 결과. 반환 {status:'added'|'duplicate'|'cancelled'|'cancel-unmatched'|'ignored', tx}
+  // 계좌의 카드사·은행: 등록 시 고른 issuer 우선, 없으면 이름에서 추정
+  function issuerMatch(a, issuer) {
+    if (!issuer) return false;
+    if (a.issuer) return a.issuer === issuer;
+    return a.name.replace(/\s/g, '').includes(issuer);
+  }
   function findAccountFor(s, parsed) {
     if (!parsed.issuer) return null;
     const want = parsed.kind === 'card' ? ['card'] : ['bank', 'saving', 'deposit', 'broker'];
-    const cands = s.accounts.filter(a => want.includes(a.kind) && a.name.replace(/\s/g, '').includes(parsed.issuer));
-    if (parsed.last4) { const m = cands.find(a => (a.last4 || '') === parsed.last4); if (m) return m; }
+    const cands = s.accounts.filter(a => want.includes(a.kind) && issuerMatch(a, parsed.issuer));
+    if (parsed.last4) {
+      const m = cands.find(a => (a.last4 || '') === parsed.last4); if (m) return m;
+      // 끝 4자리가 다른 카드로 등록돼 있으면 그 카드에는 넣지 않음
+      const noLast = cands.find(a => !a.last4); if (noLast) return noLast;
+      return null;
+    }
     return cands[0] || null;
   }
   function ensureAccount(s, parsed) {
     let a = findAccountFor(s, parsed);
     if (!a) {
-      a = { id: uid(), name: parsed.issuer + (parsed.kind === 'card' ? '카드' : ''), kind: parsed.kind === 'card' ? 'card' : 'bank', open: 0, last4: parsed.last4 || '', payDay: 14, startDay: 1, auto: true };
+      a = { id: uid(), name: parsed.issuer + (parsed.kind === 'card' ? '카드' : '') + (parsed.last4 ? '(' + parsed.last4 + ')' : ''), issuer: parsed.issuer, kind: parsed.kind === 'card' ? 'card' : 'bank', open: 0, last4: parsed.last4 || '', payDay: 14, startDay: 1, auto: true };
       if (parsed.kind !== 'card' && /카드$/.test(a.name)) a.name = parsed.issuer;
       s.accounts.push(a);
     }
@@ -512,17 +523,22 @@
   function fingerprint(p) { return [p.kind, p.issuer, p.amount, p.date, p.time || '', normMerchant(p.merchant), p.cancel ? 'C' : 'A'].join('|'); }
   const minutes = (d, t) => { const dt = parseDate(d); const [h, m] = (t || '00:00').split(':').map(Number); return dt.getTime() / 60000 + h * 60 + m; };
 
-  function applyParsed(s, p, src) {
+  // 이미 자동 기록된 같은 결제(문자·알림 중복) 찾기: 금액·기관·시각(±3분)·상호 일치
+  function findAutoDup(s, p) {
+    return s.tx.find(t => t.auto && t.amount === p.amount && t.issuer === p.issuer && !!t.isCancel === !!p.cancel &&
+      t.date === p.date && Math.abs(minutes(t.date, t.time) - minutes(p.date, p.time)) <= 3 &&
+      (!p.merchant || !t.merchant || normMerchant(t.merchant) === normMerchant(p.merchant)));
+  }
+  // opts.acctId: 계좌를 직접 지정(문자 불러오기에서 선택한 카드)
+  function applyParsed(s, p, src, opts) {
+    opts = opts || {};
     if (!p || !p.amount) return { status: 'ignored' };
     const fp = fingerprint(p);
     if (s.seen[fp]) return { status: 'duplicate' };
-    // 같은 결제가 문자와 앱 알림으로 동시에 들어오는 경우: 금액·기관·시각(±3분)·상호 일치 시 중복
-    const dup = s.tx.find(t => t.auto && t.amount === p.amount && t.issuer === p.issuer && !!t.isCancel === !!p.cancel &&
-      t.date === p.date && Math.abs(minutes(t.date, t.time) - minutes(p.date, p.time)) <= 3 &&
-      (!p.merchant || !t.merchant || normMerchant(t.merchant) === normMerchant(p.merchant)));
+    const dup = findAutoDup(s, p);
     s.seen[fp] = 1;
     if (dup) return { status: 'duplicate', tx: dup };
-    const acc = ensureAccount(s, p);
+    const acc = (opts.acctId && s.accounts.find(a => a.id === opts.acctId)) || ensureAccount(s, p);
     if (p.cancel) {
       // 원 결제 찾기: 같은 계좌·금액, 30일 이내, 아직 취소되지 않음, 상호 일치 우선
       const cands = s.tx.filter(t => t.acct === acc.id && t.amount === p.amount && !t.cancelled && !t.isCancel && t.type === 'out' && t.date <= p.date && t.date >= addDays(p.date, -60));
@@ -537,6 +553,36 @@
     const t = { id: uid(), date: p.date, time: p.time, type, amount: p.amount, cat, merchant: p.merchant || '', acct: acc.id, memo: p.installment ? p.installment : '', src, auto: true, issuer: p.issuer, review: !guessCategory(s, p.merchant) };
     s.tx.push(t);
     return { status: 'added', tx: t };
+  }
+
+  // ---------- 문자함에서 카드 사용내역 불러오기 ----------
+  // msgs: [{text, ts}], parse: Parser.parse, card: 카드 계좌, cardIssuer: 카드사
+  // 반환: 화면에 보여줄 후보 목록 (status: new | dup | similar, checked 기본값)
+  function planSmsImport(s, msgs, card, cardIssuer, parse, from, to) {
+    const out = []; const seenLocal = {};
+    const sorted = msgs.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    for (const m of sorted) {
+      const p = parse(m.text, new Date(m.ts || Date.now()));
+      if (!p || p.kind !== 'card' || p.issuer !== cardIssuer) continue;
+      if (card.last4 && p.last4 && card.last4 !== p.last4) continue;
+      if ((from && p.date < from) || (to && p.date > to)) continue;
+      const fp = fingerprint(p);
+      if (seenLocal[fp]) continue; seenLocal[fp] = 1;
+      let status = 'new', note = '';
+      if (s.seen[fp] || findAutoDup(s, p)) { status = 'dup'; note = '이미 등록됨'; }
+      else if (s.tx.some(t => !t.auto && t.acct === card.id && t.type === 'out' && t.amount === p.amount && t.date === p.date && !t.cancelled)) { status = 'similar'; note = '같은 날 같은 금액의 직접 입력 거래 있음'; }
+      out.push({ p, text: m.text, ts: m.ts, status, note, checked: status === 'new' });
+    }
+    return out;
+  }
+  // 선택된 후보를 시간순으로 등록 (취소 문자는 앞선 결제와 연결됨)
+  function importPlanned(s, items, card, src) {
+    const r = { added: 0, cancelled: 0, dup: 0 };
+    items.filter(i => i.checked).sort((a, b) => (a.ts || 0) - (b.ts || 0)).forEach(i => {
+      const res = applyParsed(s, i.p, src || 'sms', { acctId: card.id });
+      if (res.status === 'added') r.added++; else if (res.status === 'cancelled' || res.status === 'cancel-unmatched') r.cancelled++; else r.dup++;
+    });
+    return r;
   }
 
   // 원 결제 취소 수동 처리/복구
@@ -587,7 +633,7 @@
     sumRange, sumMonth, byDay, byCategory, series, budgetFor, budgetStatus, budgetAlerts,
     balances, portfolio, investSummary, investByBroker, dividendsBy, realizedBy, netWorth, recordSnapshot,
     cardPeriod, nextPayDate, cardBill, occurrences, applyFixed, upcomingFixed,
-    normMerchant, learn, guessCategory, applyParsed, fingerprint, setCancelled, search, sha256
+    normMerchant, learn, guessCategory, applyParsed, fingerprint, issuerMatch, planSmsImport, importPlanned, setCancelled, search, sha256
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

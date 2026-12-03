@@ -24,6 +24,8 @@ import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.provider.Telephony;
+import android.database.Cursor;
 import android.util.Base64;
 import android.view.View;
 import android.view.Window;
@@ -35,6 +37,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -58,7 +61,7 @@ public class MainActivity extends Activity {
     static final String ACTION_QUICK = "com.sw.ledger.QUICK_ADD";
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/index.html";
-    private static final int REQ_SAVE = 11, REQ_OPEN = 12, REQ_PERM_SMS = 21, REQ_PERM_NOTI = 22;
+    private static final int REQ_SAVE = 11, REQ_OPEN = 12, REQ_PERM_SMS = 21, REQ_PERM_NOTI = 22, REQ_PERM_READ = 23;
     private static final String CH_BUDGET = "budget";
 
     private static WeakReference<MainActivity> current = new WeakReference<>(null);
@@ -70,6 +73,8 @@ public class MainActivity extends Activity {
     private String launchAction = "";
     private String saveCb, saveB64, openCb;
     private boolean pageReady = false;
+    private String readCb;
+    private long readFrom, readTo;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -215,6 +220,46 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    /** 문자함에서 기간 안의 결제·입출금 문자만 읽는다 (개인 문자는 걸러냄). */
+    private void readInbox(String cb, long from, long to) {
+        io.execute(() -> {
+            JSONArray arr = new JSONArray();
+            String[] cols = {Telephony.Sms.BODY, Telephony.Sms.DATE, Telephony.Sms.ADDRESS};
+            try (Cursor c = getContentResolver().query(Telephony.Sms.Inbox.CONTENT_URI, cols,
+                    Telephony.Sms.DATE + ">=? AND " + Telephony.Sms.DATE + "<=?",
+                    new String[]{String.valueOf(from), String.valueOf(to)}, Telephony.Sms.DATE + " ASC")) {
+                int scanned = 0;
+                while (c != null && c.moveToNext() && arr.length() < 3000) {
+                    scanned++;
+                    String body = c.getString(0);
+                    if (!Store.looksFinancial(body)) continue;
+                    JSONObject o = new JSONObject();
+                    o.put("text", body);
+                    o.put("ts", c.getLong(1));
+                    o.put("from", c.getString(2) == null ? "" : c.getString(2));
+                    arr.put(o);
+                }
+                JSONObject r = res(true, "msgs", arr);
+                r.put("scanned", scanned);
+                callback(cb, r);
+            } catch (Exception e) {
+                callback(cb, res(false, "error", String.valueOf(e.getMessage())));
+            }
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(req, perms, results);
+        if (req == REQ_PERM_READ && readCb != null) {
+            String cb = readCb;
+            readCb = null;
+            boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+            if (ok) readInbox(cb, readFrom, readTo);
+            else callback(cb, res(false, "error", shouldShowRequestPermissionRationale(Manifest.permission.READ_SMS) ? "denied" : "blocked"));
+        }
+    }
+
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
@@ -292,6 +337,21 @@ public class MainActivity extends Activity {
                 o.put("bio", biometricAvailable());
             } catch (Exception ignored) { }
             return o.toString();
+        }
+
+        @JavascriptInterface
+        public void readSms(String cb, String from, String to) {
+            main.post(() -> {
+                long f = Long.parseLong(from), t = Long.parseLong(to);
+                if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) { readInbox(cb, f, t); return; }
+                readCb = cb; readFrom = f; readTo = t;
+                requestPermissions(new String[]{Manifest.permission.READ_SMS}, REQ_PERM_READ);
+            });
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            main.post(() -> startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))));
         }
 
         @JavascriptInterface

@@ -92,5 +92,30 @@ eq(C.sha256('abc'), 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20
 eq(C.sha256('가계부').length, 64, 'sha256 한글');
 const n = C.normalize({ver:2,tx:[],accounts:[],settings:{menus:[{id:'stats',show:false},{id:'bogus'}]}});
 eq([n.settings.menus[0].id, n.settings.menus.length, n.accounts[0].id], ['stats', C.MENU_DEFS.length, 'cash'], 'normalize');
+// 문자함 불러오기
+{
+  const t = C.defaults();
+  t.accounts.push({id:'sh1',name:'신한 딥드림',kind:'card',issuer:'신한',last4:'1234',open:0},{id:'sh2',name:'신한 체크',kind:'card',issuer:'신한',last4:'9999',open:0});
+  t.tx.push({id:'m1',date:'2026-12-02',type:'out',amount:8000,cat:'식비',merchant:'김밥',acct:'sh1',src:'manual'});
+  const ts = (d,h)=>new Date(2026,11,d,h,0).getTime();
+  const msgs = [
+    {text:'[Web발신]\n신한카드(1234)승인 홍*동 12,500원(일시불)12/01 10:00 스타벅스 누적12,500원', ts:ts(1,10)},
+    {text:'[Web발신]\n신한카드(1234)승인 홍*동 8,000원(일시불)12/02 12:00 김밥천국', ts:ts(2,12)},
+    {text:'[Web발신]\n신한카드(9999)승인 홍*동 5,000원(일시불)12/02 13:00 다른카드', ts:ts(2,13)},
+    {text:'[Web발신]\n삼성카드 승인 홍*동 7,000원 일시불 12/02 14:00 GS25', ts:ts(2,14)},
+    {text:'[Web발신]\n신한카드(1234)취소 홍*동 12,500원(일시불)12/02 18:00 스타벅스', ts:ts(2,18)},
+    {text:'[Web발신]\n신한카드(1234)승인 홍*동 3,000원(일시불)11/30 09:00 지난달', ts:ts(2,19)},
+  ];
+  const plan = C.planSmsImport(t, msgs, t.accounts.find(a=>a.id==='sh1'), '신한', P.parse, '2026-12-01', '2026-12-03');
+  eq(plan.map(i=>i.p.amount+':'+i.status+':'+i.checked), ['12500:new:true','8000:similar:false','12500:new:true'], '불러오기 후보(다른 카드·다른 카드사·지난달 제외, 직접 입력과 비슷한 건 체크 해제)');
+  const r = C.importPlanned(t, plan, t.accounts.find(a=>a.id==='sh1'));
+  eq([r.added, r.cancelled], [1,1], '결제 1건 등록 + 취소 연결');
+  eq(t.tx.filter(x=>x.auto).every(x=>x.acct==='sh1'), true, '선택한 카드로 등록');
+  const plan2 = C.planSmsImport(t, msgs, t.accounts.find(a=>a.id==='sh1'), '신한', P.parse, '2026-12-01', '2026-12-03');
+  eq(plan2.filter(i=>i.status==='dup').length, 2, '다시 불러오면 이미 등록됨 표시');
+  // 끝 4자리 다른 카드가 있으면 자동 기록 시 엉뚱한 카드에 넣지 않음
+  const r3 = C.applyParsed(t, P.parse('신한카드(5555)승인 홍*동 1,000원(일시불)12/03 09:00 편의점', new Date(2026,11,3,10)), 'sms');
+  eq(t.accounts.find(a=>a.id===r3.tx.acct).last4, '5555', '끝 4자리 다른 신한카드는 새 카드로 생성');
+}
 console.log(fail ? fail + ' failures' : 'core: all checks passed');
 process.exit(fail ? 1 : 0);
