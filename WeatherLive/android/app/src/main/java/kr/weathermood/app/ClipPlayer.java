@@ -217,6 +217,20 @@ final class ClipPlayer {
         drawTile(canvas, current.bitmap, tile, dest, crop, alpha * (1f - blend));
         if (blend > 0f) {
             drawTile(canvas, partner.bitmap, tile, dest, crop, alpha * blend);
+        } else {
+            // Played slowly, frames are blended into the next one so motion stays smooth.
+            float frac = position - (float) Math.floor(position);
+            if (frac > 0.02f) {
+                if (tile + 1 < tiles) {
+                    drawTile(canvas, current.bitmap, tile + 1, dest, crop, alpha * frac);
+                } else {
+                    int want = current.index == sheets - 1 ? loopSheet : current.index + 1;
+                    Sheet r = ready;
+                    if (r != null && r.index == want) {
+                        drawTile(canvas, r.bitmap, 0, dest, crop, alpha * frac);
+                    }
+                }
+            }
         }
         // A little past the edges so no partial pixel row escapes the fade.
         canvas.drawRect(dest.left - 2f, dest.top - 2f, dest.right + 2f, dest.bottom + 2f, fade);

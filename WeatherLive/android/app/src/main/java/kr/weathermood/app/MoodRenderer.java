@@ -243,7 +243,7 @@ final class MoodRenderer {
     }
 
     private void clouds(Canvas canvas, float f, int i) {
-        this.stormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, false);
+        // Clear clouds only: no grey wash over the photo (it made everything look foggy).
         this.stormLight.clip(this.context.getAssets(), canvas, this.paint, this.sceneHeight, this.t, f, false);
     }
 
@@ -608,6 +608,10 @@ final class MoodRenderer {
                 break;
             case "rain":
                 wind(canvas, f * 1.5625f, -(max * 2));
+                // Drops running down the window glass.
+                if (Float.isInfinite(this.retireCutoff)) {
+                    glassRain(canvas, -f, EffectDensity.glass(Math.round(effectValue * 0.5f)));
+                }
                 break;
             case "sun":
                 sun(canvas, f, amount);

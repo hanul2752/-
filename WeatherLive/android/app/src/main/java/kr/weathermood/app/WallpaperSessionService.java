@@ -18,7 +18,7 @@ import android.os.PowerManager;
 
 /* loaded from: classes.dex */
 public final class WallpaperSessionService extends Service {
-    private static final String CHANNEL = "wallpaper_session";
+    private static final String CHANNEL = "wallpaper_session_quiet";
     static boolean locationActive;
     static boolean running;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -96,8 +96,18 @@ public final class WallpaperSessionService extends Service {
             stopSelf();
             return 2;
         }
-        ((NotificationManager) getSystemService("notification")).createNotificationChannel(new NotificationChannel(CHANNEL, "홈·잠금화면 효과", 2));
-        Notification build = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher).setContentTitle("날씨라이브 · 라이브 배경 효과").setContentText("잠금 해제 때 위치 확인 · OFF 전까지 효과 유지").setContentIntent(PendingIntent.getActivity(this, 20, new Intent(this, (Class<?>) MainActivity.class), 201326592)).setOngoing(true).build();
+        // Android requires a notification while the service runs; keep it as quiet as possible:
+        // lowest importance (no sound, no status-bar icon, folded at the bottom), no badge.
+        NotificationManager quietManager = (NotificationManager) getSystemService("notification");
+        try {
+            quietManager.deleteNotificationChannel("wallpaper_session");
+        } catch (RuntimeException e) {
+            // Still in use by a running service: removed on a later start.
+        }
+        NotificationChannel quiet = new NotificationChannel(CHANNEL, "홈·잠금화면 효과", NotificationManager.IMPORTANCE_MIN);
+        quiet.setShowBadge(false);
+        quietManager.createNotificationChannel(quiet);
+        Notification build = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher).setContentTitle("날씨라이브 효과 켜짐").setContentIntent(PendingIntent.getActivity(this, 20, new Intent(this, (Class<?>) MainActivity.class), 201326592)).setOngoing(true).setPriority(Notification.PRIORITY_MIN).setVisibility(Notification.VISIBILITY_SECRET).build();
         boolean z = WeatherRepository.hasLocation(this) && WeatherRepository.configured(Settings.get(this));
         locationActive = false;
         if (Build.VERSION.SDK_INT >= 29) {

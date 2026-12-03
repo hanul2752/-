@@ -269,7 +269,7 @@ final class WidgetRenderer {
             float yt = yTime + s1 * 0.4f + iconSize + s1 * 1.3f;
             text(c, h.has("TMP") ? Math.round(h.optDouble("TMP")) + "°" : "-", cx, yt, s1 * 1.15f, TEXT, Paint.Align.CENTER, false);
             int pop = h.optInt("POP", 0);
-            text(c, pop + "%", cx, yt + s1 * 1.3f, s1 * 0.95f, pop >= 30 ? RAIN : SOFT, Paint.Align.CENTER, false);
+            text(c, WidgetRows.UMBRELLA + pop + "%", cx, yt + s1 * 1.3f, s1 * 0.95f, pop >= 30 ? RAIN : SOFT, Paint.Align.CENTER, false);
             col++;
         }
     }

@@ -35,7 +35,7 @@ import java.util.function.LongSupplier;
 
 /* loaded from: classes.dex */
 public final class HomeEffectsService extends Service {
-    private static final String CHANNEL = "home_effects";
+    private static final String CHANNEL = "home_effects_quiet";
     public static final String STOP = "kr.weathermood.app.STOP_EFFECTS";
     private boolean attached;
     private volatile boolean destroyed;
@@ -201,7 +201,17 @@ public final class HomeEffectsService extends Service {
         running = true;
         this.queryAt = 0L;
         refreshHomes();
-        ((NotificationManager) getSystemService("notification")).createNotificationChannel(new NotificationChannel(CHANNEL, "홈 화면 효과", 2));
+        // Android requires a notification while the service runs; keep it as quiet as possible:
+        // lowest importance (no sound, no status-bar icon, folded at the bottom), no badge.
+        NotificationManager quietManager = (NotificationManager) getSystemService("notification");
+        try {
+            quietManager.deleteNotificationChannel("home_effects");
+        } catch (RuntimeException e) {
+            // Still in use by a running service: removed on a later start.
+        }
+        NotificationChannel quiet = new NotificationChannel(CHANNEL, "홈 화면 효과", NotificationManager.IMPORTANCE_MIN);
+        quiet.setShowBadge(false);
+        quietManager.createNotificationChannel(quiet);
         this.prefs.registerOnSharedPreferenceChangeListener(this.changes);
         IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction("android.intent.action.WALLPAPER_CHANGED");
@@ -235,7 +245,7 @@ public final class HomeEffectsService extends Service {
 
     private void promote(boolean z) {
         boolean z2 = false;
-        Notification build = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher).setContentTitle("날씨라이브 · 홈 화면 효과").setContentText("기존 배경 유지 · 화면이 꺼지면 모션 중지").setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, (Class<?>) MainActivity.class), 201326592)).setOngoing(true).build();
+        Notification build = new Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_launcher).setContentTitle("날씨라이브 효과 켜짐").setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, (Class<?>) MainActivity.class), 201326592)).setOngoing(true).setPriority(Notification.PRIORITY_MIN).setVisibility(Notification.VISIBILITY_SECRET).build();
         LocationManager locationManager = (LocationManager) getSystemService("location");
         boolean isLocationEnabled = Build.VERSION.SDK_INT >= 28 ? locationManager.isLocationEnabled() : locationManager.isProviderEnabled("network") || locationManager.isProviderEnabled("gps");
         if (z && isLocationEnabled && WeatherRepository.hasLocation(this) && WeatherRepository.configured(this.prefs) && (this.prefs.getBoolean("auto", true) || this.prefs.getBoolean("frostEnabled", true))) {

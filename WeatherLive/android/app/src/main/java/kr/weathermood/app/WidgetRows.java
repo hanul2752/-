@@ -30,6 +30,8 @@ final class WidgetRows {
     private static final int[] ICON = {R.id.c0_icon, R.id.c1_icon, R.id.c2_icon, R.id.c3_icon, R.id.c4_icon, R.id.c5_icon, R.id.c6_icon};
     private static final int[] TEMP = {R.id.c0_temp, R.id.c1_temp, R.id.c2_temp, R.id.c3_temp, R.id.c4_temp, R.id.c5_temp, R.id.c6_temp};
     private static final int[] POP = {R.id.c0_pop, R.id.c1_pop, R.id.c2_pop, R.id.c3_pop, R.id.c4_pop, R.id.c5_pop, R.id.c6_pop};
+    /** Marks the percentage as the chance of rain (text-style umbrella, not the colour emoji). */
+    static final String UMBRELLA = "\u2602\uFE0E";
     private static final int RAIN = 0xFF8EC3F5;
     private static final int SOFT = 0xFFB9C6D3;
     private static final int GOLD = 0xFFE8D29A;
@@ -126,7 +128,7 @@ final class WidgetRows {
             v.setImageViewBitmap(ICON[i], icon(context, ForecastRepository.icon(h)));
             v.setTextViewText(TEMP[i], Math.round(h.optDouble("TMP")) + "°");
             int pop = h.optInt("POP", 0);
-            v.setTextViewText(POP[i], pop + "%");
+            v.setTextViewText(POP[i], UMBRELLA + pop + "%");
             v.setTextColor(POP[i], pop >= 30 ? RAIN : SOFT);
         }
         v.setOnClickFillInIntent(R.id.row, new Intent());
@@ -153,7 +155,7 @@ final class WidgetRows {
             v.setTextViewText(TEMP[i], sb);
             v.setTextViewTextSize(TEMP[i], android.util.TypedValue.COMPLEX_UNIT_SP, 14);
             int pop = Math.max(d.amPop, d.pmPop);
-            v.setTextViewText(POP[i], pop >= 0 ? pop + "%" : "");
+            v.setTextViewText(POP[i], pop >= 0 ? UMBRELLA + pop + "%" : "");
             v.setTextColor(POP[i], pop >= 30 ? RAIN : SOFT);
         }
         v.setOnClickFillInIntent(R.id.row, new Intent());

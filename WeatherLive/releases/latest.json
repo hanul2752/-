@@ -1,7 +1,7 @@
 {
-  "versionCode": 129,
-  "versionName": "1.2.8",
-  "apk": "WeatherLive-1.2.8.apk",
-  "sha256": "69819ff69cf506abc1ce0f4f385980d4d1e2fdae5dcb3e96bcc6f28e1d0c6775",
-  "notes": "흐림: 새 구름 영상(화면 위 60%, 아래로 자연스럽게) / 천둥번개: 같은 구름을 어두운 남색으로, 번개·섬광·구름 빛 / 앱 용량 감소"
+  "versionCode": 130,
+  "versionName": "1.2.9",
+  "apk": "WeatherLive-1.2.9.apk",
+  "sha256": "addd6605bf1f153b628949b1267eed3b782d475ad3cba6d01b59e828ac10adfc",
+  "notes": "알림 최소화 / 빗방울에 창문 물방울 다시 추가 / 위젯: 강수확률에 우산 표시, 초미세먼지 상태와 단위 / 구름: 더 느리고 선명하게, 뿌연 느낌 제거"
 }

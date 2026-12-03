@@ -58,8 +58,8 @@ final class StormLight {
     }
 
     /** Storm: the same sky clip, graded to a dark night navy; lightning is drawn on top. */
-    private final ClipPlayer stormClip = new ClipPlayer("sky/%03d.webp", 36, 4, 18f, 0, 1200, 1544,
-            (sheet, tile, out) -> out.set((tile % 2) * 600, (tile / 2) * 772, (tile % 2) * 600 + 600, (tile / 2) * 772 + 772));
+    private final ClipPlayer stormClip = new ClipPlayer("sky/%03d.webp", 144, 1, 8f, 0, 760, 839,
+            (sheet, tile, out) -> out.set(0, 0, 760, 839));
 
     {
         stormClip.setGrade(new float[]{
@@ -70,8 +70,8 @@ final class StormLight {
     }
 
     /** Overcast: Pexels clip 31363708 (sky part only), 144 frames looping seamlessly, 4 per sheet. */
-    private final ClipPlayer greyClip = new ClipPlayer("sky/%03d.webp", 36, 4, 18f, 0, 1200, 1544,
-            (sheet, tile, out) -> out.set((tile % 2) * 600, (tile / 2) * 772, (tile % 2) * 600 + 600, (tile / 2) * 772 + 772));
+    private final ClipPlayer greyClip = new ClipPlayer("sky/%03d.webp", 144, 1, 8f, 0, 760, 839,
+            (sheet, tile, out) -> out.set(0, 0, 760, 839));
     private final android.graphics.Rect crop = new android.graphics.Rect();
     private final android.graphics.RectF dest = new android.graphics.RectF();
 
@@ -85,25 +85,25 @@ final class StormLight {
             float h = height * 0.62f;
             dest.set(0f, 0f, 400f, h);
             skyCrop(h);
-            stormClip.draw(assets, canvas, t, dest, 0.5f, crop, f);
+            stormClip.draw(assets, canvas, t, dest, 0.35f, crop, f);
         } else {
             // Top 60% of the screen, fading into the photo over its lower half.
             float h = height * 0.6f;
             dest.set(0f, 0f, 400f, h);
             skyCrop(h);
-            greyClip.draw(assets, canvas, t, dest, 0.5f, crop, f);
+            greyClip.draw(assets, canvas, t, dest, 0.3f, crop, f);
         }
     }
 
-    /** Fills the width with the 600x772 frame, keeping its proportions (crops height or width). */
+    /** Fills the width with the 760x839 frame, keeping its proportions (crops height or width). */
     private void skyCrop(float h) {
-        int sw = 600;
-        int sh = Math.round(600f * h / 400f);
-        if (sh > 772) {
-            sh = 772;
-            sw = Math.round(772f * 400f / h);
+        int sw = 760;
+        int sh = Math.round(760f * h / 400f);
+        if (sh > 839) {
+            sh = 839;
+            sw = Math.round(839f * 400f / h);
         }
-        crop.set((600 - sw) / 2, 0, (600 - sw) / 2 + sw, sh);
+        crop.set((760 - sw) / 2, 0, (760 - sw) / 2 + sw, sh);
     }
 
     /** One lightning event: a bolt (or a flash hidden in the clouds) that flickers and fades. */

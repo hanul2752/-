@@ -253,7 +253,8 @@ public abstract class WidgetProvider extends AppWidgetProvider {
         if (x.pm25Grade >= 0) {
             pm.append("●");
             pm.setSpan(new ForegroundColorSpan(AirBarsView.COLORS[x.pm25Grade]), 0, 1, 0);
-            pm.append(" ").append(x.pm25).append(" PM2.5");
+            // Air quality in words, with the PM2.5 value and its unit.
+            pm.append(" 초미세 ").append(AirBarsView.GRADES[x.pm25Grade]).append(" ").append(x.pm25).append("㎍/㎥");
         }
         views.setTextViewText(R.id.now_pm, pm);
         views.setImageViewBitmap(R.id.now_icon, WidgetRows.icon(app, x.icon));
