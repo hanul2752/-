@@ -80,6 +80,7 @@ final class StormLight {
      * the storm clip the whole screen flashes.
      */
     void clip(android.content.res.AssetManager assets, Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
+        this.assets = assets;
         if (storm) {
             // The storm deck ends near the middle of the screen; its base is where lightning leaves it.
             float h = height * 0.5f;
@@ -144,6 +145,7 @@ final class StormLight {
             return;
         }
         float sky = 0f;
+        lit = 0;
         for (int ch = 0; ch < 2; ch++) {
             float local = t + ch * SLOT * 0.47f;
             int slot = (int) Math.floor(local / SLOT);
@@ -162,11 +164,22 @@ final class StormLight {
             }
             sky = Math.max(sky, b * (bolt.near ? 0.38f : bolt.hidden ? 0.24f : 0.1f));
             drawBolt(canvas, paint, bolt, b, Math.min(1f, age / 0.07f), height, t);
+            litX[lit] = bolt.topX;
+            litY[lit] = bolt.topY;
+            litR[lit] = bolt.near ? 230f : bolt.hidden ? 200f : 110f;
+            litB[lit] = b * (bolt.near ? 1f : bolt.hidden ? 0.85f : 0.55f);
+            lit++;
         }
-        if (sky > 0.02f && dest.width() > 0f) {
-            stormClip.drawLit(canvas, dest, crop, 200f, dest.height() * 0.35f, 420f, dest.height() * 0.7f, sky * 0.6f);
+        // The heavy cloud base hangs in front of the flashes: thick cloud hides
+        // them, so its lumpy underside stands out dark against the light.
+        drawBase(canvas, paint, height, t, f);
+        for (int i = 0; i < lit; i++) {
+            // Light from behind brings out the contours of the cloud base and the deck.
+            drawBaseLit(canvas, height, t, litX[i], litY[i], litR[i], litB[i]);
+            stormClip.drawLit(canvas, dest, crop, litX[i], litY[i] - litR[i] * 0.5f, litR[i] * 1.2f, litR[i] * 0.7f, 0.25f * litB[i]);
         }
-        sky *= 0.25f;
+        lit = 0;
+        sky *= 0.12f;
         if (sky > 0.002f) {
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
@@ -214,10 +227,17 @@ final class StormLight {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0xFFFFFFFF);
         paint.setShader(FLASH);
-        float fa = Math.min(1f, (bolt.near ? 1.5f : bolt.hidden ? 1.1f : 0.9f) * b);
+        float fa = Math.min(1f, (bolt.near ? 1.9f : bolt.hidden ? 1.3f : 1.0f) * b);
         canvas.save();
         canvas.translate(bolt.topX, bolt.topY - burst * 0.1f);
         canvas.scale(burst * 1.3f, burst);
+        paint.setAlpha(clamp255(fa));
+        canvas.drawCircle(0f, 0f, 1f, paint);
+        canvas.restore();
+        // The air and rain right under the cloud base light up wide and white.
+        canvas.save();
+        canvas.translate(bolt.topX, bolt.topY + burst * 0.32f);
+        canvas.scale(burst * 1.25f, burst * 0.5f);
         paint.setAlpha(clamp255(fa));
         canvas.drawCircle(0f, 0f, 1f, paint);
         canvas.restore();
@@ -280,14 +300,100 @@ final class StormLight {
             }
             paint.setStyle(Paint.Style.FILL);
         }
-        // 4. The clouds in front hide the light where they are thick.
-        stormClip.cutByCloud(canvas, dest, crop, l, top, r, bottom, 1f);
         canvas.restoreToCount(save);
-        // 5. Light falling on the surrounding clouds shows their shape.
-        stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY, burst * 1.5f, burst * 1.1f, (bolt.near ? 0.4f : 0.3f) * b);
     }
 
     private final Paint screenPaint = new Paint();
+    private final float[] litX = new float[2];
+    private final float[] litY = new float[2];
+    private final float[] litR = new float[2];
+    private final float[] litB = new float[2];
+    private int lit;
+
+    /** Width in scene units of one copy of the cloud-base picture (1600 x 950, mirrored so it tiles). */
+    private static final float BASE_W = 720f;
+    private static final float BASE_H = BASE_W * 950f / 1600f;
+    /** Where the underside sits, as a fraction of the screen height. */
+    private static final float BASE_EDGE = 0.45f;
+    private android.content.res.AssetManager assets;
+    private android.graphics.Bitmap base;
+    private boolean baseTried;
+    private final Paint basePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint baseLitPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint baseMask = new Paint();
+    private final android.graphics.Matrix baseMatrix = new android.graphics.Matrix();
+    private final android.graphics.RectF baseDst = new android.graphics.RectF();
+    private static final Shader BASE_LIT_MASK = new RadialGradient(0f, 0f, 1f,
+            new int[]{0xFFFFFFFF, 0xB0FFFFFF, 0x40FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP);
+
+    {
+        // Lit from behind: the cloud's own light and dark, turned into lavender-white light.
+        float[] m = new float[20];
+        float[] gain = {4.2f, 3.9f, 3.8f};
+        float[] lift = {30f, 26f, 48f};
+        for (int row = 0; row < 3; row++) {
+            m[row * 5] = 0.3f * gain[row];
+            m[row * 5 + 1] = 0.59f * gain[row];
+            m[row * 5 + 2] = 0.11f * gain[row];
+            m[row * 5 + 4] = lift[row];
+        }
+        m[18] = 1f;
+        baseLitPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(m));
+        baseMask.setShader(BASE_LIT_MASK);
+        baseMask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+    }
+
+    private android.graphics.Bitmap base() {
+        if (base == null && !baseTried && assets != null) {
+            baseTried = true;
+            try (java.io.InputStream in = assets.open("storm-base.webp")) {
+                base = android.graphics.BitmapFactory.decodeStream(in);
+            } catch (java.io.IOException e) {
+                base = null;
+            }
+        }
+        return base;
+    }
+
+    private float baseTop(float height) {
+        return height * BASE_EDGE - BASE_H * 0.72f;
+    }
+
+    private void tileBase(Canvas canvas, android.graphics.Bitmap b, Paint p, float height, float t) {
+        float top = baseTop(height);
+        float x0 = -(((t * 2.2f) % BASE_W) + BASE_W) % BASE_W;
+        for (float x = x0; x < 400f; x += BASE_W) {
+            baseDst.set(x, top, x + BASE_W, top + BASE_H);
+            canvas.drawBitmap(b, null, baseDst, p);
+        }
+    }
+
+    private void drawBase(Canvas canvas, Paint paint, float height, float t, float f) {
+        android.graphics.Bitmap b = base();
+        if (b == null) {
+            return;
+        }
+        basePaint.setAlpha(clamp255(solid(f)));
+        tileBase(canvas, b, basePaint, height, t);
+    }
+
+    private void drawBaseLit(Canvas canvas, float height, float t, float x, float y, float r, float alpha) {
+        android.graphics.Bitmap b = base();
+        if (b == null || alpha <= 0.003f) {
+            return;
+        }
+        float rx = r * 1.1f;
+        float ry = r * 0.55f;
+        y -= ry * 0.35f;
+        int save = canvas.saveLayer(x - rx, y - ry, x + rx, y + ry, screenPaint);
+        baseLitPaint.setAlpha(clamp255(Math.min(1f, 0.7f * alpha)));
+        tileBase(canvas, b, baseLitPaint, height, t);
+        baseMatrix.setScale(rx, ry);
+        baseMatrix.postTranslate(x, y);
+        BASE_LIT_MASK.setLocalMatrix(baseMatrix);
+        canvas.drawRect(x - rx - 2f, y - ry - 2f, x + rx + 2f, y + ry + 2f, baseMask);
+        canvas.restoreToCount(save);
+    }
 
     {
         screenPaint.setXfermode(SCREEN);
@@ -327,11 +433,11 @@ final class StormLight {
             // Near bolts leave the cloud deck at its base (where the clip fades out).
             bolt.topX = 50f + 300f * r.nextFloat();
             // At the base of the cloud deck: the flash's upper half sits behind the cloud.
-            bolt.topY = height * (0.44f + 0.05f * r.nextFloat());
+            bolt.topY = height * (BASE_EDGE - 0.04f + 0.03f * r.nextFloat());
             len = height * (0.28f + 0.18f * r.nextFloat());
         } else {
             bolt.topX = 30f + 340f * r.nextFloat();
-            bolt.topY = height * (0.46f + 0.07f * r.nextFloat());
+            bolt.topY = height * (BASE_EDGE - 0.02f + 0.04f * r.nextFloat());
             len = height * (0.08f + 0.12f * r.nextFloat());
         }
         bolt.px[0] = bolt.topX;

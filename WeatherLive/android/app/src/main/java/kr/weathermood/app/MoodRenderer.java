@@ -622,11 +622,11 @@ final class MoodRenderer {
                 // No falling streaks: the storm reads as dark sky, lightning and drops on the glass.
                 this.stormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, true);
                 this.stormLight.clip(this.context.getAssets(), canvas, this.paint, this.sceneHeight, this.t, f, true);
+                this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
                 if (Float.isInfinite(this.retireCutoff)) {
-                    // Fewer drops on the glass than before: a few clear drops read as more real than many.
+                    // Drops on the glass are nearest of all: drawn last.
                     glassRain(canvas, -f * 0.7f, EffectDensity.glass(Math.round(effectValue * 0.5f)));
                 }
-                this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
                 break;
             default:
                 // The wrap area is larger than the screen; more pieces keep the same density on screen.
