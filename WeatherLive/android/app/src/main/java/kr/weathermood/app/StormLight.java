@@ -125,6 +125,12 @@ final class StormLight {
         float topY;
         boolean near;
         boolean hidden;
+        /** 0: behind every cloud layer ... LAYERS: in front of all of them. */
+        int depth;
+        /** Size by distance: far strikes are small. */
+        float scale = 1f;
+        float b;
+        float grow;
     }
 
     /** Seconds between possible strikes on each of the two independent channels. */
@@ -145,7 +151,7 @@ final class StormLight {
             return;
         }
         float sky = 0f;
-        lit = 0;
+        int active = 0;
         for (int ch = 0; ch < 2; ch++) {
             float local = t + ch * SLOT * 0.47f;
             int slot = (int) Math.floor(local / SLOT);
@@ -162,23 +168,36 @@ final class StormLight {
             if (bolt.id != id || bolt.height != height) {
                 build(bolt, id, height);
             }
-            sky = Math.max(sky, b * (bolt.near ? 0.38f : bolt.hidden ? 0.24f : 0.1f));
-            drawBolt(canvas, paint, bolt, b, Math.min(1f, age / 0.07f), height, t);
-            litX[lit] = bolt.topX;
-            litY[lit] = bolt.topY;
-            litR[lit] = bolt.near ? 230f : bolt.hidden ? 200f : 110f;
-            litB[lit] = b * (bolt.near ? 1f : bolt.hidden ? 0.85f : 0.55f);
-            lit++;
+            bolt.b = b;
+            bolt.grow = Math.min(1f, age / 0.07f);
+            act[active++] = bolt;
+            sky = Math.max(sky, b * 0.3f * bolt.scale);
         }
-        // The heavy cloud base hangs in front of the flashes: thick cloud hides
-        // them, so its lumpy underside stands out dark against the light.
-        drawBase(canvas, paint, height, t, f);
-        for (int i = 0; i < lit; i++) {
-            // Light from behind brings out the contours of the cloud base and the deck.
-            drawBaseLit(canvas, height, t, litX[i], litY[i], litR[i], litB[i]);
-            stormClip.drawLit(canvas, dest, crop, litX[i], litY[i] - litR[i] * 0.5f, litR[i] * 1.2f, litR[i] * 0.7f, 0.25f * litB[i]);
+        // Cloud layers from far to near. A strike sits between two of them: the
+        // layers behind it catch its light from the front (they brighten and
+        // show their texture); the layers in front hide it, so their lumpy
+        // undersides stand out dark against the flash.
+        for (int layer = 0; layer < LAYERS; layer++) {
+            for (int k = 0; k < active; k++) {
+                if (act[k].depth == layer) {
+                    drawBolt(canvas, paint, act[k], act[k].b, act[k].grow, height, t);
+                }
+            }
+            drawLayer(canvas, height, t, f, layer);
+            for (int k = 0; k < active; k++) {
+                Bolt bolt = act[k];
+                float r = (bolt.hidden ? 200f : 230f) * bolt.scale;
+                drawLayerLit(canvas, height, t, layer, bolt.topX, bolt.topY, r, bolt.b, bolt.depth > layer);
+            }
         }
-        lit = 0;
+        for (int k = 0; k < active; k++) {
+            Bolt bolt = act[k];
+            if (bolt.depth == LAYERS) {
+                drawBolt(canvas, paint, bolt, bolt.b, bolt.grow, height, t);
+            }
+            float r = 230f * bolt.scale;
+            stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - r * 0.5f, r * 1.2f, r * 0.7f, 0.25f * bolt.b);
+        }
         sky *= 0.12f;
         if (sky > 0.002f) {
             paint.setShader(null);
@@ -188,6 +207,8 @@ final class StormLight {
             canvas.drawRect(0f, 0f, 400f, height, paint);
         }
     }
+
+    private final Bolt[] act = new Bolt[2];
 
     /** A quick rise, two or three return strokes, then a fade. */
     /**
@@ -217,7 +238,7 @@ final class StormLight {
      * on the surrounding clouds so their shapes show.
      */
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
-        float burst = bolt.near ? 170f : bolt.hidden ? 160f : 80f;
+        float burst = (bolt.hidden ? 160f : 170f) * bolt.scale;
         float l = bolt.topX - burst * 1.3f;
         float top = bolt.topY - burst;
         float r = bolt.topX + burst * 1.3f;
@@ -284,16 +305,19 @@ final class StormLight {
                     path.lineTo(bolt.px[i], bolt.py[i]);
                 }
             }
-            float w = bolt.near ? 1f : 0.55f;
-            float a = bolt.near ? 1f : 0.7f;
+            float w = bolt.scale;
+            float a = 0.6f + 0.4f * Math.min(1f, bolt.scale);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeJoin(Paint.Join.ROUND);
             paint.setStrokeCap(Paint.Cap.ROUND);
-            stroke(canvas, paint, path, 0xFF8C86FF, 26f * w, 0.10f * a * b);
-            stroke(canvas, paint, path, 0xFFA39CFF, 12f * w, 0.18f * a * b);
-            stroke(canvas, paint, path, 0xFFC9C4FF, 5.5f * w, 0.45f * a * b);
-            stroke(canvas, paint, path, 0xFFEEF0FF, 3f * w, 0.85f * a * b);
-            stroke(canvas, paint, path, 0xFFFFFFFF, 1.6f * w, Math.min(1f, 1.8f * a * b));
+            int shownPts = grow < 1f ? Math.max(1, Math.round(grow * (bolt.px.length - 1))) : bolt.px.length - 1;
+            paint.setStyle(Paint.Style.FILL);
+            ribbon(canvas, paint, bolt, shownPts, 0xFF8C86FF, 26f * w, 0.10f * a * b);
+            ribbon(canvas, paint, bolt, shownPts, 0xFFA39CFF, 12f * w, 0.18f * a * b);
+            ribbon(canvas, paint, bolt, shownPts, 0xFFC9C4FF, 5.5f * w, 0.45f * a * b);
+            ribbon(canvas, paint, bolt, shownPts, 0xFFEEF0FF, 3f * w, 0.85f * a * b);
+            ribbon(canvas, paint, bolt, shownPts, 0xFFFFFFFF, 1.8f * w, Math.min(1f, 1.8f * a * b));
+            paint.setStyle(Paint.Style.STROKE);
             if (grow >= 1f) {
                 stroke(canvas, paint, bolt.forks, 0xFFB9B4FF, 4f * w, 0.2f * a * b);
                 stroke(canvas, paint, bolt.forks, 0xFFF2F2FF, 0.75f * w, 0.8f * a * b);
@@ -355,48 +379,95 @@ final class StormLight {
         return base;
     }
 
-    private float baseTop(float height) {
-        return height * BASE_EDGE - BASE_H * 0.72f;
+    static final int LAYERS = 3;
+    /** Underside height (fraction of screen), size, drift speed, gap between copies, x shift, mirrored. */
+    private static final float[] L_EDGE = {0.36f, 0.46f, 0.55f};
+    private static final float[] L_SCALE = {0.75f, 1f, 1.1f};
+    private static final float[] L_SPEED = {1.1f, 2.2f, 3.8f};
+    private static final float[] L_GAP = {0f, 200f, 460f};
+    private static final float[] L_SHIFT = {170f, 0f, 90f};
+    private static final boolean[] L_FLIP = {true, false, true};
+    private final Paint farPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint frontLitPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    {
+        // Far clouds: a little lighter and bluer (more air in between).
+        farPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[]{
+                0.9f, 0f, 0f, 0f, 14f,
+                0f, 0.9f, 0f, 0f, 20f,
+                0f, 0f, 0.95f, 0f, 36f,
+                0f, 0f, 0f, 1f, 0f}));
+        // Lit from the front: the cloud's texture turns bright and silvery.
+        float[] m = new float[20];
+        float[] gain = {5.2f, 5f, 4.6f};
+        float[] lift = {44f, 42f, 66f};
+        for (int row = 0; row < 3; row++) {
+            m[row * 5] = 0.3f * gain[row];
+            m[row * 5 + 1] = 0.59f * gain[row];
+            m[row * 5 + 2] = 0.11f * gain[row];
+            m[row * 5 + 4] = lift[row];
+        }
+        m[18] = 1f;
+        frontLitPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(m));
     }
 
-    private void tileBase(Canvas canvas, android.graphics.Bitmap b, Paint p, float height, float t) {
-        float top = baseTop(height);
-        float x0 = -(((t * 2.2f) % BASE_W) + BASE_W) % BASE_W;
-        for (float x = x0; x < 400f; x += BASE_W) {
-            baseDst.set(x, top, x + BASE_W, top + BASE_H);
-            canvas.drawBitmap(b, null, baseDst, p);
+    static float layerEdge(int layer, float height) {
+        return height * L_EDGE[Math.max(0, Math.min(LAYERS - 1, layer))];
+    }
+
+    private void tileLayer(Canvas canvas, android.graphics.Bitmap b, Paint p, float height, float t, int layer) {
+        float w = BASE_W * L_SCALE[layer];
+        float h = BASE_H * L_SCALE[layer];
+        float top = height * L_EDGE[layer] - h * 0.72f;
+        float step = w + L_GAP[layer];
+        float x0 = -(((t * L_SPEED[layer] + L_SHIFT[layer]) % step) + step) % step;
+        for (float x = x0; x < 400f; x += step) {
+            if (L_FLIP[layer]) {
+                canvas.save();
+                canvas.translate(x + w, top);
+                canvas.scale(-1f, 1f);
+                baseDst.set(0f, 0f, w, h);
+                canvas.drawBitmap(b, null, baseDst, p);
+                canvas.restore();
+            } else {
+                baseDst.set(x, top, x + w, top + h);
+                canvas.drawBitmap(b, null, baseDst, p);
+            }
         }
     }
 
-    private void drawBase(Canvas canvas, Paint paint, float height, float t, float f) {
+    private void drawLayer(Canvas canvas, float height, float t, float f, int layer) {
         android.graphics.Bitmap b = base();
         if (b == null) {
             return;
         }
-        basePaint.setAlpha(clamp255(solid(f)));
-        tileBase(canvas, b, basePaint, height, t);
+        Paint p = layer == 0 ? farPaint : basePaint;
+        p.setAlpha(clamp255(solid(f) * (layer == 0 ? 0.85f : 1f)));
+        tileLayer(canvas, b, p, height, t, layer);
     }
 
-    private void drawBaseLit(Canvas canvas, float height, float t, float x, float y, float r, float alpha) {
+    /**
+     * Light on one cloud layer from a strike. {@code front}: the layer is behind
+     * the strike and lit from the front (bright, wide). Otherwise it is in front
+     * of the strike and only its thin edges catch the light from behind.
+     */
+    private void drawLayerLit(Canvas canvas, float height, float t, int layer, float x, float y, float r, float alpha, boolean front) {
         android.graphics.Bitmap b = base();
         if (b == null || alpha <= 0.003f) {
             return;
         }
-        float rx = r * 1.1f;
-        float ry = r * 0.55f;
-        y -= ry * 0.35f;
-        int save = canvas.saveLayer(x - rx, y - ry, x + rx, y + ry, screenPaint);
-        baseLitPaint.setAlpha(clamp255(Math.min(1f, 0.7f * alpha)));
-        tileBase(canvas, b, baseLitPaint, height, t);
+        float rx = r * (front ? 1.5f : 1.1f);
+        float ry = r * (front ? 0.9f : 0.55f);
+        float cy = front ? y : y - ry * 0.35f;
+        int save = canvas.saveLayer(x - rx, cy - ry, x + rx, cy + ry, screenPaint);
+        Paint p = front ? frontLitPaint : baseLitPaint;
+        p.setAlpha(clamp255(Math.min(1f, (front ? 0.9f : 0.7f) * alpha)));
+        tileLayer(canvas, b, p, height, t, layer);
         baseMatrix.setScale(rx, ry);
-        baseMatrix.postTranslate(x, y);
+        baseMatrix.postTranslate(x, cy);
         BASE_LIT_MASK.setLocalMatrix(baseMatrix);
-        canvas.drawRect(x - rx - 2f, y - ry - 2f, x + rx + 2f, y + ry + 2f, baseMask);
+        canvas.drawRect(x - rx - 2f, cy - ry - 2f, x + rx + 2f, cy + ry + 2f, baseMask);
         canvas.restoreToCount(save);
-    }
-
-    {
-        screenPaint.setXfermode(SCREEN);
     }
 
     private static final Shader FLASH = new RadialGradient(0f, 0f, 1f,
@@ -412,6 +483,46 @@ final class StormLight {
     private static final Shader CLOUD_GLOW = new RadialGradient(0f, 0f, 1f,
             new int[]{0xFFF1E9FF, 0xB0C9B8F0, 0x40806FC0, 0x00806FC0}, new float[]{0f, 0.25f, 0.6f, 1f}, Shader.TileMode.CLAMP);
 
+    private final Path ribbonPath = new Path();
+
+    /** Width along the channel: even almost all the way, thinner over the last stretch. */
+    private static float taper(float u) {
+        return u < 0.8f ? 1f : 1f - 0.72f * (u - 0.8f) / 0.2f;
+    }
+
+    /** The channel as a filled band whose width follows {@link #taper}. */
+    private void ribbon(Canvas canvas, Paint paint, Bolt bolt, int shown, int color, float width, float alpha) {
+        int n = bolt.px.length - 1;
+        ribbonPath.reset();
+        for (int pass = 0; pass < 2; pass++) {
+            for (int k = 0; k <= shown; k++) {
+                int i = pass == 0 ? k : shown - k;
+                int a = Math.max(0, i - 1);
+                int c = Math.min(shown, i + 1);
+                float dx = bolt.px[c] - bolt.px[a];
+                float dy = bolt.py[c] - bolt.py[a];
+                float d = (float) Math.hypot(dx, dy);
+                if (d < 1e-3f) {
+                    dx = 0f;
+                    dy = 1f;
+                    d = 1f;
+                }
+                float hw = width * 0.5f * taper(i / (float) n) * (pass == 0 ? 1f : -1f);
+                float x = bolt.px[i] - dy / d * hw;
+                float y = bolt.py[i] + dx / d * hw;
+                if (k == 0 && pass == 0) {
+                    ribbonPath.moveTo(x, y);
+                } else {
+                    ribbonPath.lineTo(x, y);
+                }
+            }
+        }
+        ribbonPath.close();
+        paint.setColor(color);
+        paint.setAlpha(clamp255(alpha));
+        canvas.drawPath(ribbonPath, paint);
+    }
+
     private static void stroke(Canvas canvas, Paint paint, Path path, int color, float width, float alpha) {
         paint.setColor(color);
         paint.setAlpha(clamp255(alpha));
@@ -424,49 +535,73 @@ final class StormLight {
         bolt.id = id;
         bolt.height = height;
         Random r = new Random(id * 92821L + 17L);
-        float kind = r.nextFloat();
-        bolt.near = kind < 0.4f;
-        bolt.hidden = !bolt.near && kind > 0.8f;
+        // How deep among the cloud layers this strike is.
+        float d = r.nextFloat();
+        bolt.depth = d < 0.2f ? 0 : d < 0.5f ? 1 : d < 0.88f ? 2 : 3;
+        bolt.scale = new float[]{0.5f, 0.72f, 1f, 1.1f}[bolt.depth];
+        bolt.near = bolt.depth >= 2;
+        // Mostly visible bolts; a flash hidden in the cloud only now and then.
+        bolt.hidden = bolt.depth < LAYERS && r.nextFloat() < 0.1f;
         int n = bolt.px.length - 1;
-        float len;
-        if (bolt.near) {
-            // Near bolts leave the cloud deck at its base (where the clip fades out).
-            bolt.topX = 50f + 300f * r.nextFloat();
-            // At the base of the cloud deck: the flash's upper half sits behind the cloud.
-            bolt.topY = height * (BASE_EDGE - 0.04f + 0.03f * r.nextFloat());
-            len = height * (0.28f + 0.18f * r.nextFloat());
-        } else {
-            bolt.topX = 30f + 340f * r.nextFloat();
-            bolt.topY = height * (BASE_EDGE - 0.02f + 0.04f * r.nextFloat());
-            len = height * (0.08f + 0.12f * r.nextFloat());
-        }
+        bolt.topX = 40f + 320f * r.nextFloat();
+        // Just above the underside of the nearest layer in front, so that
+        // layer hides the upper part of the flash.
+        float edge = bolt.depth < LAYERS ? layerEdge(bolt.depth, height) : layerEdge(LAYERS - 1, height) + height * 0.02f;
+        bolt.topY = edge - height * (0.035f - 0.03f * r.nextFloat());
+        // From short strokes to long ones that run down most of the screen.
+        float pick = r.nextFloat();
+        float len = height * (pick < 0.25f ? 0.16f + 0.1f * r.nextFloat() : 0.3f + 0.26f * r.nextFloat()) * (0.55f + 0.45f * bolt.scale);
+        len = Math.min(len, height * 0.97f - bolt.topY);
         bolt.px[0] = bolt.topX;
         bolt.py[0] = bolt.topY;
-        bolt.px[n] = bolt.topX + (r.nextFloat() - 0.5f) * len * 0.35f;
-        bolt.py[n] = bolt.topY + len;
-        displace(bolt.px, bolt.py, 0, n, len * 0.12f, r);
+        walk(bolt.px, bolt.py, 0, n, (r.nextFloat() - 0.5f) * 0.5f, len, r);
         bolt.main.reset();
         bolt.main.moveTo(bolt.px[0], bolt.py[0]);
         for (int i = 1; i <= n; i++) {
             bolt.main.lineTo(bolt.px[i], bolt.py[i]);
         }
         bolt.forks.reset();
-        int forks = (bolt.near ? 5 : 2) + r.nextInt(bolt.near ? 5 : 2);
+        int forks = (bolt.near ? 4 : 2) + r.nextInt(bolt.near ? 6 : 2);
         for (int k = 0; k < forks; k++) {
             int at = 4 + r.nextInt(n * 3 / 4);
-            fork(bolt.forks, bolt.px[at], bolt.py[at], len * (0.12f + 0.22f * r.nextFloat()), r, 1);
+            fork(bolt.forks, bolt.px[at], bolt.py[at], len * (0.1f + 0.25f * r.nextFloat()), r, 1);
+        }
+    }
+
+    /**
+     * A lightning channel as a random walk: short steps of uneven length, each
+     * turning a little at random, now and then a sharp kink, always heading
+     * roughly downward (around {@code lean} radians from straight down).
+     */
+    private static void walk(float[] x, float[] y, int from, int to, float lean, float len, Random r) {
+        int steps = to - from;
+        float[] seg = new float[steps];
+        float sum = 0f;
+        for (int i = 0; i < steps; i++) {
+            seg[i] = 0.4f + r.nextFloat() * 1.2f;
+            sum += seg[i];
+        }
+        float dir = lean;
+        for (int i = 0; i < steps; i++) {
+            float turn = (r.nextFloat() - 0.5f) * 0.9f;
+            if (r.nextFloat() < 0.12f) {
+                turn += (r.nextBoolean() ? 1f : -1f) * (0.6f + 0.5f * r.nextFloat());
+            }
+            // Pull back toward the overall heading so the channel keeps going down.
+            dir += turn - (dir - lean) * 0.35f;
+            float d = seg[i] / sum * len * 1.15f;
+            x[from + i + 1] = x[from + i] + (float) Math.sin(dir) * d;
+            y[from + i + 1] = y[from + i] + Math.abs((float) Math.cos(dir)) * d;
         }
     }
 
     private static void fork(Path out, float x0, float y0, float len, Random r, int level) {
         float[] x = new float[17];
         float[] y = new float[17];
-        double ang = Math.toRadians((r.nextBoolean() ? 1 : -1) * (20 + 45 * r.nextFloat()));
         x[0] = x0;
         y[0] = y0;
-        x[16] = x0 + (float) Math.sin(ang) * len;
-        y[16] = y0 + (float) Math.cos(ang) * len;
-        displace(x, y, 0, 16, len * 0.2f, r);
+        float lean = (r.nextBoolean() ? 1f : -1f) * (0.4f + 0.7f * r.nextFloat());
+        walk(x, y, 0, 16, lean, len, r);
         out.moveTo(x[0], y[0]);
         for (int i = 1; i <= 16; i++) {
             out.lineTo(x[i], y[i]);
@@ -478,17 +613,6 @@ final class StormLight {
                 fork(out, x[at], y[at], len * (0.3f + 0.3f * r.nextFloat()), r, level - 1);
             }
         }
-    }
-
-    private static void displace(float[] x, float[] y, int a, int b, float amount, Random r) {
-        if (b - a < 2) {
-            return;
-        }
-        int m = (a + b) / 2;
-        x[m] = (x[a] + x[b]) / 2f + (r.nextFloat() - 0.5f) * 2f * amount;
-        y[m] = (y[a] + y[b]) / 2f + (r.nextFloat() - 0.5f) * amount * 0.35f;
-        displace(x, y, a, m, amount * 0.55f, r);
-        displace(x, y, m, b, amount * 0.55f, r);
     }
 
     private static int clamp255(float a) {
