@@ -57,8 +57,8 @@ final class StormLight {
         paint.setShader(null);
     }
 
-    /** Storm: Pexels clip 3671663 (storm clouds), graded to a night navy ahead of time; lightning is drawn on top. */
-    private final ClipPlayer stormClip = new ClipPlayer("storm/%03d.webp", 321, 1, 16f, 0, 1080, 1515,
+    /** Storm: Pexels clip 3671663 (from 6.4 s: dark masses with gaps of sky), graded ahead of time; lightning drawn on top. */
+    private final ClipPlayer stormClip = new ClipPlayer("storm/%03d.webp", 93, 1, 10f, 0, 1080, 1515,
             (sheet, tile, out) -> out.set(0, 0, 1080, 1515));
 
     {
@@ -80,14 +80,20 @@ final class StormLight {
             float h = height * 0.62f;
             dest.set(0f, 0f, 400f, h);
             skyCrop(h, 1080, 1515);
-            stormClip.draw(assets, canvas, t, dest, 0.35f, crop, f);
+            stormClip.draw(assets, canvas, t, dest, 0.35f, crop, solid(f));
         } else {
             // Top 60% of the screen, fading into the photo over its lower half.
             float h = height * 0.6f;
             dest.set(0f, 0f, 400f, h);
             skyCrop(h, 1080, 1192);
-            greyClip.draw(assets, canvas, t, dest, 0.3f, crop, f);
+            greyClip.draw(assets, canvas, t, dest, 0.3f, crop, solid(f));
         }
+    }
+
+    /** Clouds stay nearly solid at usual transparency settings (0.575 -> 0.92) yet still fade in and out smoothly. */
+    private static float solid(float f) {
+        float k = 1f - Math.max(0f, Math.min(1f, f));
+        return 1f - k * k * k;
     }
 
     /** Fills the width with a {@code fw} x {@code fh} frame, keeping its proportions (crops height or width). */
@@ -149,7 +155,7 @@ final class StormLight {
             if (bolt.id != id || bolt.height != height) {
                 build(bolt, id, height);
             }
-            sky = Math.max(sky, b * (bolt.near ? 0.3f : bolt.hidden ? 0.2f : 0.09f));
+            sky = Math.max(sky, b * (bolt.near ? 0.38f : bolt.hidden ? 0.24f : 0.1f));
             drawBolt(canvas, paint, bolt, b, Math.min(1f, age / 0.07f), height, t);
         }
         if (sky > 0.002f) {
@@ -176,7 +182,7 @@ final class StormLight {
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
         // The cloud the bolt leaves from lights up from inside: a lavender glow
         // added onto the clouds keeps their texture visible through the light.
-        float r = bolt.near ? 260f : bolt.hidden ? 200f : 130f;
+        float r = bolt.near ? 330f : bolt.hidden ? 240f : 150f;
         canvas.save();
         canvas.translate(bolt.topX, bolt.topY);
         canvas.scale(r, r * 0.6f);
@@ -190,12 +196,12 @@ final class StormLight {
         canvas.restore();
         // A sharp burst of light where the channel leaves the cloud.
         if (!bolt.hidden) {
-            float core = bolt.near ? 70f : 30f;
+            float core = bolt.near ? 120f : 50f;
             canvas.save();
             canvas.translate(bolt.topX, bolt.topY);
             canvas.scale(core, core);
             paint.setShader(BURST);
-            paint.setAlpha(clamp255(Math.min(1f, 1.3f * b)));
+            paint.setAlpha(clamp255(Math.min(1f, 1.6f * b)));
             canvas.drawCircle(0f, 0f, 1f, paint);
             canvas.restore();
         }
