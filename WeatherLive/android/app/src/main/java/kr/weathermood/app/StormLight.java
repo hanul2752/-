@@ -158,6 +158,10 @@ final class StormLight {
             sky = Math.max(sky, b * (bolt.near ? 0.38f : bolt.hidden ? 0.24f : 0.1f));
             drawBolt(canvas, paint, bolt, b, Math.min(1f, age / 0.07f), height, t);
         }
+        if (sky > 0.02f && dest.width() > 0f) {
+            stormClip.drawLit(canvas, dest, crop, 200f, dest.height() * 0.35f, 420f, dest.height() * 0.7f, sky * 1.6f);
+        }
+        sky *= 0.45f;
         if (sky > 0.002f) {
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
@@ -180,26 +184,19 @@ final class StormLight {
     }
 
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
-        // The cloud the bolt leaves from lights up from inside: a lavender glow
-        // added onto the clouds keeps their texture visible through the light.
-        float r = bolt.near ? 330f : bolt.hidden ? 240f : 150f;
-        canvas.save();
-        canvas.translate(bolt.topX, bolt.topY);
-        canvas.scale(r, r * 0.6f);
-        paint.setStyle(Paint.Style.FILL);
-        paint.setShader(CLOUD_GLOW);
-        paint.setColor(0xFFFFFFFF);
-        paint.setXfermode(SCREEN);
-        paint.setAlpha(clamp255(Math.min(1f, (bolt.near ? 1.0f : bolt.hidden ? 0.8f : 0.5f) * b)));
-        canvas.drawCircle(0f, 0f, 1f, paint);
-        paint.setXfermode(null);
-        canvas.restore();
-        // A sharp burst of light where the channel leaves the cloud.
+        // The cloud the bolt leaves from lights up from inside, showing its own shape
+        // (the cloud frame redrawn as light), rather than a round glow.
+        float rx = bolt.near ? 260f : bolt.hidden ? 230f : 120f;
+        float ry = rx * (bolt.near ? 0.75f : 0.6f);
+        stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY, rx, ry, Math.min(1f, (bolt.near ? 1.25f : bolt.hidden ? 1.0f : 0.7f) * b));
+        // A small, sharp point of light where the channel leaves the cloud.
         if (!bolt.hidden) {
-            float core = bolt.near ? 120f : 50f;
+            float core = bolt.near ? 26f : 12f;
             canvas.save();
             canvas.translate(bolt.topX, bolt.topY);
             canvas.scale(core, core);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFFFFFFFF);
             paint.setShader(BURST);
             paint.setAlpha(clamp255(Math.min(1f, 1.6f * b)));
             canvas.drawCircle(0f, 0f, 1f, paint);

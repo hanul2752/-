@@ -54,6 +54,13 @@ final class ClipPlayer {
     private final int height;
 
     private Sheet current;
+    private int shownTile;
+    private final Paint litPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint litMask = new Paint();
+    private final Paint screen = new Paint();
+    private final android.graphics.Matrix litMatrix = new android.graphics.Matrix();
+    private static final Shader LIT_MASK = new android.graphics.RadialGradient(0f, 0f, 1f,
+            new int[]{0xFFFFFFFF, 0xC0FFFFFF, 0x50FFFFFF, 0x00FFFFFF}, new float[]{0f, 0.3f, 0.65f, 1f}, Shader.TileMode.CLAMP);
     private Sheet partner;
     private volatile Sheet ready;
     private volatile boolean loading;
@@ -99,6 +106,21 @@ final class ClipPlayer {
                 0f, 0f, 1f, 0f, 0f,
                 0f, 0f, 0f, 1.3f, -76f}));
         fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        // Light from inside: brightness of the cloud -> lavender-white light, strong contrast.
+        float[] lm = new float[20];
+        float[] gain = {2.3f, 2.2f, 2.5f};
+        float[] lift = {34f, 30f, 52f};
+        for (int row = 0; row < 3; row++) {
+            lm[row * 5] = 0.3f * gain[row];
+            lm[row * 5 + 1] = 0.59f * gain[row];
+            lm[row * 5 + 2] = 0.11f * gain[row];
+            lm[row * 5 + 4] = lift[row];
+        }
+        lm[18] = 1f;
+        litPaint.setColorFilter(new ColorMatrixColorFilter(lm));
+        litMask.setShader(LIT_MASK);
+        litMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        screen.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN));
     }
 
     private float tone = 1f;
@@ -114,6 +136,33 @@ final class ClipPlayer {
                 0f, k, 0f, 0f, 0f,
                 0f, 0f, k * 1.02f, 0f, 0f,
                 0f, 0f, 0f, 1.3f, -76f}));
+    }
+
+    /**
+     * Lights the clouds of the frame now shown from inside, around (x, y): the
+     * frame itself is redrawn as lavender-white light (brighter where the cloud
+     * is brighter, so its shape shows) and added onto the scene, fading out
+     * over an irregular ellipse of radii rx, ry.
+     */
+    void drawLit(Canvas canvas, RectF dest, Rect crop, float x, float y, float rx, float ry, float alpha) {
+        Sheet s = current;
+        if (s == null || alpha <= 0.003f) {
+            return;
+        }
+        float l = Math.max(dest.left, x - rx);
+        float t = Math.max(dest.top, y - ry);
+        float r = Math.min(dest.right, x + rx);
+        float b = Math.min(dest.bottom + ry * 0.4f, y + ry);
+        if (r <= l || b <= t) {
+            return;
+        }
+        int save = canvas.saveLayer(l, t, r, b, screen);
+        drawTile(canvas, s.bitmap, shownTile, dest, crop, 1f, litPaint, Math.min(1f, alpha));
+        litMatrix.setScale(rx, ry);
+        litMatrix.postTranslate(x, y);
+        LIT_MASK.setLocalMatrix(litMatrix);
+        canvas.drawRect(l - 2f, t - 2f, r + 2f, b + 2f, litMask);
+        canvas.restoreToCount(save);
     }
 
     /** Colour grading for the whole clip (4x5 colour matrix; alpha row is kept as the fringe trim). */
@@ -197,6 +246,7 @@ final class ClipPlayer {
             request(assets, current.index == sheets - 1 ? loopSheet : next(current.index));
         }
         int tile = Math.min(tiles - 1, (int) position);
+        shownTile = tile;
         float lum = current.light[tile];
         float blend = 0f;
         if (current.index == sheets - 1 && partner != null) {
@@ -239,12 +289,17 @@ final class ClipPlayer {
     }
 
     private void drawTile(Canvas canvas, Bitmap sheet, int tile, RectF dest, Rect crop, float alpha) {
+        drawTile(canvas, sheet, tile, dest, crop, 1f, paint, alpha);
+    }
+
+    private void drawTile(Canvas canvas, Bitmap sheet, int tile, RectF dest, Rect crop, float unused, Paint p0, float alpha) {
+        Paint p = p0;
         layout.source(sheet, tile, src);
         if (crop != null) {
             src.set(src.left + crop.left, src.top + crop.top, src.left + crop.right, src.top + crop.bottom);
         }
-        paint.setAlpha(Math.max(0, Math.min(255, Math.round(alpha * 255f))));
-        canvas.drawBitmap(sheet, src, dest, paint);
+        p.setAlpha(Math.max(0, Math.min(255, Math.round(alpha * 255f))));
+        canvas.drawBitmap(sheet, src, dest, p);
     }
 
     private void request(AssetManager assets, int index) {
