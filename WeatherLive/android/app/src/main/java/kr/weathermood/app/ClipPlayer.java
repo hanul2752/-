@@ -108,8 +108,9 @@ final class ClipPlayer {
         fade.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         // Light from inside: brightness of the cloud -> lavender-white light, strong contrast.
         float[] lm = new float[20];
-        float[] gain = {2.3f, 2.2f, 2.5f};
-        float[] lift = {34f, 30f, 52f};
+        // Warm white at the brightest (the reference cloud base goes almost pure white).
+        float[] gain = {2.9f, 2.6f, 2.6f};
+        float[] lift = {48f, 40f, 66f};
         for (int row = 0; row < 3; row++) {
             lm[row * 5] = 0.3f * gain[row];
             lm[row * 5 + 1] = 0.59f * gain[row];

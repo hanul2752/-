@@ -122,9 +122,9 @@ final class StormLight {
     }
 
     /** Seconds between possible strikes on each of the two independent channels. */
-    private static final float SLOT = 2.3f;
+    private static final float SLOT = 3.4f;
     /** How long one strike lasts, flicker included. */
-    private static final float LIFE = 1.1f;
+    private static final float LIFE = 2.4f;
 
     private final Bolt[] bolts = {new Bolt(), new Bolt()};
 
@@ -159,42 +159,50 @@ final class StormLight {
             drawBolt(canvas, paint, bolt, b, Math.min(1f, age / 0.07f), height, t);
         }
         if (sky > 0.02f && dest.width() > 0f) {
-            stormClip.drawLit(canvas, dest, crop, 200f, dest.height() * 0.35f, 420f, dest.height() * 0.7f, sky * 1.6f);
+            stormClip.drawLit(canvas, dest, crop, 200f, dest.height() * 0.35f, 420f, dest.height() * 0.7f, sky * 0.6f);
         }
-        sky *= 0.45f;
+        sky *= 0.25f;
         if (sky > 0.002f) {
             paint.setShader(null);
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFFAFC0FF);
+            paint.setColor(0xFF4F6FE0);
             paint.setAlpha(clamp255(sky));
             canvas.drawRect(0f, 0f, 400f, height, paint);
         }
     }
 
     /** A quick rise, two or three return strokes, then a fade. */
+    /**
+     * Like the reference footage: the strike brightens over about half a second,
+     * stays lit for a second or two while it shimmers (a few soft return strokes),
+     * then fades out slowly.
+     */
     private static float envelope(float age, int id) {
-        if (age < 0.05f) {
-            return age / 0.05f;
+        float rise = 0.45f;
+        if (age < rise) {
+            float x = age / rise;
+            return x * x * (3f - 2f * x);
         }
         float strokes = 2f + Math.round(hash(id, 42) * 2f);
-        float decay = (float) Math.exp(-(age - 0.05f) * 3.2f);
-        float flicker = 0.55f + 0.45f * (float) Math.abs(Math.cos((age - 0.05f) * Math.PI * strokes / LIFE));
-        float tail = age > LIFE - 0.25f ? (LIFE - age) / 0.25f : 1f;
-        return decay * flicker * tail;
+        float u = (age - rise) / (LIFE - rise);
+        float decay = 1f - u * u * (3f - 2f * u);
+        float shimmer = 0.78f + 0.22f * (float) Math.cos(u * Math.PI * 2f * strokes);
+        return decay * shimmer;
     }
 
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
         // The cloud the bolt leaves from lights up from inside, showing its own shape
         // (the cloud frame redrawn as light), rather than a round glow.
         float rx = bolt.near ? 260f : bolt.hidden ? 230f : 120f;
-        float ry = rx * (bolt.near ? 0.75f : 0.6f);
-        stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY, rx, ry, Math.min(1f, (bolt.near ? 1.25f : bolt.hidden ? 1.0f : 0.7f) * b));
+        float ry = rx * (bolt.near ? 0.5f : 0.45f);
+        stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - ry * 0.15f, rx, ry, Math.min(1f, (bolt.near ? 1.5f : bolt.hidden ? 1.1f : 0.8f) * b));
         // A small, sharp point of light where the channel leaves the cloud.
         if (!bolt.hidden) {
-            float core = bolt.near ? 26f : 12f;
+            // The cloud base right above the channel glows white-hot, spread sideways.
+            float core = bolt.near ? 44f : 18f;
             canvas.save();
             canvas.translate(bolt.topX, bolt.topY);
-            canvas.scale(core, core);
+            canvas.scale(core * 1.4f, core * 0.8f);
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(0xFFFFFFFF);
             paint.setShader(BURST);
