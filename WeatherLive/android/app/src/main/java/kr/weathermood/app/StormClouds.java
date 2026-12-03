@@ -26,11 +26,11 @@ import java.io.InputStream;
  */
 final class StormClouds {
     static final int LAYERS = 10;
-    private static final int PER_LAYER = 4;
-    private static final int SPRITES = 7;
+    private static final int PER_LAYER = 5;
+    private static final int SPRITES = 12;
     /** Sprite pixel size (all pieces are the same size). */
-    private static final float SW = 500f;
-    private static final float SH = 475f;
+    private static final float SW = 640f;
+    private static final float SH = 460f;
 
     private final Bitmap[] sprites = new Bitmap[SPRITES];
     private boolean tried;
@@ -117,11 +117,11 @@ final class StormClouds {
         float speed = 0.9f + 0.5f * layer;
         float span = 400f + w * 1.4f;
         float x = ((hash(layer, k) * span + t * speed) % span + span) % span - w * 0.7f;
-        // Underside (about 70% down the piece) stays within the top 40% of the screen;
-        // far layers sit higher, near ones lower.
-        float under = height * (0.16f + 0.022f * layer + 0.07f * hash(layer, k + 40));
-        under = Math.min(under, height * 0.4f);
-        float top = under - h * 0.7f;
+        // The band fills the screen from the very top down to 40%. Each piece's
+        // underside (about 72% down the picture) is placed at its own height, so
+        // the bottom line of the band is uneven; far layers lean higher.
+        float under = height * (0.06f + 0.34f * (float) Math.pow(hash(layer, k + 40), 0.8f) * (0.55f + 0.45f * layer / (LAYERS - 1f)));
+        float top = under - h * 0.72f;
         dst.set(x, top, x + w, top + h);
         int sprite = (int) (hash(layer, k + 60) * SPRITES) % SPRITES;
         return hash(layer, k + 80) < 0.5f ? sprite : -1 - sprite;

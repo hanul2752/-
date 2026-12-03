@@ -28,7 +28,7 @@ final class StormLight {
     void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
-                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xF0030A26, 0xB0061232, 0x40081436}, new float[]{0f, 0.42f, 1f}, Shader.TileMode.CLAMP)
+                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xF0030A26, 0xA0061232, 0x18081436, 0x10081436}, new float[]{0f, 0.38f, 0.6f, 1f}, Shader.TileMode.CLAMP)
                     : new LinearGradient(0f, 0f, 0f, height, new int[]{0x302A3442, 0x20303842, 0x1830363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             tintHeight = height;
             tintStorm = storm;
@@ -39,7 +39,7 @@ final class StormLight {
         paint.setShader(tint);
         canvas.drawRect(0f, 0f, 400f, height, paint);
         // Cloud shadows: a few very large soft patches crossing the screen.
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < (storm ? 0 : 5); i++) {
             float r = 170f + 120f * hash(i, 1);
             float speed = (storm ? 9f : 5f) + 5f * hash(i, 2);
             float span = 400f + 2f * r;
