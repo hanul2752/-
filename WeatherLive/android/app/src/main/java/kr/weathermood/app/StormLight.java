@@ -67,6 +67,7 @@ final class StormLight {
     /** Overcast: Pexels clip 31363708 (sky part only), 144 frames looping seamlessly, 4 per sheet. */
     {
         stormClip.setRaggedBase(true);
+        stormClip.setTone(1.45f);
     }
 
     private final ClipPlayer greyClip = new ClipPlayer("sky/%03d.webp", 285, 1, 16f, 0, 1080, 1192,
@@ -129,6 +130,7 @@ final class StormLight {
         int depth;
         /** Size by distance: far strikes are small. */
         float scale = 1f;
+        float thick = 1f;
         float b;
         float grow;
     }
@@ -239,10 +241,19 @@ final class StormLight {
      */
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
         float burst = (bolt.hidden ? 160f : 170f) * bolt.scale;
+        // The layer must hold the whole channel, slanting ones and their forks included.
         float l = bolt.topX - burst * 1.3f;
         float top = bolt.topY - burst;
         float r = bolt.topX + burst * 1.3f;
-        float bottom = Math.min(height, bolt.py[bolt.py.length - 1] + 40f);
+        float bottom = bolt.topY + burst;
+        for (int i = 0; i < bolt.px.length; i++) {
+            l = Math.min(l, bolt.px[i] - 140f);
+            r = Math.max(r, bolt.px[i] + 140f);
+            bottom = Math.max(bottom, bolt.py[i] + 140f);
+        }
+        l = Math.max(-20f, l);
+        r = Math.min(420f, r);
+        bottom = Math.min(height + 20f, bottom);
         int save = canvas.saveLayer(l, top, r, bottom, screenPaint);
         // 1. The flash behind the clouds: round, white at the centre.
         paint.setStyle(Paint.Style.FILL);
@@ -305,7 +316,7 @@ final class StormLight {
                     path.lineTo(bolt.px[i], bolt.py[i]);
                 }
             }
-            float w = bolt.scale;
+            float w = bolt.scale * bolt.thick;
             float a = 0.6f + 0.4f * Math.min(1f, bolt.scale);
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeJoin(Paint.Join.ROUND);
@@ -399,14 +410,15 @@ final class StormLight {
         return base;
     }
 
-    static final int LAYERS = 3;
+    static final int LAYERS = 5;
     /** Underside height (fraction of screen), size, drift speed, gap between copies, x shift, mirrored. */
-    private static final float[] L_EDGE = {0.36f, 0.46f, 0.55f};
-    private static final float[] L_SCALE = {0.75f, 1f, 1.1f};
-    private static final float[] L_SPEED = {1.1f, 2.2f, 3.8f};
-    private static final float[] L_GAP = {0f, 200f, 460f};
-    private static final float[] L_SHIFT = {170f, 0f, 90f};
-    private static final boolean[] L_FLIP = {true, false, true};
+    private static final float[] L_EDGE = {0.3f, 0.36f, 0.42f, 0.48f, 0.54f};
+    private static final float[] L_SCALE = {0.42f, 0.5f, 0.58f, 0.68f, 0.78f};
+    private static final float[] L_SPEED = {0.9f, 1.4f, 2.0f, 2.8f, 3.6f};
+    private static final float[] L_GAP = {90f, 140f, 120f, 210f, 280f};
+    private static final float[] L_SHIFT = {170f, 40f, 300f, 120f, 230f};
+    private static final float[] L_ALPHA = {0.5f, 0.55f, 0.6f, 0.66f, 0.72f};
+    private static final boolean[] L_FLIP = {true, false, true, false, true};
     private final Paint farPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint frontLitPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
@@ -462,7 +474,8 @@ final class StormLight {
             return;
         }
         Paint p = layer == 0 ? farPaint : basePaint;
-        p.setAlpha(clamp255(solid(f) * (layer == 0 ? 0.85f : 1f)));
+        // See-through layers: where several overlap the sky goes black, where one is alone it stays lighter.
+        p.setAlpha(clamp255(solid(f) * L_ALPHA[layer]));
         tileLayer(canvas, b, p, height, t, layer);
     }
 
@@ -557,9 +570,11 @@ final class StormLight {
         Random r = new Random(id * 92821L + 17L);
         // How deep among the cloud layers this strike is.
         float d = r.nextFloat();
-        bolt.depth = d < 0.1f ? 0 : d < 0.35f ? 1 : d < 0.8f ? 2 : 3;
-        bolt.scale = new float[]{0.6f, 0.88f, 1f, 1.1f}[bolt.depth];
-        bolt.near = bolt.depth >= 2;
+        bolt.depth = d < 0.1f ? 0 : 1 + Math.min(LAYERS - 1, (int) ((d - 0.1f) / 0.9f * LAYERS));
+        bolt.scale = 0.62f + 0.48f * bolt.depth / LAYERS;
+        bolt.near = bolt.depth >= LAYERS / 2;
+        // Some bolts are thicker than others.
+        bolt.thick = 0.75f + 0.85f * r.nextFloat() * r.nextFloat();
         // Behind every layer only the glow in the clouds shows; otherwise the bolt is seen.
         bolt.hidden = bolt.depth == 0;
         int n = bolt.px.length - 1;
