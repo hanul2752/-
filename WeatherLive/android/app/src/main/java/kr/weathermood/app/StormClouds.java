@@ -26,7 +26,7 @@ import java.io.InputStream;
  */
 final class StormClouds {
     static final int LAYERS = 10;
-    private static final int PER_LAYER = 5;
+    private static final int PER_LAYER = 3;
     private static final int SPRITES = 12;
     /** Sprite pixel size (all pieces are the same size). */
     private static final float SW = 640f;
@@ -114,7 +114,8 @@ final class StormClouds {
     private int place(int layer, int k, float height, float t) {
         float w = pieceW(layer) * (0.85f + 0.3f * hash(layer, k + 20));
         float h = w * SH / SW;
-        float speed = 0.9f + 0.5f * layer;
+        // Far layers barely move, near ones drift clearly: the overlap shows the motion.
+        float speed = 0.6f + 0.09f * layer * layer;
         float span = 400f + w * 1.4f;
         float x = ((hash(layer, k) * span + t * speed) % span + span) % span - w * 0.7f;
         // The band fills the screen from the very top down to 40%. Each piece's
@@ -153,7 +154,7 @@ final class StormClouds {
             return;
         }
         Paint p = layerPaint[layer];
-        p.setAlpha(clamp255(f * (0.42f + 0.05f * layer)));
+        p.setAlpha(clamp255(f * (0.3f + 0.06f * layer)));
         for (int k = 0; k < PER_LAYER; k++) {
             drawPiece(canvas, place(layer, k, height, t), p);
         }
