@@ -1,0 +1,114 @@
+// 브라우저에서 앱 화면을 실제로 조작하는 기능 테스트 (Playwright, Chromium)
+const { chromium } = require('playwright');
+const path = require('path'); const fs = require('fs');
+const URL = 'file://' + path.resolve(__dirname, '../app/src/main/assets/index.html');
+let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); } else console.log('ok  ', m); };
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ viewport: { width: 390, height: 860 }, acceptDownloads: true });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  // 가짜 Native: 저장소·대기열·알림 호출을 기록
+  await p.addInitScript(() => {
+    window.__store = null; window.__pending = []; window.__calls = [];
+    window.Native = {
+      load: () => window.__store, save: t => { window.__store = t; return true; },
+      pullPending: () => { const a = JSON.stringify(window.__pending); window.__pending = []; return a; },
+      permStatus: () => JSON.stringify({ sms: true, noti: false, post: true, bio: true }),
+      notify: (t, m) => window.__calls.push(['notify', t, m]), widget: j => window.__calls.push(['widget', j]),
+      setDark: () => {}, launchAction: () => '', shortcut: n => { window.__calls.push(['shortcut', n]); return 'ok'; },
+      requestSms: () => {}, openNotiSettings: () => {},
+      biometric: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true })), 10),
+      saveFile: (id, name, mime, b64) => { window.__calls.push(['saveFile', name, mime, b64]); setTimeout(() => App.cb(id, '{"ok":true}'), 10); },
+      openFile: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true, text: window.__restore })), 10),
+      http: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: false, error: 'offline' })), 10)
+    };
+  });
+  await p.goto(URL); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => JSON.parse(window.__store).tx.length === 0), '휴대폰 첫 실행은 빈 데이터 (예시 데이터 없음)');
+  // 1. 빠른 추가로 지출 입력 + 자동 분류 학습
+  await p.click('.nav .plus'); await p.fill('#t-amt', '12500'); await p.fill('#t-merchant', '스타벅스 역삼점');
+  await p.click('#t-cats .chip:has-text("카페·간식")'); await p.click('text=저장');
+  let st = await p.evaluate(() => JSON.parse(window.__store));
+  ok(st.tx.length === 1 && st.tx[0].amount === 12500 && st.tx[0].cat === '카페·간식', '지출 입력 저장');
+  ok(Object.values(st.rules).includes('카페·간식'), '상호명 분류 학습');
+  await p.click('.nav .plus'); await p.fill('#t-merchant', '스타벅스 역삼점'); await p.dispatchEvent('#t-merchant', 'input');
+  ok(await p.$eval('#t-cats .chip.on', e => e.textContent) === '카페·간식', '같은 상호 입력 시 항목 자동 선택');
+  await p.evaluate(() => A.closeSheet());
+  // 2. 수정·삭제
+  await p.click('.tx >> nth=0'); await p.fill('#t-amt', '13000'); await p.click('text=저장');
+  ok(await p.evaluate(() => JSON.parse(window.__store).tx[0].amount === 13000), '거래 수정');
+  // 3. 문자 대기열 처리: 결제 + 같은 결제 알림 + 취소
+  await p.evaluate(() => { const now = Date.now(); const d = new Date(); const md = (d.getMonth() + 1) + '/' + String(d.getDate()).padStart(2, '0');
+    window.__pending = [
+      { src: 'sms', text: `[Web발신]\n신한카드(1234)승인 홍*동 45,000원(일시불)${md} 12:00 이마트 성수점 누적45,000원`, ts: now },
+      { src: 'noti', text: `신한카드 승인 45,000원 일시불 ${md} 12:01 이마트 성수점`, ts: now },
+      { src: 'sms', text: `[Web발신]\n신한카드(1234)취소 홍*동 45,000원(일시불)${md} 12:30 이마트 성수점`, ts: now },
+      { src: 'sms', text: '엄마: 저녁 먹었어?', ts: now }]; App.onPending(); });
+  st = await p.evaluate(() => JSON.parse(window.__store));
+  const auto = st.tx.filter(t => t.auto);
+  ok(auto.length === 2, '문자+알림 중복 1건으로, 취소 1건 기록 (총 2건)');
+  ok(auto.find(t => !t.isCancel).cancelled === true, '취소 알림이 원 결제와 연결');
+  ok(st.accounts.some(a => a.kind === 'card' && a.name.includes('신한')), '카드 계좌 자동 생성');
+  // 4. 예산 초과 알림
+  await p.evaluate(() => A.go('budget')); await p.fill('#b-total', '10000'); await p.click('text=저장 >> nth=0');
+  ok(await p.evaluate(() => window.__calls.some(c => c[0] === 'notify' && /초과/.test(c[2]))), '예산 초과 시 휴대폰 알림 호출');
+  // 5. 고정지출 자동 등록
+  await p.evaluate(() => A.go('fixed')); await p.click('text=+ 고정지출 추가'); await p.fill('#f-name', '넷플릭스'); await p.fill('#f-amt', '17000');
+  await p.fill('#f-day', '1'); await p.evaluate(() => { const d = new Date(); d.setMonth(d.getMonth() - 2); document.getElementById('f-start').value = d.toISOString().slice(0, 7) + '-01'; });
+  await p.click('.sheet >> text=저장');
+  st = await p.evaluate(() => JSON.parse(window.__store));
+  ok(st.tx.filter(t => t.src === 'fixed').length === 3, '시작일부터 오늘까지 고정지출 3회 자동 등록');
+  await p.evaluate(() => App.onResume(1000)); st = await p.evaluate(() => JSON.parse(window.__store));
+  ok(st.tx.filter(t => t.src === 'fixed').length === 3, '앱 재진입 시 중복 등록 없음');
+  // 6. 메뉴 숨기기·순서·하단 메뉴
+  await p.evaluate(() => A.sheetMenus()); await p.evaluate(() => A.toggleMenu('dividend', false));
+  await p.evaluate(() => A.moveItem('menus', 'stats', -1));
+  st = await p.evaluate(() => JSON.parse(window.__store));
+  ok(st.settings.menus.find(m => m.id === 'dividend').show === false, '메뉴 숨기기 저장');
+  ok(st.settings.menus.findIndex(m => m.id === 'stats') < st.settings.menus.findIndex(m => m.id === 'list'), '메뉴 순서 변경 저장');
+  await p.selectOption('#bt-0', 'stats'); st = await p.evaluate(() => JSON.parse(window.__store));
+  ok(st.settings.bottom[1] === 'stats', '하단 메뉴 지정');
+  await p.evaluate(() => A.closeSheet()); ok(await p.$$eval('.nav button', bs => bs.some(b => b.textContent.includes('통계'))), '하단 메뉴에 반영');
+  ok(await p.evaluate(() => { A.sheetAll(); const t = document.querySelector('.menu-grid').textContent; A.closeSheet(); return !t.includes('배당금') && t.includes('설정') && t.includes('홈'); }), '숨긴 메뉴는 전체 메뉴에서 빠지고 홈·설정은 유지');
+  // 7. 이체 → 수입·지출 아님
+  await p.evaluate(() => { S_ = null; });
+  const before = await p.evaluate(() => Core.sumMonth(JSON.parse(window.__store), Core.monthOf(Core.todayStr())).out);
+  await p.evaluate(() => A.editAcct('', 'bank')); await p.fill('#a-name', '국민은행'); await p.fill('#a-open', '1000000'); await p.click('.sheet >> text=저장');
+  await p.evaluate(() => A.go('debts')); await p.click('text=카드대금 납부'); await p.fill('#t-amt', '50000'); await p.click('.sheet >> text=저장');
+  st = await p.evaluate(() => JSON.parse(window.__store));
+  ok(st.tx.some(t => t.type === 'transfer') && require_same(before, await p.evaluate(() => Core.sumMonth(JSON.parse(window.__store), Core.monthOf(Core.todayStr())).out)), '카드대금 납부는 지출로 다시 집계 안 함');
+  // 8. 비밀번호 잠금
+  await p.evaluate(() => A.setPin()); await p.fill('#pin-new', '1234'); await p.fill('#pin-new2', '1234'); await p.click('.sheet >> text=저장');
+  await p.evaluate(() => App.onResume(60000)); ok(await p.$('#lock') !== null, '30초 넘게 나갔다 오면 잠금 화면');
+  for (const k of ['9', '9', '9', '9']) await p.click(`.pad button:text-is("${k}")`); await p.click('.lock >> text=확인');
+  ok(await p.$('#lock') !== null, '틀린 비밀번호는 통과 못 함');
+  for (const k of ['1', '2', '3', '4']) await p.click(`.pad button:text-is("${k}")`);
+  ok(await p.$('#lock') === null, '맞는 비밀번호로 해제');
+  // 9. 백업·엑셀·복원
+  await p.evaluate(() => A.go('settings')); await p.click('text=백업 파일 저장'); await p.waitForTimeout(50);
+  const bk = await p.evaluate(() => window.__calls.find(c => c[0] === 'saveFile' && c[2] === 'application/json'));
+  const bkJson = JSON.parse(Buffer.from(bk[3], 'base64').toString('utf8'));
+  ok(bkJson.tx.length === st.tx.length && bkJson.settings.kiwoom.secretKey === '', '백업 파일 생성 (키 제외)');
+  await p.click('text=엑셀(.xlsx)로 내보내기'); await p.waitForTimeout(50);
+  const xl = await p.evaluate(() => window.__calls.find(c => c[0] === 'saveFile' && c[1].endsWith('.xlsx')));
+  const xlPath = process.argv[2] || path.join(__dirname, 'out.xlsx'); fs.writeFileSync(xlPath, Buffer.from(xl[3], 'base64'));
+  ok(fs.statSync(xlPath).size > 1000, '엑셀 파일 생성: ' + xlPath);
+  await p.evaluate(j => { window.__restore = j; }, JSON.stringify({ ...bkJson, tx: bkJson.tx.slice(0, 1) }));
+  await p.click('text=백업 복원'); await p.waitForTimeout(50); await p.click('.sheet >> text=복원');
+  ok(await p.evaluate(() => JSON.parse(window.__store).tx.length === 1), '백업 복원');
+  // 10. 바로가기·위젯·다크모드
+  await p.fill('#sc-name', '하늘'); await p.click('text=바로가기 만들기');
+  ok(await p.evaluate(() => window.__calls.some(c => c[0] === 'shortcut' && c[1] === '하늘가계부')), "'하늘가계부' 바로가기 요청");
+  ok(await p.$eval('.top h1', e => e.textContent) === '설정' && await p.evaluate(() => { A.go('home'); return document.querySelector('.top h1').textContent; }) === '가계부', '앱 안의 제목은 그대로 "가계부"');
+  ok(await p.evaluate(() => window.__calls.some(c => c[0] === 'widget')), '위젯 갱신 호출');
+  await p.evaluate(() => A.theme('dark')); ok(await p.evaluate(() => document.documentElement.dataset.theme === 'dark'), '다크모드');
+  // 11. 폴드 펼침 화면(2단)
+  await p.setViewportSize({ width: 880, height: 1000 }); await p.evaluate(() => A.go('home'));
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector('.cols')).gridTemplateColumns.split(' ').length === 2), '넓은 화면에서 2단 배치');
+  await p.setViewportSize({ width: 344, height: 880 });
+  for (const pg of ['home', 'calendar', 'list', 'stats', 'budget', 'fixed', 'assets', 'debts', 'invest', 'cards', 'settings']) { await p.evaluate(x => A.go(x), pg); if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) { fail++; console.log('FAIL 폴드 접힘(344px) 가로 넘침', pg); } }
+  console.log('ok   폴드 접힘 화면(344px) 전 페이지 가로 넘침 점검');
+  ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
+  await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
+})();
+function require_same(a, b) { return a === b; }

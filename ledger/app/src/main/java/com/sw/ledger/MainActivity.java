@@ -1,10 +1,427 @@
 package com.sw.ledger;
-import android.app.*;import android.os.*;import android.content.*;import android.content.pm.*;import android.webkit.*;import android.graphics.drawable.Icon;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.Color;
+import android.graphics.drawable.Icon;
+import android.hardware.biometrics.BiometricManager;
+import android.hardware.biometrics.BiometricPrompt;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.util.Base64;
+import android.view.View;
+import android.view.Window;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.lang.ref.WeakReference;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * 가계부 메인 화면. 화면은 assets의 HTML/JS로 그리고, 휴대폰 기능(저장, 문자·알림, 지문,
+ * 파일, 알림, 위젯, 바로가기, 증권 API 통신)은 이 클래스의 Bridge로 제공한다.
+ */
 public class MainActivity extends Activity {
- WebView web;
- public void onCreate(Bundle b){super.onCreate(b);web=new WebView(this);setContentView(web);web.getSettings().setJavaScriptEnabled(true);web.getSettings().setDomStorageEnabled(true);web.getSettings().setAllowFileAccess(false);web.getSettings().setAllowContentAccess(false);web.addJavascriptInterface(new Bridge(),"Native");web.loadUrl("file:///android_asset/index.html");}
- class Bridge {
- @JavascriptInterface public void shortcut(String name){runOnUiThread(()->{ShortcutManager sm=getSystemService(ShortcutManager.class);if(sm.isRequestPinShortcutSupported()){ShortcutInfo s=new ShortcutInfo.Builder(MainActivity.this,"custom-ledger").setShortLabel(name).setIcon(Icon.createWithResource(MainActivity.this,android.R.drawable.ic_menu_agenda)).setIntent(new Intent(MainActivity.this,MainActivity.class).setAction(Intent.ACTION_VIEW)).build();sm.requestPinShortcut(s,null);}else new AlertDialog.Builder(MainActivity.this).setMessage("이 런처는 바로가기 생성을 지원하지 않습니다.").setPositiveButton("확인",null).show();});}
- @JavascriptInterface public void share(String content,String type){runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_SEND);i.setType(type);i.putExtra(Intent.EXTRA_TEXT,content);startActivity(Intent.createChooser(i,"내보내기"));});}
- }
+    static final String ACTION_QUICK = "com.sw.ledger.QUICK_ADD";
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final String START_URL = "https://" + HOST + "/index.html";
+    private static final int REQ_SAVE = 11, REQ_OPEN = 12, REQ_PERM_SMS = 21, REQ_PERM_NOTI = 22;
+    private static final String CH_BUDGET = "budget";
+
+    private static WeakReference<MainActivity> current = new WeakReference<>(null);
+
+    private WebView web;
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private long pausedAt = 0;
+    private String launchAction = "";
+    private String saveCb, saveB64, openCb;
+    private boolean pageReady = false;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        current = new WeakReference<>(this);
+        if (getIntent() != null && ACTION_QUICK.equals(getIntent().getAction())) launchAction = "quick";
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.TRANSPARENT);
+        setContentView(web);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setTextZoom(100);
+        s.setSupportZoom(false);
+        web.addJavascriptInterface(new Bridge(), "Native");
+        web.setWebChromeClient(new WebChromeClient());
+        web.setWebViewClient(new WebViewClient() {
+            // assets를 https 주소로 제공해 글꼴·저장소가 일반 웹페이지처럼 동작하게 한다 (외부 통신 없음)
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (!HOST.equals(u.getHost())) return null;
+                String path = u.getPath() == null || u.getPath().equals("/") ? "index.html" : u.getPath().substring(1);
+                try {
+                    InputStream in = getAssets().open(path);
+                    WebResourceResponse r = new WebResourceResponse(mime(path), "UTF-8", in);
+                    Map<String, String> h = new HashMap<>();
+                    h.put("Access-Control-Allow-Origin", "*");
+                    h.put("Cache-Control", "no-cache");
+                    r.setResponseHeaders(h);
+                    return r;
+                } catch (Exception e) {
+                    return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
+                }
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+                Uri u = req.getUrl();
+                if (HOST.equals(u.getHost())) return false;
+                try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) { pageReady = true; }
+        });
+        createChannel();
+        web.loadUrl(START_URL);
+    }
+
+    private static String mime(String p) {
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js")) return "application/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".woff2")) return "font/woff2";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".json")) return "application/json";
+        return "application/octet-stream";
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null && ACTION_QUICK.equals(intent.getAction())) js("App.quickAdd()");
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        pausedAt = System.currentTimeMillis();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        current = new WeakReference<>(this);
+        if (pageReady && pausedAt > 0) js("App.onResume(" + (System.currentTimeMillis() - pausedAt) + ")");
+    }
+
+    @Override
+    protected void onDestroy() {
+        io.shutdown();
+        super.onDestroy();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        if (!pageReady) { super.onBackPressed(); return; }
+        web.evaluateJavascript("(window.App&&App.back())?'1':'0'", v -> {
+            if (v == null || !v.contains("1")) MainActivity.super.onBackPressed();
+        });
+    }
+
+    /** 문자·알림이 도착했을 때 앱이 열려 있으면 바로 반영한다. */
+    static void notifyPending() {
+        MainActivity a = current.get();
+        if (a != null && a.pageReady && !a.isFinishing()) a.js("App.onPending()");
+    }
+
+    private void js(String code) {
+        main.post(() -> { if (web != null) web.evaluateJavascript(code, null); });
+    }
+
+    private void callback(String id, JSONObject r) {
+        js("App.cb(" + JSONObject.quote(id) + "," + JSONObject.quote(r.toString()) + ")");
+    }
+
+    private static JSONObject res(boolean ok, String key, Object val) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("ok", ok);
+            if (key != null) o.put(key, val);
+        } catch (Exception ignored) { }
+        return o;
+    }
+
+    private void createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel ch = new NotificationChannel(CH_BUDGET, "예산 알림", NotificationManager.IMPORTANCE_DEFAULT);
+            ch.setDescription("월 예산·항목 예산 사용률 알림");
+            getSystemService(NotificationManager.class).createNotificationChannel(ch);
+        }
+    }
+
+    private boolean notiListenerEnabled() {
+        String flat = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        return flat != null && flat.contains(new ComponentName(this, NotiListener.class).flattenToString());
+    }
+
+    private Boolean biometricAvailable() {
+        if (Build.VERSION.SDK_INT >= 29) {
+            BiometricManager bm = getSystemService(BiometricManager.class);
+            return bm != null && bm.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS;
+        }
+        if (Build.VERSION.SDK_INT >= 28) return getPackageManager().hasSystemFeature(PackageManager.FEATURE_FINGERPRINT);
+        return false;
+    }
+
+    @Override
+    protected void onActivityResult(int req, int result, Intent data) {
+        super.onActivityResult(req, result, data);
+        if (req == REQ_SAVE && saveCb != null) {
+            final String cb = saveCb, b64 = saveB64;
+            saveCb = null; saveB64 = null;
+            if (result != RESULT_OK || data == null || data.getData() == null) { callback(cb, res(false, "error", "cancel")); return; }
+            final Uri uri = data.getData();
+            io.execute(() -> {
+                try (OutputStream out = getContentResolver().openOutputStream(uri, "wt")) {
+                    out.write(Base64.decode(b64, Base64.DEFAULT));
+                    callback(cb, res(true, null, null));
+                } catch (Exception e) {
+                    callback(cb, res(false, "error", String.valueOf(e.getMessage())));
+                }
+            });
+        } else if (req == REQ_OPEN && openCb != null) {
+            final String cb = openCb;
+            openCb = null;
+            if (result != RESULT_OK || data == null || data.getData() == null) { callback(cb, res(false, "error", "cancel")); return; }
+            final Uri uri = data.getData();
+            io.execute(() -> {
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        bo.write(buf, 0, n);
+                        if (bo.size() > 30 * 1024 * 1024) throw new Exception("too large");
+                    }
+                    callback(cb, res(true, "text", bo.toString("UTF-8")));
+                } catch (Exception e) {
+                    callback(cb, res(false, "error", String.valueOf(e.getMessage())));
+                }
+            });
+        }
+    }
+
+    /** JS에서 window.Native 로 호출하는 기능. */
+    class Bridge {
+        @JavascriptInterface
+        public String load() { return Store.read(MainActivity.this, Store.DATA); }
+
+        @JavascriptInterface
+        public boolean save(String json) { return Store.write(MainActivity.this, Store.DATA, json); }
+
+        @JavascriptInterface
+        public String pullPending() { return Store.pullPending(MainActivity.this); }
+
+        @JavascriptInterface
+        public String launchAction() { String a = launchAction; launchAction = ""; return a; }
+
+        @JavascriptInterface
+        public void setDark(boolean dark) {
+            main.post(() -> {
+                Window w = getWindow();
+                int bg = dark ? Color.parseColor("#141A16") : Color.parseColor("#EEF3EE");
+                w.setStatusBarColor(bg);
+                w.setNavigationBarColor(bg);
+                View d = w.getDecorView();
+                int f = d.getSystemUiVisibility();
+                if (dark) f &= ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                else f |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                d.setSystemUiVisibility(f);
+            });
+        }
+
+        @JavascriptInterface
+        public String permStatus() {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("sms", checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED);
+                o.put("noti", notiListenerEnabled());
+                o.put("post", Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
+                o.put("bio", biometricAvailable());
+            } catch (Exception ignored) { }
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void requestSms() {
+            main.post(() -> requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, REQ_PERM_SMS));
+        }
+
+        @JavascriptInterface
+        public void openNotiSettings() {
+            main.post(() -> {
+                try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); }
+                catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+            });
+        }
+
+        @JavascriptInterface
+        public void notify(String title, String body) {
+            main.post(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERM_NOTI);
+                    return;
+                }
+                Intent open = new Intent(MainActivity.this, MainActivity.class);
+                PendingIntent pi = PendingIntent.getActivity(MainActivity.this, 3, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                Notification n = new Notification.Builder(MainActivity.this, CH_BUDGET)
+                        .setSmallIcon(R.drawable.ic_launcher_fg)
+                        .setContentTitle(title).setContentText(body)
+                        .setStyle(new Notification.BigTextStyle().bigText(body))
+                        .setAutoCancel(true).setContentIntent(pi).build();
+                getSystemService(NotificationManager.class).notify((int) (System.currentTimeMillis() % 100000), n);
+            });
+        }
+
+        @JavascriptInterface
+        public String shortcut(String name) {
+            ShortcutManager sm = getSystemService(ShortcutManager.class);
+            if (sm == null || !sm.isRequestPinShortcutSupported()) return "unsupported";
+            Intent i = new Intent(MainActivity.this, MainActivity.class).setAction(Intent.ACTION_MAIN);
+            ShortcutInfo s = new ShortcutInfo.Builder(MainActivity.this, "custom-ledger-" + System.currentTimeMillis())
+                    .setShortLabel(name).setLongLabel(name)
+                    .setIcon(Icon.createWithResource(MainActivity.this, R.mipmap.ic_launcher))
+                    .setIntent(i).build();
+            return sm.requestPinShortcut(s, null) ? "ok" : "unsupported";
+        }
+
+        @JavascriptInterface
+        public void widget(String json) {
+            try {
+                JSONObject o = new JSONObject(json);
+                SharedPreferences.Editor e = getSharedPreferences(LedgerWidget.PREF, Context.MODE_PRIVATE).edit();
+                Iterator<String> it = o.keys();
+                while (it.hasNext()) { String k = it.next(); e.putString(k, o.optString(k)); }
+                e.apply();
+                LedgerWidget.refresh(MainActivity.this);
+            } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public void biometric(String cb, String title) {
+            main.post(() -> {
+                if (Build.VERSION.SDK_INT < 28 || !Boolean.TRUE.equals(biometricAvailable())) { callback(cb, res(false, "error", "unsupported")); return; }
+                BiometricPrompt p = new BiometricPrompt.Builder(MainActivity.this)
+                        .setTitle(title == null ? "가계부" : title)
+                        .setNegativeButton("비밀번호 입력", getMainExecutor(), (d, w) -> callback(cb, res(false, "error", "cancel")))
+                        .build();
+                p.authenticate(new CancellationSignal(), getMainExecutor(), new BiometricPrompt.AuthenticationCallback() {
+                    @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult r) { callback(cb, res(true, null, null)); }
+                    @Override public void onAuthenticationError(int code, CharSequence msg) { callback(cb, res(false, "error", String.valueOf(msg))); }
+                });
+            });
+        }
+
+        @JavascriptInterface
+        public void saveFile(String cb, String name, String mimeType, String b64) {
+            main.post(() -> {
+                saveCb = cb; saveB64 = b64;
+                Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType(mimeType).putExtra(Intent.EXTRA_TITLE, name);
+                try { startActivityForResult(i, REQ_SAVE); }
+                catch (Exception e) { saveCb = null; callback(cb, res(false, "error", "no-picker")); }
+            });
+        }
+
+        @JavascriptInterface
+        public void openFile(String cb, String mimeType) {
+            main.post(() -> {
+                openCb = cb;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, new String[]{mimeType, "text/plain", "application/octet-stream"});
+                try { startActivityForResult(i, REQ_OPEN); }
+                catch (Exception e) { openCb = null; callback(cb, res(false, "error", "no-picker")); }
+            });
+        }
+
+        /** 증권사 조회 API 통신 (HTTPS만 허용). */
+        @JavascriptInterface
+        public void http(String cb, String method, String url, String headersJson, String body) {
+            io.execute(() -> {
+                HttpURLConnection c = null;
+                try {
+                    if (!url.startsWith("https://")) throw new Exception("https only");
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(20000);
+                    c.setRequestMethod(method);
+                    JSONObject h = new JSONObject(headersJson == null ? "{}" : headersJson);
+                    Iterator<String> it = h.keys();
+                    while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.optString(k)); }
+                    if (body != null && !body.isEmpty()) {
+                        c.setDoOutput(true);
+                        try (OutputStream out = c.getOutputStream()) { out.write(body.getBytes(StandardCharsets.UTF_8)); }
+                    }
+                    int code = c.getResponseCode();
+                    InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    if (in != null) {
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                        in.close();
+                    }
+                    JSONObject r = res(true, "status", code);
+                    r.put("body", bo.toString("UTF-8"));
+                    callback(cb, r);
+                } catch (Exception e) {
+                    callback(cb, res(false, "error", String.valueOf(e.getMessage())));
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+            });
+        }
+    }
 }

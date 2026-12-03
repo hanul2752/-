@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">가계부</string>
+    <string name="widget_name">가계부 지출</string>
+</resources>
