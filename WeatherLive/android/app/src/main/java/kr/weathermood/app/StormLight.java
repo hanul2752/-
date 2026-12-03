@@ -65,6 +65,10 @@ final class StormLight {
     }
 
     /** Overcast: Pexels clip 31363708 (sky part only), 144 frames looping seamlessly, 4 per sheet. */
+    {
+        stormClip.setRaggedBase(true);
+    }
+
     private final ClipPlayer greyClip = new ClipPlayer("sky/%03d.webp", 285, 1, 16f, 0, 1080, 1192,
             (sheet, tile, out) -> out.set(0, 0, 1080, 1192));
     private final android.graphics.Rect crop = new android.graphics.Rect();
@@ -77,10 +81,11 @@ final class StormLight {
      */
     void clip(android.content.res.AssetManager assets, Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (storm) {
-            float h = height * 0.62f;
+            // The storm deck ends near the middle of the screen; its base is where lightning leaves it.
+            float h = height * 0.5f;
             dest.set(0f, 0f, 400f, h);
             skyCrop(h, 1080, 1515);
-            stormClip.draw(assets, canvas, t, dest, 0.35f, crop, solid(f));
+            stormClip.draw(assets, canvas, t, dest, 0.14f, crop, solid(f));
         } else {
             // Top 60% of the screen, fading into the photo over its lower half.
             float h = height * 0.6f;
@@ -190,33 +195,53 @@ final class StormLight {
         return decay * shimmer;
     }
 
+    /**
+     * One strike, as in the reference footage: the flash bursts round behind the
+     * clouds, together with the channel and a column of light under it; then the
+     * clouds of the current frame are laid in front, hiding that light where they
+     * are thick. Their outline stands out sharp and dark against the flash, and
+     * thin edges glow where light gets through. Finally the light falls softly
+     * on the surrounding clouds so their shapes show.
+     */
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
-        // The light takes a mushroom shape, as in the reference footage:
-        // a wide, flat, bright band under the cloud base (its top hidden by the
-        // cloud, so the underside stands out), and below it a narrower column of
-        // light around the channel that fades toward the ground.
-        float bandX = bolt.near ? 235f : bolt.hidden ? 190f : 95f;
-        float bandY = bolt.near ? 72f : bolt.hidden ? 52f : 32f;
-        stormClip.drawGlowBehind(canvas, dest, crop, 0.35f, bolt.topX, bolt.topY + bandY * 0.35f, bandX, bandY,
-                Math.min(1f, (bolt.near ? 1.8f : bolt.hidden ? 1.2f : 0.9f) * b));
-        stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - 8f, bandX * 0.85f, bandY * 0.9f, 0.45f * b);
+        float burst = bolt.near ? 170f : bolt.hidden ? 160f : 80f;
+        float l = bolt.topX - burst * 1.3f;
+        float top = bolt.topY - burst;
+        float r = bolt.topX + burst * 1.3f;
+        float bottom = Math.min(height, bolt.py[bolt.py.length - 1] + 40f);
+        int save = canvas.saveLayer(l, top, r, bottom, screenPaint);
+        // 1. The flash behind the clouds: round, white at the centre.
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFFFFFFFF);
+        paint.setShader(FLASH);
+        float fa = Math.min(1f, (bolt.near ? 1.5f : bolt.hidden ? 1.1f : 0.9f) * b);
+        canvas.save();
+        canvas.translate(bolt.topX, bolt.topY - burst * 0.1f);
+        canvas.scale(burst * 1.3f, burst);
+        paint.setAlpha(clamp255(fa));
+        canvas.drawCircle(0f, 0f, 1f, paint);
+        canvas.restore();
+        // A smaller, white-hot core so the centre burns out like the footage.
+        canvas.save();
+        canvas.translate(bolt.topX, bolt.topY);
+        canvas.scale(burst * 0.55f, burst * 0.42f);
+        paint.setAlpha(clamp255(fa));
+        canvas.drawCircle(0f, 0f, 1f, paint);
+        canvas.restore();
+        paint.setShader(null);
         if (!bolt.hidden) {
-            // Column of light: a tall soft glow laid along the channel, brightest
-            // near the cloud base, fading toward the ground.
+            // 2. A soft column of light along the channel.
             int n = bolt.px.length - 1;
             float ex = bolt.px[n] - bolt.topX;
             float ey = bolt.py[n] - bolt.topY;
             float len = (float) Math.hypot(ex, ey);
             float ang = (float) Math.toDegrees(Math.atan2(-ex, ey));
             float k = bolt.near ? 1f : 0.6f;
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xFFFFFFFF);
-            paint.setXfermode(SCREEN);
             paint.setShader(COLUMN);
             float[] at = {0.22f, 0.45f};
             float[] wide = {95f, 55f};
             float[] tall = {0.42f, 0.62f};
-            float[] alpha = {0.95f, 0.6f};
+            float[] alpha = {0.85f, 0.55f};
             for (int q = 0; q < 2; q++) {
                 canvas.save();
                 canvas.translate(bolt.topX, bolt.topY);
@@ -227,48 +252,50 @@ final class StormLight {
                 canvas.drawCircle(0f, 0f, 1f, paint);
                 canvas.restore();
             }
-            paint.setXfermode(null);
             paint.setShader(null);
-            // Bright knot where the channel leaves the cloud base.
-            float core = bolt.near ? 30f : 13f;
-            canvas.save();
-            canvas.translate(bolt.topX, bolt.topY);
-            canvas.scale(core * 2.2f, core * 0.9f);
-            paint.setShader(BURST);
-            paint.setAlpha(clamp255(Math.min(1f, 1.4f * b)));
-            canvas.drawCircle(0f, 0f, 1f, paint);
-            canvas.restore();
-        }
-        paint.setShader(null);
-        if (bolt.hidden) {
-            return;
-        }
-        Path path = bolt.main;
-        if (grow < 1f) {
-            int shown = Math.max(1, Math.round(grow * (bolt.px.length - 1)));
-            path = scratch;
-            path.reset();
-            path.moveTo(bolt.px[0], bolt.py[0]);
-            for (int i = 1; i <= shown; i++) {
-                path.lineTo(bolt.px[i], bolt.py[i]);
+            // 3. The channel itself.
+            Path path = bolt.main;
+            if (grow < 1f) {
+                int shown = Math.max(1, Math.round(grow * (bolt.px.length - 1)));
+                path = scratch;
+                path.reset();
+                path.moveTo(bolt.px[0], bolt.py[0]);
+                for (int i = 1; i <= shown; i++) {
+                    path.lineTo(bolt.px[i], bolt.py[i]);
+                }
             }
+            float w = bolt.near ? 1f : 0.55f;
+            float a = bolt.near ? 1f : 0.7f;
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            stroke(canvas, paint, path, 0xFF8C86FF, 26f * w, 0.10f * a * b);
+            stroke(canvas, paint, path, 0xFFA39CFF, 12f * w, 0.18f * a * b);
+            stroke(canvas, paint, path, 0xFFC9C4FF, 5.5f * w, 0.45f * a * b);
+            stroke(canvas, paint, path, 0xFFEEF0FF, 3f * w, 0.85f * a * b);
+            stroke(canvas, paint, path, 0xFFFFFFFF, 1.6f * w, Math.min(1f, 1.8f * a * b));
+            if (grow >= 1f) {
+                stroke(canvas, paint, bolt.forks, 0xFFB9B4FF, 4f * w, 0.2f * a * b);
+                stroke(canvas, paint, bolt.forks, 0xFFF2F2FF, 0.75f * w, 0.8f * a * b);
+            }
+            paint.setStyle(Paint.Style.FILL);
         }
-        float w = bolt.near ? 1f : 0.55f;
-        float a = bolt.near ? 1f : 0.7f;
-        paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeJoin(Paint.Join.ROUND);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        stroke(canvas, paint, path, 0xFF8C86FF, 26f * w, 0.10f * a * b);
-        stroke(canvas, paint, path, 0xFFA39CFF, 12f * w, 0.18f * a * b);
-        stroke(canvas, paint, path, 0xFFC9C4FF, 5.5f * w, 0.45f * a * b);
-        stroke(canvas, paint, path, 0xFFEEF0FF, 3f * w, 0.85f * a * b);
-        stroke(canvas, paint, path, 0xFFFFFFFF, 1.6f * w, Math.min(1f, 1.8f * a * b));
-        if (grow >= 1f) {
-            stroke(canvas, paint, bolt.forks, 0xFFB9B4FF, 4f * w, 0.2f * a * b);
-            stroke(canvas, paint, bolt.forks, 0xFFF2F2FF, 0.75f * w, 0.8f * a * b);
-        }
-        paint.setStyle(Paint.Style.FILL);
+        // 4. The clouds in front hide the light where they are thick.
+        stormClip.cutByCloud(canvas, dest, crop, l, top, r, bottom, 1f);
+        canvas.restoreToCount(save);
+        // 5. Light falling on the surrounding clouds shows their shape.
+        stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY, burst * 1.5f, burst * 1.1f, (bolt.near ? 0.4f : 0.3f) * b);
     }
+
+    private final Paint screenPaint = new Paint();
+
+    {
+        screenPaint.setXfermode(SCREEN);
+    }
+
+    private static final Shader FLASH = new RadialGradient(0f, 0f, 1f,
+            new int[]{0xFFFFFFFF, 0xFFF4F1FF, 0xD0D8D0FF, 0x70A89EF0, 0x20807AD8, 0x00807AD8},
+            new float[]{0f, 0.12f, 0.3f, 0.55f, 0.8f, 1f}, Shader.TileMode.CLAMP);
 
     private final Path scratch = new Path();
     private static final Shader COLUMN = new RadialGradient(0f, 0f, 1f,
@@ -299,11 +326,12 @@ final class StormLight {
         if (bolt.near) {
             // Near bolts leave the cloud deck at its base (where the clip fades out).
             bolt.topX = 50f + 300f * r.nextFloat();
-            bolt.topY = height * (0.4f + 0.08f * r.nextFloat());
-            len = height * (0.28f + 0.2f * r.nextFloat());
+            // At the base of the cloud deck: the flash's upper half sits behind the cloud.
+            bolt.topY = height * (0.44f + 0.05f * r.nextFloat());
+            len = height * (0.28f + 0.18f * r.nextFloat());
         } else {
             bolt.topX = 30f + 340f * r.nextFloat();
-            bolt.topY = height * (0.44f + 0.1f * r.nextFloat());
+            bolt.topY = height * (0.46f + 0.07f * r.nextFloat());
             len = height * (0.08f + 0.12f * r.nextFloat());
         }
         bolt.px[0] = bolt.topX;

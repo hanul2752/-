@@ -129,10 +129,33 @@ final class ClipPlayer {
                 0f, 0f, 0f, 0f, 0f,
                 -1.09f, -2.15f, -0.4f, 0f, 408f}));
         cutOut.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+        // Front cloud: brightness 40 or less -> fully solid, 90 or more -> clear.
+        frontCloud.setColorFilter(new ColorMatrixColorFilter(new float[]{
+                0f, 0f, 0f, 0f, 0f,
+                0f, 0f, 0f, 0f, 0f,
+                0f, 0f, 0f, 0f, 0f,
+                -1.53f, -3.01f, -0.56f, 0f, 459f}));
+        frontCut.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
         cutOut.setAlpha(205); // a little light still comes through thick cloud
     }
 
     private float tone = 1f;
+    private boolean raggedBase;
+    private final Paint keepDark = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    /** Near the bottom of the clip keep only thick (dark) cloud, so its base is uneven like a real cloud deck. */
+    void setRaggedBase(boolean on) {
+        raggedBase = on;
+        if (on && keepDark.getColorFilter() == null) {
+            // brightness 70 or less kept, 130 or more removed.
+            keepDark.setColorFilter(new ColorMatrixColorFilter(new float[]{
+                    0f, 0f, 0f, 0f, 0f,
+                    0f, 0f, 0f, 0f, 0f,
+                    0f, 0f, 0f, 0f, 0f,
+                    -1.275f, -2.51f, -0.47f, 0f, 552f}));
+            keepDark.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        }
+    }
 
     /** Darkens (below 1) the clip's colours; the fringe trim stays. */
     void setTone(float k) {
@@ -167,6 +190,8 @@ final class ClipPlayer {
         }
         int save = canvas.saveLayer(l, t, r, b, screen);
         drawTile(canvas, s.bitmap, shownTile, dest, crop, 1f, litPaint, Math.min(1f, alpha));
+        // Same soft bottom as the clip, so the lit clouds never end in a straight line.
+        canvas.drawRect(dest.left - 2f, dest.top - 2f, dest.right + 2f, dest.bottom + 2f, fade);
         litMatrix.setScale(rx, ry);
         litMatrix.postTranslate(x, y);
         LIT_MASK.setLocalMatrix(litMatrix);
@@ -212,6 +237,27 @@ final class ClipPlayer {
             canvas.restoreToCount(cut);
         }
         canvas.restoreToCount(save);
+    }
+
+    private final Paint frontCloud = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Paint frontCut = new Paint();
+
+    /**
+     * Treats the clouds of the frame now shown as standing in front of whatever
+     * was drawn in the current layer (a flash behind them): thick, dark cloud
+     * hides that light completely, so its outline shows sharply against it;
+     * thin edges let some light through, so they glow at the rim.
+     */
+    void cutByCloud(Canvas canvas, RectF dest, Rect crop, float l, float t, float r, float b, float strength) {
+        Sheet s = current;
+        if (s == null) {
+            return;
+        }
+        frontCut.setAlpha(Math.max(0, Math.min(255, Math.round(strength * 255f))));
+        int cut = canvas.saveLayer(Math.max(l, dest.left), Math.max(t, dest.top), Math.min(r, dest.right), Math.min(b, dest.bottom + 2f), frontCut);
+        drawTile(canvas, s.bitmap, shownTile, dest, crop, 1f, frontCloud, 1f);
+        canvas.drawRect(dest.left - 2f, dest.top - 2f, dest.right + 2f, dest.bottom + 2f, fade);
+        canvas.restoreToCount(cut);
     }
 
     /** Colour grading for the whole clip (4x5 colour matrix; alpha row is kept as the fringe trim). */
@@ -330,6 +376,12 @@ final class ClipPlayer {
                     }
                 }
             }
+        }
+        if (raggedBase) {
+            canvas.save();
+            canvas.clipRect(dest.left - 2f, dest.bottom - dest.height() * fadePart * 1.8f, dest.right + 2f, dest.bottom + 2f);
+            drawTile(canvas, current.bitmap, tile, dest, crop, 1f, keepDark, 1f);
+            canvas.restore();
         }
         // A little past the edges so no partial pixel row escapes the fade.
         canvas.drawRect(dest.left - 2f, dest.top - 2f, dest.right + 2f, dest.bottom + 2f, fade);
