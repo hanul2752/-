@@ -58,15 +58,15 @@ final class StormLight {
     }
 
     /** Storm: Pexels clip 3671663 (storm clouds), graded to a night navy ahead of time; lightning is drawn on top. */
-    private final ClipPlayer stormClip = new ClipPlayer("storm/%03d.webp", 162, 1, 8f, 0, 760, 1066,
-            (sheet, tile, out) -> out.set(0, 0, 760, 1066));
+    private final ClipPlayer stormClip = new ClipPlayer("storm/%03d.webp", 321, 1, 16f, 0, 1080, 1515,
+            (sheet, tile, out) -> out.set(0, 0, 1080, 1515));
 
     {
     }
 
     /** Overcast: Pexels clip 31363708 (sky part only), 144 frames looping seamlessly, 4 per sheet. */
-    private final ClipPlayer greyClip = new ClipPlayer("sky/%03d.webp", 144, 1, 8f, 0, 760, 839,
-            (sheet, tile, out) -> out.set(0, 0, 760, 839));
+    private final ClipPlayer greyClip = new ClipPlayer("sky/%03d.webp", 285, 1, 16f, 0, 1080, 1192,
+            (sheet, tile, out) -> out.set(0, 0, 1080, 1192));
     private final android.graphics.Rect crop = new android.graphics.Rect();
     private final android.graphics.RectF dest = new android.graphics.RectF();
 
@@ -79,13 +79,13 @@ final class StormLight {
         if (storm) {
             float h = height * 0.62f;
             dest.set(0f, 0f, 400f, h);
-            skyCrop(h, 760, 1066);
+            skyCrop(h, 1080, 1515);
             stormClip.draw(assets, canvas, t, dest, 0.35f, crop, f);
         } else {
             // Top 60% of the screen, fading into the photo over its lower half.
             float h = height * 0.6f;
             dest.set(0f, 0f, 400f, h);
-            skyCrop(h, 760, 839);
+            skyCrop(h, 1080, 1192);
             greyClip.draw(assets, canvas, t, dest, 0.3f, crop, f);
         }
     }

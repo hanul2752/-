@@ -1,7 +1,7 @@
 {
-  "versionCode": 133,
-  "versionName": "1.3.2",
-  "apk": "WeatherLive-1.3.2.apk",
-  "sha256": "71f8f459914bd92b1ebee7fb8d35754332adb4eb77770b76eb03bcd7889b57b3",
-  "notes": "천둥번개: 진짜 폭풍 구름 영상으로 교체(덩어리감 있는 먹구름, 남색 밤하늘 톤)"
+  "versionCode": 134,
+  "versionName": "1.3.3",
+  "apk": "WeatherLive-1.3.3.apk",
+  "sha256": "11e142133c90c9d3fe038633320406f0cba9bca8c6f39a4dbe41a6f1ee3035e0",
+  "notes": "구름·먹구름 고화질(해상도·프레임 2배, 더 부드럽게) / 배경화면 빈 화면 깜빡임 방지"
 }

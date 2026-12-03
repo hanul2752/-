@@ -64,10 +64,15 @@ final class WallpaperViewport {
             i2 = 0;
         }
         viewportGeometry.update(width, height, i, i2, !isPreview && this.haveOffsets, this.offsetX, this.offsetY, this.fractionX, this.fractionY);
+        // Always fill the frame first: a frame posted without drawing shows as a black
+        // (or stale) flash, especially behind see-through apps.
+        canvas.drawColor(-15655899);
         if (this.visible.width <= 0 || this.visible.height <= 0) {
+            if (bitmap != null && !bitmap.isRecycled()) {
+                MoodWallpaperService.paintBackground(canvas, bitmap, f, f2, f3);
+            }
             return;
         }
-        canvas.drawColor(-15655899);
         int save = canvas.save();
         try {
             canvas.translate(this.visible.left, this.visible.top);

@@ -18,6 +18,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.service.wallpaper.WallpaperService;
 import android.view.SurfaceHolder;
 import java.io.File;
@@ -82,6 +83,7 @@ public class MoodWallpaperService extends WallpaperService {
         private final Handler handler;
         private boolean lowBattery;
         private Bitmap photo;
+        private long photoTriedAt = -10000L;
         private final PowerManager power;
         private final SharedPreferences prefs;
         private final BroadcastReceiver receiver;
@@ -306,6 +308,12 @@ public class MoodWallpaperService extends WallpaperService {
             int frameDelay = this.renderer.frameDelay(PowerPolicy.frameDelay(canAnimate, this.power.isInteractive(), false, this.lowBattery, this.charging, this.power.isPowerSaveMode(), this.prefs.getBoolean("eco", true), 50, Settings.amount(this.prefs), Settings.speed(this.prefs)));
             if (frameDelay == 0) {
                 this.renderer.settle();
+            }
+            if ((this.photo == null || this.photo.isRecycled()) && SystemClock.uptimeMillis() - this.photoTriedAt > 5000L
+                    && MoodWallpaperService.this.backgroundFile().exists()) {
+                // The photo can be missing after memory pressure: reload it rather than show a blank frame.
+                this.photoTriedAt = SystemClock.uptimeMillis();
+                loadPhoto();
             }
             Canvas canvas = null;
             try {
