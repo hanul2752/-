@@ -191,14 +191,54 @@ final class StormLight {
     }
 
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
-        // Lightning lights the air and rain under the cloud base; the dark cloud
-        // hides the upper part of that light, so its underside stands out.
-        float rx = bolt.near ? 230f : bolt.hidden ? 200f : 110f;
-        float ry = bolt.near ? 210f : bolt.hidden ? 150f : 95f;
-        stormClip.drawGlowBehind(canvas, dest, crop, 0.35f, bolt.topX, bolt.topY + ry * 0.2f, rx, ry,
-                Math.min(1f, (bolt.near ? 1.25f : bolt.hidden ? 0.9f : 0.75f) * b));
-        // A faint light on the cloud's underside around the start of the channel.
-        stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - 10f, rx * 0.8f, ry * 0.45f, 0.35f * b);
+        // The light takes a mushroom shape, as in the reference footage:
+        // a wide, flat, bright band under the cloud base (its top hidden by the
+        // cloud, so the underside stands out), and below it a narrower column of
+        // light around the channel that fades toward the ground.
+        float bandX = bolt.near ? 235f : bolt.hidden ? 190f : 95f;
+        float bandY = bolt.near ? 72f : bolt.hidden ? 52f : 32f;
+        stormClip.drawGlowBehind(canvas, dest, crop, 0.35f, bolt.topX, bolt.topY + bandY * 0.35f, bandX, bandY,
+                Math.min(1f, (bolt.near ? 1.8f : bolt.hidden ? 1.2f : 0.9f) * b));
+        stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - 8f, bandX * 0.85f, bandY * 0.9f, 0.45f * b);
+        if (!bolt.hidden) {
+            // Column of light: a tall soft glow laid along the channel, brightest
+            // near the cloud base, fading toward the ground.
+            int n = bolt.px.length - 1;
+            float ex = bolt.px[n] - bolt.topX;
+            float ey = bolt.py[n] - bolt.topY;
+            float len = (float) Math.hypot(ex, ey);
+            float ang = (float) Math.toDegrees(Math.atan2(-ex, ey));
+            float k = bolt.near ? 1f : 0.6f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xFFFFFFFF);
+            paint.setXfermode(SCREEN);
+            paint.setShader(COLUMN);
+            float[] at = {0.22f, 0.45f};
+            float[] wide = {95f, 55f};
+            float[] tall = {0.42f, 0.62f};
+            float[] alpha = {0.95f, 0.6f};
+            for (int q = 0; q < 2; q++) {
+                canvas.save();
+                canvas.translate(bolt.topX, bolt.topY);
+                canvas.rotate(ang);
+                canvas.translate(0f, len * at[q]);
+                canvas.scale(wide[q] * k, len * tall[q]);
+                paint.setAlpha(clamp255(alpha[q] * b * (bolt.near ? 1f : 0.7f)));
+                canvas.drawCircle(0f, 0f, 1f, paint);
+                canvas.restore();
+            }
+            paint.setXfermode(null);
+            paint.setShader(null);
+            // Bright knot where the channel leaves the cloud base.
+            float core = bolt.near ? 30f : 13f;
+            canvas.save();
+            canvas.translate(bolt.topX, bolt.topY);
+            canvas.scale(core * 2.2f, core * 0.9f);
+            paint.setShader(BURST);
+            paint.setAlpha(clamp255(Math.min(1f, 1.4f * b)));
+            canvas.drawCircle(0f, 0f, 1f, paint);
+            canvas.restore();
+        }
         paint.setShader(null);
         if (bolt.hidden) {
             return;
@@ -231,6 +271,8 @@ final class StormLight {
     }
 
     private final Path scratch = new Path();
+    private static final Shader COLUMN = new RadialGradient(0f, 0f, 1f,
+            new int[]{0xD0E6E2FF, 0x80BEB6F6, 0x30948CE6, 0x00948CE6}, new float[]{0f, 0.35f, 0.7f, 1f}, Shader.TileMode.CLAMP);
     private static final android.graphics.Xfermode SCREEN = new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.SCREEN);
     private static final Shader BURST = new RadialGradient(0f, 0f, 1f,
             new int[]{0xFFFFFFFF, 0xF0F4F2FF, 0x80D8CCFF, 0x00D8CCFF}, new float[]{0f, 0.18f, 0.45f, 1f}, Shader.TileMode.CLAMP);
