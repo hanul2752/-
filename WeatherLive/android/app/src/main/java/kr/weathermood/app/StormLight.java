@@ -196,7 +196,7 @@ final class StormLight {
                 drawBolt(canvas, paint, bolt, bolt.b, bolt.grow, height, t);
             }
             float r = 230f * bolt.scale;
-            stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - r * 0.5f, r * 1.2f, r * 0.7f, 0.25f * bolt.b);
+            stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - r * 0.5f, r * 1.5f, r * 0.9f, 0.45f * bolt.b);
         }
         sky *= 0.12f;
         if (sky > 0.002f) {
@@ -367,6 +367,26 @@ final class StormLight {
         baseMask.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
     }
 
+    private android.graphics.Bitmap clump;
+    private boolean clumpTried;
+
+    /** The same cloud with soft left and right ends, for layers drawn as separate clumps. */
+    private android.graphics.Bitmap clump() {
+        if (clump == null && !clumpTried && assets != null) {
+            clumpTried = true;
+            try (java.io.InputStream in = assets.open("storm-clump.webp")) {
+                clump = android.graphics.BitmapFactory.decodeStream(in);
+            } catch (java.io.IOException e) {
+                clump = null;
+            }
+        }
+        return clump != null ? clump : base();
+    }
+
+    private android.graphics.Bitmap layerBitmap(int layer) {
+        return L_GAP[layer] > 0f ? clump() : base();
+    }
+
     private android.graphics.Bitmap base() {
         if (base == null && !baseTried && assets != null) {
             baseTried = true;
@@ -437,7 +457,7 @@ final class StormLight {
     }
 
     private void drawLayer(Canvas canvas, float height, float t, float f, int layer) {
-        android.graphics.Bitmap b = base();
+        android.graphics.Bitmap b = layerBitmap(layer);
         if (b == null) {
             return;
         }
@@ -452,16 +472,16 @@ final class StormLight {
      * of the strike and only its thin edges catch the light from behind.
      */
     private void drawLayerLit(Canvas canvas, float height, float t, int layer, float x, float y, float r, float alpha, boolean front) {
-        android.graphics.Bitmap b = base();
+        android.graphics.Bitmap b = layerBitmap(layer);
         if (b == null || alpha <= 0.003f) {
             return;
         }
-        float rx = r * (front ? 1.5f : 1.1f);
-        float ry = r * (front ? 0.9f : 0.55f);
+        float rx = r * (front ? 1.7f : 1.45f);
+        float ry = r * (front ? 1.0f : 0.75f);
         float cy = front ? y : y - ry * 0.35f;
         int save = canvas.saveLayer(x - rx, cy - ry, x + rx, cy + ry, screenPaint);
         Paint p = front ? frontLitPaint : baseLitPaint;
-        p.setAlpha(clamp255(Math.min(1f, (front ? 0.9f : 0.7f) * alpha)));
+        p.setAlpha(clamp255(Math.min(1f, (front ? 1.2f : 1.15f) * alpha)));
         tileLayer(canvas, b, p, height, t, layer);
         baseMatrix.setScale(rx, ry);
         baseMatrix.postTranslate(x, cy);
@@ -537,24 +557,30 @@ final class StormLight {
         Random r = new Random(id * 92821L + 17L);
         // How deep among the cloud layers this strike is.
         float d = r.nextFloat();
-        bolt.depth = d < 0.2f ? 0 : d < 0.5f ? 1 : d < 0.88f ? 2 : 3;
-        bolt.scale = new float[]{0.5f, 0.72f, 1f, 1.1f}[bolt.depth];
+        bolt.depth = d < 0.1f ? 0 : d < 0.35f ? 1 : d < 0.8f ? 2 : 3;
+        bolt.scale = new float[]{0.6f, 0.88f, 1f, 1.1f}[bolt.depth];
         bolt.near = bolt.depth >= 2;
-        // Mostly visible bolts; a flash hidden in the cloud only now and then.
-        bolt.hidden = bolt.depth < LAYERS && r.nextFloat() < 0.1f;
+        // Behind every layer only the glow in the clouds shows; otherwise the bolt is seen.
+        bolt.hidden = bolt.depth == 0;
         int n = bolt.px.length - 1;
         bolt.topX = 40f + 320f * r.nextFloat();
         // Just above the underside of the nearest layer in front, so that
         // layer hides the upper part of the flash.
         float edge = bolt.depth < LAYERS ? layerEdge(bolt.depth, height) : layerEdge(LAYERS - 1, height) + height * 0.02f;
         bolt.topY = edge - height * (0.035f - 0.03f * r.nextFloat());
-        // From short strokes to long ones that run down most of the screen.
-        float pick = r.nextFloat();
-        float len = height * (pick < 0.25f ? 0.16f + 0.1f * r.nextFloat() : 0.3f + 0.26f * r.nextFloat()) * (0.55f + 0.45f * bolt.scale);
+        // Long strokes that run down a good part of the screen.
+        float len = height * (0.34f + 0.24f * r.nextFloat()) * (0.8f + 0.2f * bolt.scale);
         len = Math.min(len, height * 0.97f - bolt.topY);
         bolt.px[0] = bolt.topX;
         bolt.py[0] = bolt.topY;
-        walk(bolt.px, bolt.py, 0, n, (r.nextFloat() - 0.5f) * 0.5f, len, r);
+        float lean = (r.nextFloat() - 0.5f) * 0.4f;
+        if (r.nextFloat() < 0.4f) {
+            // A slanting bolt (30-50 degrees), leaning toward the middle so it stays on screen.
+            float side = bolt.topX < 200f ? 1f : -1f;
+            lean = side * (0.52f + 0.35f * r.nextFloat());
+            len *= 0.85f;
+        }
+        walk(bolt.px, bolt.py, 0, n, lean, len, r);
         bolt.main.reset();
         bolt.main.moveTo(bolt.px[0], bolt.py[0]);
         for (int i = 1; i <= n; i++) {

@@ -1,7 +1,7 @@
 {
-  "versionCode": 140,
-  "versionName": "1.3.9",
-  "apk": "WeatherLive-1.3.9.apk",
-  "sha256": "cd59fbb268955d9d57ec1662d3cf39747df44e9cdc42634a64432cb8d3733f1a",
-  "notes": "천둥번개: 구름층 3겹(번개 앞뒤에 구름), 번개 줄기 길이·꺾임 다양, 끝만 가늘게, 섬광만 터지는 경우 줄임"
+  "versionCode": 141,
+  "versionName": "1.4.0",
+  "apk": "WeatherLive-1.4.0.apk",
+  "sha256": "d159431c01b0bd4093a24068b086fedcab45c5ccc85080bcecf60d35d632c829",
+  "notes": "천둥번개: 긴 번개 위주, 대각선 번개 추가, 구름 이음매 제거, 번개 칠 때 구름 윤곽 더 뚜렷하게"
 }
