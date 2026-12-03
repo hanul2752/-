@@ -28,7 +28,7 @@ final class StormLight {
     void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
-                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xF0030A26, 0xA0061232, 0x18081436, 0x10081436}, new float[]{0f, 0.38f, 0.6f, 1f}, Shader.TileMode.CLAMP)
+                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xF0030A26, 0xC0061232, 0x00081436, 0x00081436}, new float[]{0f, 0.3f, 0.44f, 1f}, Shader.TileMode.CLAMP)
                     : new LinearGradient(0f, 0f, 0f, height, new int[]{0x302A3442, 0x20303842, 0x1830363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             tintHeight = height;
             tintStorm = storm;
