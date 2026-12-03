@@ -230,7 +230,8 @@ final class MoodRenderer {
 
     void draw(Canvas canvas, int i, int i2, boolean z) {
         String effect = effectNow();
-        if (!"rain".equals(effect) && !"thunder".equals(effect)) {
+        // Rain is drawn a little see-through; the storm's clouds stay solid (glass drops are softened on their own).
+        if (!"rain".equals(effect)) {
             render(canvas, i, i2, z);
             return;
         }
@@ -623,7 +624,7 @@ final class MoodRenderer {
                 this.stormLight.clip(this.context.getAssets(), canvas, this.paint, this.sceneHeight, this.t, f, true);
                 if (Float.isInfinite(this.retireCutoff)) {
                     // Fewer drops on the glass than before: a few clear drops read as more real than many.
-                    glassRain(canvas, -f, EffectDensity.glass(Math.round(effectValue * 0.5f)));
+                    glassRain(canvas, -f * 0.7f, EffectDensity.glass(Math.round(effectValue * 0.5f)));
                 }
                 this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
                 break;

@@ -28,7 +28,7 @@ final class StormLight {
     void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
-                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0x90041038, 0x70081A44, 0x60081436}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
+                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0x7A041038, 0x5C081A44, 0x50081436}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
                     : new LinearGradient(0f, 0f, 0f, height, new int[]{0x302A3442, 0x20303842, 0x1830363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             tintHeight = height;
             tintStorm = storm;
@@ -57,16 +57,34 @@ final class StormLight {
         paint.setShader(null);
     }
 
+    /**
+     * Storm grade: the clip's brightness, with more contrast, mapped onto a deep
+     * night navy. Dark cloud bases go almost black-blue, sunlit tops become a
+     * cold steel blue, so the sky reads as a heavy storm rather than a tinted day.
+     */
+    private static float[] storm() {
+        float c = 1.45f;
+        float pivot = 70f;
+        float[] k = {0.20f, 0.27f, 0.48f};
+        float[] base = {3f, 8f, 30f};
+        float[] m = new float[20];
+        for (int row = 0; row < 3; row++) {
+            float g = k[row] * c;
+            m[row * 5] = g * 0.3f;
+            m[row * 5 + 1] = g * 0.59f;
+            m[row * 5 + 2] = g * 0.11f;
+            m[row * 5 + 4] = base[row] - g * pivot + k[row] * pivot;
+        }
+        m[18] = 1f;
+        return m;
+    }
+
     /** Storm: the same sky clip, graded to a dark night navy; lightning is drawn on top. */
     private final ClipPlayer stormClip = new ClipPlayer("sky/%03d.webp", 144, 1, 8f, 0, 760, 839,
             (sheet, tile, out) -> out.set(0, 0, 760, 839));
 
     {
-        stormClip.setGrade(new float[]{
-                0.30f, 0.02f, 0.00f, 0f, 2f,
-                0.00f, 0.36f, 0.02f, 0f, 6f,
-                0.00f, 0.04f, 0.62f, 0f, 26f,
-                0f, 0f, 0f, 1f, 0f});
+        stormClip.setGrade(storm());
     }
 
     /** Overcast: Pexels clip 31363708 (sky part only), 144 frames looping seamlessly, 4 per sheet. */
@@ -154,7 +172,7 @@ final class StormLight {
             if (bolt.id != id || bolt.height != height) {
                 build(bolt, id, height);
             }
-            sky = Math.max(sky, b * (bolt.near ? 0.45f : bolt.hidden ? 0.3f : 0.14f));
+            sky = Math.max(sky, b * (bolt.near ? 0.3f : bolt.hidden ? 0.2f : 0.09f));
             drawBolt(canvas, paint, bolt, b, Math.min(1f, age / 0.07f), height, t);
         }
         if (sky > 0.002f) {
