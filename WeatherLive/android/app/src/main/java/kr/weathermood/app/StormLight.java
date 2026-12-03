@@ -28,7 +28,7 @@ final class StormLight {
     void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
-                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0x7A041038, 0x5C081A44, 0x50081436}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
+                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xC0041038, 0xA8081A44, 0x98081436}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
                     : new LinearGradient(0f, 0f, 0f, height, new int[]{0x302A3442, 0x20303842, 0x1830363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             tintHeight = height;
             tintStorm = storm;
@@ -67,7 +67,7 @@ final class StormLight {
     /** Overcast: Pexels clip 31363708 (sky part only), 144 frames looping seamlessly, 4 per sheet. */
     {
         stormClip.setRaggedBase(true);
-        stormClip.setTone(1.45f);
+        stormClip.setTone(1.12f);
     }
 
     private final ClipPlayer greyClip = new ClipPlayer("sky/%03d.webp", 285, 1, 16f, 0, 1080, 1192,
@@ -188,7 +188,7 @@ final class StormLight {
             drawLayer(canvas, height, t, f, layer);
             for (int k = 0; k < active; k++) {
                 Bolt bolt = act[k];
-                float r = (bolt.hidden ? 200f : 230f) * bolt.scale;
+                float r = (bolt.hidden ? 200f : 230f) * bolt.scale * Math.min(1f, height / 800f);
                 drawLayerLit(canvas, height, t, layer, bolt.topX, bolt.topY, r, bolt.b, bolt.depth > layer);
             }
         }
@@ -240,7 +240,8 @@ final class StormLight {
      * on the surrounding clouds so their shapes show.
      */
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
-        float burst = (bolt.hidden ? 160f : 170f) * bolt.scale;
+        // Sized to the screen: on a short (unfolded, near-square) screen the flash stays smaller.
+        float burst = (bolt.hidden ? 160f : 170f) * bolt.scale * Math.min(1f, height / 800f);
         // The layer must hold the whole channel, slanting ones and their forks included.
         float l = bolt.topX - burst * 1.3f;
         float top = bolt.topY - burst;
@@ -417,7 +418,7 @@ final class StormLight {
     private static final float[] L_SPEED = {0.9f, 1.4f, 2.0f, 2.8f, 3.6f};
     private static final float[] L_GAP = {90f, 140f, 120f, 210f, 280f};
     private static final float[] L_SHIFT = {170f, 40f, 300f, 120f, 230f};
-    private static final float[] L_ALPHA = {0.5f, 0.55f, 0.6f, 0.66f, 0.72f};
+    private static final float[] L_ALPHA = {0.75f, 0.8f, 0.85f, 0.9f, 0.95f};
     private static final boolean[] L_FLIP = {true, false, true, false, true};
     private final Paint farPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint frontLitPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -489,12 +490,12 @@ final class StormLight {
         if (b == null || alpha <= 0.003f) {
             return;
         }
-        float rx = r * (front ? 1.7f : 1.45f);
-        float ry = r * (front ? 1.0f : 0.75f);
+        float rx = r * (front ? 1.3f : 1.3f);
+        float ry = r * (front ? 0.75f : 0.65f);
         float cy = front ? y : y - ry * 0.35f;
         int save = canvas.saveLayer(x - rx, cy - ry, x + rx, cy + ry, screenPaint);
         Paint p = front ? frontLitPaint : baseLitPaint;
-        p.setAlpha(clamp255(Math.min(1f, (front ? 1.2f : 1.15f) * alpha)));
+        p.setAlpha(clamp255(Math.min(1f, (front ? 0.95f : 1.1f) * alpha)));
         tileLayer(canvas, b, p, height, t, layer);
         baseMatrix.setScale(rx, ry);
         baseMatrix.postTranslate(x, cy);

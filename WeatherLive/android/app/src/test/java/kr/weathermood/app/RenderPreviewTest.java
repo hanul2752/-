@@ -161,13 +161,20 @@ public class RenderPreviewTest {
         assumeTrue(System.getenv("EFFECTS_DIR") != null);
         Application app = RuntimeEnvironment.getApplication();
         float dens = app.getResources().getDisplayMetrics().density;
-        int w = Math.round(390 * dens / 2);
-        int h = Math.round(844 * dens / 2);
+        // EFFECT_SIZE "wxh" in dp (default a phone), EFFECT_BG a photo to draw over.
+        String[] size = System.getenv().getOrDefault("EFFECT_SIZE", "390x844").split("x");
+        int w = Math.round(Integer.parseInt(size[0]) * dens / 2);
+        int h = Math.round(Integer.parseInt(size[1]) * dens / 2);
         Bitmap bg = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas bc = new Canvas(bg);
-        android.graphics.Paint gp = new android.graphics.Paint();
-        gp.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[]{0xFF4E6A86, 0xFF7E93A6, 0xFF3A4636}, null, android.graphics.Shader.TileMode.CLAMP));
-        bc.drawRect(0, 0, w, h, gp);
+        android.graphics.Paint gp = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+        if (System.getenv("EFFECT_BG") != null) {
+            Bitmap photo = android.graphics.BitmapFactory.decodeFile(System.getenv("EFFECT_BG"));
+            bc.drawBitmap(photo, null, new android.graphics.Rect(0, 0, w, h), gp);
+        } else {
+            gp.setShader(new android.graphics.LinearGradient(0, 0, 0, h, new int[]{0xFF4E6A86, 0xFF7E93A6, 0xFF3A4636}, null, android.graphics.Shader.TileMode.CLAMP));
+            bc.drawRect(0, 0, w, h, gp);
+        }
         for (String e : System.getenv().getOrDefault("EFFECTS", String.join(",", WeatherRules.EFFECTS)).split(",")) {
             Settings.get(app).edit().putBoolean("auto", false).putBoolean("random", false).putString("effect", e)
                     .putFloat("observedTemp", e.equals("frost") ? -6f : 5f).putLong("observedAt", System.currentTimeMillis()).apply();
