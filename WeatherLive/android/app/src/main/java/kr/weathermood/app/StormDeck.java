@@ -25,9 +25,9 @@ import java.io.InputStream;
 final class StormDeck {
     static final int LIT = 5;
     /** Where each lit render's light sits, as a fraction of the panorama width. */
-    private static final float[] LIT_AT = {0.125f, 0.317f, 0.5f, 0.683f, 0.875f};
+    private static final float[] LIT_AT = {0.187f, 0.337f, 0.617f, 0.853f, 0.02f};
     /** Underside of the deck, as a fraction of the panorama height. */
-    static final float BASE = 0.8f;
+    static final float BASE = 0.9f;
     /** Part of the panorama width shown across the screen. */
     private static final float VIEW = 0.5f;
 
