@@ -29,6 +29,9 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   });
   await p.goto(URL); await p.waitForTimeout(400);
   ok(await p.evaluate(() => JSON.parse(window.__store).tx.length === 0), '휴대폰 첫 실행은 빈 데이터 (예시 데이터 없음)');
+  await p.evaluate(() => A.sheetCheck());
+  ok(await p.$$eval('.sheet .check', r => r.filter(x => x.textContent.includes('아직 받은 적 없음')).length) === 2, '점검: 처음엔 받은 기록 없음');
+  await p.evaluate(() => A.closeSheet());
   // 1. 빠른 추가로 지출 입력 + 자동 분류 학습
   await p.click('.nav .plus'); await p.fill('#t-amt', '12500'); await p.fill('#t-merchant', '스타벅스 역삼점');
   await p.click('#t-cats .chip:has-text("카페·간식")'); await p.click('text=저장'); await p.waitForSelector('.sheet', { state: 'detached' });
@@ -205,6 +208,19 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   await p.evaluate(() => { window.__permNoti = false; App.onResume(1000); });
   await p.click('text=알림 접근 허용'); await p.click('.sheet >> text=알림 인식은 쓰지 않기');
   ok(!(await p.isVisible('text=알림 접근 허용')) && await p.evaluate(() => JSON.parse(window.__store).settings.autoRecord.noti === false), '안 쓰기 선택 시 안내 숨김·설정 꺼짐');
+  // 16. 자동 기록 점검
+  await p.evaluate(() => { A.go('settings'); }); await p.click('text=자동 기록 점검 (안 될 때 원인 보기)');
+  ok(await p.isVisible('.sheet >> text=켜짐 · 권한 허용됨') && await p.isVisible('.sheet >> text=설정이 꺼져 있어요'), '점검: 문자 켜짐, 알림 꺼짐 표시');
+  ok(await p.isVisible('.sheet >> text=/이미 기록된 결제라 건너뜀/'), '점검: 같은 결제 알림은 건너뜀으로 표시');
+  await p.evaluate(() => { const d = new Date(); const md = (d.getMonth() + 1) + '/' + String(d.getDate()).padStart(2, '0');
+    window.__pending = [{ src: 'sms', pkg: 'sms', text: `[Web발신]\n국민카드 승인 홍*동 5,500원 일시불 ${md} 11:11 파리바게뜨`, ts: Date.now() },
+      { src: 'noti', pkg: 'com.kakao.talk', text: 'OO페이 결제 완료 12,000원 이용해 주셔서 감사', ts: Date.now() }];
+    A.closeSheet(); App.onPending(); A.sheetCheck(); });
+  ok(await p.isVisible('.sheet >> text=/문자 · 기록됨|기록됨/'), '점검: 마지막 문자 기록됨');
+  ok(await p.isVisible('.sheet >> text=/카카오톡 · 설정이 꺼져 있어 무시함/'), '점검: 알림 꺼져서 무시한 것 표시');
+  await p.click('.sheet >> button:has-text("켜기")');
+  ok(await p.isVisible('.sheet >> text=알림 접근 설정 열기') && await p.evaluate(() => JSON.parse(window.__store).settings.autoRecord.noti === true), '점검: 켜기 누르면 알림 설정 켜고 안내');
+  await p.evaluate(() => A.closeSheet());
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();

@@ -442,6 +442,7 @@
       <div class="card stack">
         <div class="check"><span>카드 결제 문자 인식 <small class="muted">${ps.sms == null ? '' : ps.sms ? '· 권한 허용됨' : '· 권한 필요'}</small></span>${sw('s-sms', st.autoRecord.sms, 'A.toggleAuto(\'sms\',this.checked)')}</div>
         <div class="check"><span>카드·은행 앱 알림 인식 <small class="muted">${ps.noti == null ? '' : ps.noti ? '· 접근 허용됨' : '· 접근 허용 필요'}</small></span>${sw('s-noti', st.autoRecord.noti, 'A.toggleAuto(\'noti\',this.checked)')}</div>
+        <button class="btn small primary" onclick="A.sheetCheck()">자동 기록 점검 (안 될 때 원인 보기)</button>
         <button class="btn small" onclick="A.sheetImport()">다른 앱 내역 가져오기 (내보내기 파일·캡처)</button>
         <div class="btns"><button class="btn small" onclick="A.sheetAuto()">문자 붙여넣기·인식 기록</button><button class="btn small" onclick="A.sheetReview()">분류 확인</button></div>
       </div>
@@ -455,7 +456,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.2.2';
+  const APP_VERSION = '1.2.3';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -766,6 +767,36 @@
         <button class="link" onclick="A.notiOff()">알림 인식은 쓰지 않기</button></div>`);
     },
     openNoti() { closeSheet(); nativeSync('openNotiSettings'); },
+    // 자동 기록 점검: 설정·권한·마지막 수신·결과를 한눈에
+    sheetCheck() {
+      const ps = HAS_NATIVE ? permStatus() : {}; const ar = S.settings.autoRecord; const lg = S.autoLog || {};
+      const ym = C.monthOf(today());
+      const autoN = S.tx.filter(t => t.auto && (t.src === 'sms' || t.src === 'noti') && t.date.startsWith(ym)).length;
+      const failN = (S.unparsed || []).length;
+      const APPS = { 'com.kakao.talk': '카카오톡', 'com.samsung.android.messaging': '삼성 메시지', 'com.google.android.apps.messaging': '구글 메시지', sms: '문자' };
+      const RES = { added: ['기록됨', ''], cancel: ['취소 반영', ''], dup: ['이미 기록된 결제라 건너뜀', ''], fail: ['형식을 몰라 인식 실패', 'warn'], off: ['설정이 꺼져 있어 무시함', 'warn'], ignored: ['금액이 없어 무시함', 'warn'] };
+      const when = ts => new Date(ts).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const row = (ok, title, detail, btn) => `<div class="check" style="align-items:flex-start"><span style="min-width:0">${ok ? '✅' : '⚠️'} ${title}<br><small class="muted" style="overflow-wrap:anywhere">${detail}</small></span>${btn ? btn.replace('class="btn small', 'style="flex:0 0 auto;white-space:nowrap" class="btn small') : ''}</div>`;
+      const smsOk = ar.sms && ps.sms !== false, notiOk = ar.noti && ps.noti !== false;
+      const last = (k, label) => { const l = lg[k]; if (!l) return row(false, '마지막 ' + label, '아직 받은 적 없음'); const r = RES[l.result] || [l.result, '']; return row(!r[1], '마지막 ' + label + ' · ' + when(l.ts), (k === 'noti' ? esc(APPS[l.pkg] || l.pkg) + ' · ' : '') + r[0] + (l.text ? '<br>' + esc(l.text.slice(0, 60)) : '')); };
+      const tips = [];
+      if (!smsOk) tips.push('결제 문자 인식이 동작하지 않는 상태예요. 위의 버튼으로 켜 주세요.');
+      if (smsOk && !lg.sms) tips.push('결제했는데 문자 기록이 없다면, 결제 문자가 채팅+(RCS)나 카카오톡으로 오는 경우예요. 앱 알림 인식을 켜 주세요.');
+      if (lg.sms && lg.sms.result === 'fail' || lg.noti && lg.noti.result === 'fail') tips.push("인식 실패한 메시지는 '문자 붙여넣기·인식 기록'에 남아요. 그 내용을 알려 주시면 인식 규칙을 추가할 수 있어요.");
+      if (!HAS_NATIVE) tips.push('미리보기(브라우저)에서는 권한 상태를 확인할 수 없어요.');
+      sheet('자동 기록 점검', `<div class="stack">
+        <div class="card tight">
+          ${row(smsOk, '결제 문자 인식', !ar.sms ? '설정이 꺼져 있어요' : ps.sms === false ? '문자 권한이 없어 받지 못해요' : '켜짐 · 권한 허용됨', !smsOk ? `<button class="btn small primary" onclick="A.fixSms()">켜기</button>` : '')}
+          ${row(notiOk, '앱 알림 인식 (채팅+·카카오톡·카드사 앱)', !ar.noti ? '설정이 꺼져 있어요' : ps.noti === false ? '알림 접근이 허용되지 않았어요' : '켜짐 · 접근 허용됨', !notiOk ? `<button class="btn small primary" onclick="A.fixNoti()">켜기</button>` : '')}
+          ${last('sms', '결제 문자')}
+          ${last('noti', '결제 알림')}
+          ${row(failN === 0, '인식 실패 ' + failN + '건', '이번 달 자동 기록 ' + autoN + '건', failN ? `<button class="btn small" onclick="A.sheetAuto()">보기</button>` : '')}
+        </div>
+        ${tips.map(t => `<small class="muted">· ${t}</small>`).join('')}
+        <button class="btn" onclick="A.closeSheet()">닫기</button></div>`);
+    },
+    fixSms() { S.settings.autoRecord.sms = true; save(); closeSheet(); A.enableSms(); },
+    fixNoti() { S.settings.autoRecord.noti = true; save(); A.sheetNoti(); },
     notiOff() { S.settings.autoRecord.noti = false; save(); closeSheet(); render(); toast('설정 > 자동 기록에서 다시 켤 수 있어요'); },
     smsImportView() {
       const imp = A._imp; const card = imp.all ? null : acc(imp.cardId); const items = imp.items; const n = items.filter(i => i.checked).length;
@@ -1157,12 +1188,15 @@
     if (!arr.length) return;
     let added = 0, cancelled = 0;
     S.unparsed = S.unparsed || [];
+    S.autoLog = S.autoLog || {};
+    const log = (m, result) => { S.autoLog[m.src === 'noti' ? 'noti' : 'sms'] = { ts: m.ts || Date.now(), result, pkg: m.pkg || '', text: String(m.text || '').slice(0, 120) }; };
     for (const m of arr) {
-      if (m.src === 'sms' && !S.settings.autoRecord.sms) continue;
-      if (m.src === 'noti' && !S.settings.autoRecord.noti) continue;
+      if (m.src === 'sms' && !S.settings.autoRecord.sms) { log(m, 'off'); continue; }
+      if (m.src === 'noti' && !S.settings.autoRecord.noti) { log(m, 'off'); continue; }
       const p = P.parse(m.text, new Date(m.ts || Date.now()));
-      if (!p) { if (/\d[\d,]*\s*원/.test(m.text) && /승인|결제|입금|출금|취소/.test(m.text)) { S.unparsed.push({ text: m.text, ts: m.ts, src: m.src }); S.unparsed = S.unparsed.slice(-30); } continue; }
+      if (!p) { log(m, 'fail'); if (/\d[\d,]*\s*원/.test(m.text) && /승인|결제|입금|출금|취소/.test(m.text)) { S.unparsed.push({ text: m.text, ts: m.ts, src: m.src }); S.unparsed = S.unparsed.slice(-30); } continue; }
       const r = C.applyParsed(S, p, m.src);
+      log(m, r.status === 'added' ? 'added' : r.status === 'cancelled' || r.status === 'cancel-unmatched' ? 'cancel' : r.status === 'duplicate' ? 'dup' : 'ignored');
       if (r.status === 'added') added++; else if (r.status === 'cancelled' || r.status === 'cancel-unmatched') cancelled++;
     }
     save(); checkBudget();
