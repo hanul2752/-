@@ -87,7 +87,7 @@ final class StormLight {
             float h = height * 0.4f;
             dest.set(0f, 0f, 400f, h);
             skyCrop(h, 1540, 2160);
-            stormClip.draw(assets, canvas, t, dest, 0.14f, crop, solid(f));
+            // The cloud layers are drawn with the lightning (see lightning()).
         } else {
             // Top 60% of the screen, fading into the photo over its lower half.
             float h = height * 0.6f;
@@ -197,8 +197,6 @@ final class StormLight {
             if (bolt.depth == LAYERS) {
                 drawBolt(canvas, paint, bolt, bolt.b, bolt.grow, height, t);
             }
-            float r = 230f * bolt.scale;
-            stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - r * 0.5f, r * 1.5f, r * 0.9f, 0.45f * bolt.b);
         }
         sky *= 0.12f;
         if (sky > 0.002f) {
@@ -411,10 +409,10 @@ final class StormLight {
         return base;
     }
 
-    static final int LAYERS = 5;
+    static final int LAYERS = 3;
     /** Underside height (fraction of screen), size, drift speed, gap between copies, x shift, mirrored. */
-    // Undersides stay in the top 40% of the screen.
-    private static final float[] L_EDGE = {0.2f, 0.245f, 0.29f, 0.335f, 0.38f};
+    // Undersides stay in the top 40% of the screen (back, middle, front layer).
+    private static final float[] L_EDGE = {0.27f, 0.34f, 0.4f, 0.4f, 0.4f};
     private static final float[] L_SCALE = {0.42f, 0.5f, 0.58f, 0.68f, 0.78f};
     private static final float[] L_SPEED = {0.9f, 1.4f, 2.0f, 2.8f, 3.6f};
     private static final float[] L_GAP = {90f, 140f, 120f, 210f, 280f};
@@ -480,15 +478,31 @@ final class StormLight {
         }
     }
 
+    /**
+     * The storm cloud layers: three free cloud videos (Pexels 35602534, 36306743,
+     * 5535208) with the sky keyed out and graded to a stormy night. Back layer
+     * small and high, front layer large and dark; the clouds move by themselves.
+     */
+    private final ClipPlayer[] layerClips = {
+            new ClipPlayer("sc7/%03d.webp", 70, 1, 4f, 0, 1920, 1080, (sh, tile, out) -> out.set(0, 0, 1920, 1080)),
+            new ClipPlayer("sc8/%03d.webp", 64, 1, 4f, 0, 1920, 1080, (sh, tile, out) -> out.set(0, 0, 1920, 1080)),
+            new ClipPlayer("sc10/%03d.webp", 104, 1, 3f, 0, 2560, 1440, (sh, tile, out) -> out.set(0, 0, 2560, 1440))};
+    private static final float[] SC_W = {1.15f, 1.35f, 1.6f};
+    private static final float[] SC_A = {0.72f, 0.88f, 1f};
+    private static final float[] SC_X = {-30f, 40f, 0f};
+    private final android.graphics.RectF layerRect = new android.graphics.RectF();
+
+    private void layerRect(int layer, float height) {
+        float w = 400f * SC_W[layer];
+        float h = w * 1080f / 1920f;
+        float bottom = layerEdge(layer, height) + h * 0.08f;
+        float cx = 200f + SC_X[layer];
+        layerRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom);
+    }
+
     private void drawLayer(Canvas canvas, float height, float t, float f, int layer) {
-        android.graphics.Bitmap b = layerBitmap(layer);
-        if (b == null) {
-            return;
-        }
-        Paint p = layer == 0 ? farPaint : basePaint;
-        // See-through layers: where several overlap the sky goes black, where one is alone it stays lighter.
-        p.setAlpha(clamp255(solid(f) * L_ALPHA[layer]));
-        tileLayer(canvas, b, p, height, t, layer);
+        layerRect(layer, height);
+        layerClips[layer].draw(assets, canvas, t, layerRect, 0.2f, null, solid(f) * SC_A[layer]);
     }
 
     /**
@@ -497,22 +511,14 @@ final class StormLight {
      * of the strike and only its thin edges catch the light from behind.
      */
     private void drawLayerLit(Canvas canvas, float height, float t, int layer, float x, float y, float r, float alpha, boolean front) {
-        android.graphics.Bitmap b = layerBitmap(layer);
-        if (b == null || alpha <= 0.003f) {
+        if (alpha <= 0.003f) {
             return;
         }
-        float rx = r * (front ? 1.3f : 1.3f);
-        float ry = r * (front ? 0.75f : 0.65f);
-        float cy = front ? y : y - ry * 0.35f;
-        int save = canvas.saveLayer(x - rx, cy - ry, x + rx, cy + ry, screenPaint);
-        Paint p = front ? frontLitPaint : baseLitPaint;
-        p.setAlpha(clamp255(Math.min(1f, (front ? 0.95f : 1.1f) * alpha)));
-        tileLayer(canvas, b, p, height, t, layer);
-        baseMatrix.setScale(rx, ry);
-        baseMatrix.postTranslate(x, cy);
-        BASE_LIT_MASK.setLocalMatrix(baseMatrix);
-        canvas.drawRect(x - rx - 2f, cy - ry - 2f, x + rx + 2f, cy + ry + 2f, baseMask);
-        canvas.restoreToCount(save);
+        layerRect(layer, height);
+        float rx = r * (front ? 1.5f : 1.2f);
+        float ry = r * (front ? 0.9f : 0.6f);
+        float cy = front ? y : y - ry * 0.3f;
+        layerClips[layer].drawLit(canvas, layerRect, null, x, cy, rx, ry, Math.min(1f, (front ? 1.1f : 0.6f) * alpha));
     }
 
     private static final Shader FLASH = new RadialGradient(0f, 0f, 1f,
