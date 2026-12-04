@@ -222,7 +222,7 @@ final class StormLight {
             (sheet, tile, out) -> out.set(0, 0, 640, 320));
     /** Top part of the screen the storm clouds cover, and where their underside sits in it. */
     private static final float ANIM_BAND = 0.4f;
-    private static final float ANIM_BASE = 0.8f;
+    private static final float ANIM_BASE = 0.84f;
     final StormChunks chunks = new StormChunks();
     private final float[] sx = new float[2];
     private final float[] sy = new float[2];
