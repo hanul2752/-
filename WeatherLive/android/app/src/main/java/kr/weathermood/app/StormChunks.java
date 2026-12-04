@@ -146,15 +146,19 @@ final class StormChunks {
         return dst.right > -20f && dst.left < 420f;
     }
 
+    private static final int MW = 14;
+    private static final int MH = 9;
+    private final float[] verts = new float[(MW + 1) * (MH + 1) * 2];
+    private float now;
+
+    /**
+     * Draws the picture on a mesh whose points swell and shrink slowly, so the
+     * mass keeps changing shape (billowing) as it moves: top and sides move
+     * most, the underside a little.
+     */
     private void drawBitmap(Canvas canvas, Bitmap b, int s, Paint p) {
-        if (flip[s]) {
-            canvas.save();
-            canvas.scale(-1f, 1f, cx[s], 0f);
-            canvas.drawBitmap(b, null, dst, p);
-            canvas.restore();
-        } else {
-            canvas.drawBitmap(b, null, dst, p);
-        }
+        Billow.mesh(verts, MW, MH, dst, now, s * 7.3f, flip[s]);
+        canvas.drawBitmapMesh(b, MW, MH, verts, 0, null, 0, p);
     }
 
     /**
@@ -167,6 +171,7 @@ final class StormChunks {
             return;
         }
         layout(height, t);
+        now = t;
         for (int i = 0; i < SLOTS; i++) {
             int s = order[i];
             Bitmap b = plain[kind[s]];

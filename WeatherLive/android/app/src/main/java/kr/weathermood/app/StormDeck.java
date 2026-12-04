@@ -102,14 +102,22 @@ final class StormDeck {
         scale = Math.max(400f / (w * VIEW), height * 0.36f / (h * BASE));
         top = height * 0.36f - h * scale * BASE;
         float span = w * scale;
+        now = t;
         offset = ((t * 0.7f) % span + span) % span; // far backdrop: barely moves
     }
+
+    private static final int MW = 30;
+    private static final int MH = 7;
+    private final float[] verts = new float[(MW + 1) * (MH + 1) * 2];
+    private float now;
 
     private void tile(Canvas canvas, Bitmap b, Paint p) {
         float span = b.getWidth() * scale;
         for (float x = -offset; x < 400f; x += span) {
             dst.set(x, top, x + span, top + b.getHeight() * scale);
-            canvas.drawBitmap(b, null, dst, p);
+            // Gently billowing, so the deck changes shape instead of sliding as one piece.
+            Billow.tiled(verts, MW, MH, dst, now, dst.height() * 0.035f);
+            canvas.drawBitmapMesh(b, MW, MH, verts, 0, null, 0, p);
         }
     }
 
