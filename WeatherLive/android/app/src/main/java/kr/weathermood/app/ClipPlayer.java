@@ -57,8 +57,6 @@ final class ClipPlayer {
     private int shownTile;
     private final Paint litPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint litMask = new Paint();
-    /** Keeps the light only where the frame itself has cloud (its own alpha). */
-    private final Paint litKeep = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint screen = new Paint();
     private final android.graphics.Matrix litMatrix = new android.graphics.Matrix();
     private static final Shader LIT_MASK = new android.graphics.RadialGradient(0f, 0f, 1f,
@@ -122,7 +120,7 @@ final class ClipPlayer {
         lm[18] = 1f;
         litPaint.setColorFilter(new ColorMatrixColorFilter(lm));
         litMask.setShader(LIT_MASK);
-        litKeep.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+        litPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN));
         litMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         screen.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN));
         // Occluder: alpha from darkness (dark cloud -> opaque, sky gaps -> clear).
@@ -191,17 +189,34 @@ final class ClipPlayer {
         if (r <= l || b <= t) {
             return;
         }
-        int save = canvas.saveLayer(l, t, r, b, screen);
-        drawTile(canvas, s.bitmap, shownTile, dest, crop, 1f, litPaint, Math.min(1f, alpha));
-        drawTile(canvas, s.bitmap, shownTile, dest, crop, 1f, litKeep, 1f);
-        // Same soft bottom as the clip, so the lit clouds never end in a straight line.
-        canvas.drawRect(dest.left - 2f, dest.top - 2f, dest.right + 2f, dest.bottom + 2f, fade);
+        // Drawn straight onto the canvas (no layer): the frame, faded by the
+        // light's soft ellipse, brightened into light and screened on.
+        if (litShaderFor != s.bitmap) {
+            litShaderFor = s.bitmap;
+            litBitmap = new android.graphics.BitmapShader(s.bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            litCompose = new android.graphics.ComposeShader(litBitmap, LIT_MASK, PorterDuff.Mode.DST_IN);
+        }
+        layout.source(s.bitmap, shownTile, src);
+        if (crop != null) {
+            src.set(src.left + crop.left, src.top + crop.top, src.left + crop.right, src.top + crop.bottom);
+        }
+        litSrc.set(src);
+        litBitmapMatrix.setRectToRect(litSrc, dest, android.graphics.Matrix.ScaleToFit.FILL);
+        litBitmap.setLocalMatrix(litBitmapMatrix);
         litMatrix.setScale(rx, ry);
         litMatrix.postTranslate(x, y);
         LIT_MASK.setLocalMatrix(litMatrix);
-        canvas.drawRect(l - 2f, t - 2f, r + 2f, b + 2f, litMask);
-        canvas.restoreToCount(save);
+        litPaint.setShader(litCompose);
+        litPaint.setAlpha(Math.max(0, Math.min(255, Math.round(Math.min(1f, alpha) * 255f))));
+        canvas.drawRect(l, t, r, Math.min(b, dest.bottom), litPaint);
+        litPaint.setShader(null);
     }
+
+    private Bitmap litShaderFor;
+    private android.graphics.BitmapShader litBitmap;
+    private Shader litCompose;
+    private final RectF litSrc = new RectF();
+    private final android.graphics.Matrix litBitmapMatrix = new android.graphics.Matrix();
 
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint occluder = new Paint(Paint.FILTER_BITMAP_FLAG);
