@@ -456,7 +456,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.2.3';
+  const APP_VERSION = '1.2.4';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -752,7 +752,11 @@
         if (r.error === 'blocked') return sheet('문자 읽기 권한 필요', `<div class="stack"><p style="margin:0">문자 읽기 권한이 꺼져 있어요. 앱 설정 &gt; 권한 &gt; SMS에서 허용해 주세요.</p><button class="btn primary" onclick="A.openAppSettings()">앱 설정 열기</button></div>`);
         closeSheet(); return toast(r.error === 'denied' ? '문자 읽기 권한을 허용해야 불러올 수 있어요' : '문자를 읽지 못했어요');
       }
-      A._imp = { all: true, items: C.planSmsImportAll(S, r.msgs || [], P.parse, C.monthOf(today()) + '-01', today()), scanned: r.scanned || 0, fin: (r.msgs || []).length };
+      // 결제처럼 보이는데 형식을 모르는 문자는 '인식하지 못한 메시지'에 남겨 규칙 추가에 쓰기
+      let unk = 0; S.unparsed = S.unparsed || [];
+      (r.msgs || []).forEach(m => { if (P.parse(m.text, new Date(m.ts || Date.now()))) return; unk++; if (!S.unparsed.some(u => u.text === m.text)) S.unparsed.push({ text: m.text, ts: m.ts, src: 'sms' }); });
+      S.unparsed = S.unparsed.slice(-30); if (unk) save();
+      A._imp = { all: true, items: C.planSmsImportAll(S, r.msgs || [], P.parse, C.monthOf(today()) + '-01', today()), scanned: r.scanned || 0, fin: (r.msgs || []).length, unk };
       A.smsImportView();
     },
     enableSms() { nativeSync('requestSms'); },
@@ -804,9 +808,10 @@
       const newCards = imp.all ? [...new Set(items.filter(i => i.newCard && i.checked).map(i => i.acctName))] : [];
       (A._impOpen ? resheet : sheet)(imp.all ? '이번 달 카드 문자' : card.name + ' · 이번 달 문자', `<div class="stack">
         <small class="muted">${imp.all ? `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 카드 결제·취소는 ${items.length}건이에요.` : `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 이 카드 내역은 ${items.length}건이에요.${card.last4 ? ' (끝 4자리 ' + esc(card.last4) + ' 기준)' : ''}`}</small>
+        ${imp.all && imp.unk && items.length ? `<small class="muted">형식을 몰라 빠진 결제 문자 ${imp.unk}건은 '인식하지 못한 메시지'에 남겨 두었어요.</small>` : ''}
         ${newCards.length ? `<small class="muted">등록되지 않은 카드는 새로 추가해요: <b>${newCards.map(esc).join(', ')}</b> (결제일은 나중에 카드 화면에서 고칠 수 있어요)</small>` : ''}
         ${items.length ? `<div class="card tight">${items.map((i, k) => `<label class="tx" style="cursor:pointer"><input type="checkbox" ${i.checked ? 'checked' : ''} onchange="A.smsImportCheck(${k},this.checked)" style="width:20px;height:20px;flex:0 0 auto"><div class="t"><b>${esc(i.p.merchant || '(상호 없음)')}${i.p.cancel ? '<span class="tag warn">취소</span>' : ''}${badge(i)}</b><small>${imp.all ? esc(i.acctName) + (i.newCard ? ' (새 카드)' : '') + ' · ' : ''}${i.p.date.slice(5).replace('-', '/')} ${i.p.time || ''}${i.p.installment ? ' · ' + esc(i.p.installment) : ''}${i.note && i.status === 'similar' ? ' · ' + esc(i.note) : ''}</small></div><div class="a num">${i.p.cancel ? '+' : '−'}${won(i.p.amount)}</div></label>`).join('')}</div>`
-          : imp.all ? `<div class="empty">이번 달 카드 결제 문자를 찾지 못했어요.<br>문자가 '채팅+'(RCS)나 카카오톡으로 오면 문자함에서 읽을 수 없어요.</div>` : `<div class="empty">이 카드의 이번 달 결제 문자를 찾지 못했어요.<br>카드사${card.last4 ? '와 끝 4자리' : ''}가 맞는지 확인해 주세요.</div>`}
+          : imp.all ? `<div class="empty">${!imp.scanned ? '이번 달 문자를 하나도 읽지 못했어요.' : imp.unk ? `결제처럼 보이는 문자 ${imp.unk}건을 찾았지만 형식을 인식하지 못했어요.<br>'자동 기록 점검 > 인식 실패'에 남겨 두었어요. 그 내용을 알려 주시면 규칙을 추가할게요.` : `문자 ${imp.scanned}건 중 카드 결제 문자를 찾지 못했어요.`}<br>결제 문자가 '채팅+'(RCS)·카카오톡으로 오면 문자함에서 읽을 수 없어요.</div>` : `<div class="empty">이 카드의 이번 달 결제 문자를 찾지 못했어요.<br>카드사${card.last4 ? '와 끝 4자리' : ''}가 맞는지 확인해 주세요.</div>`}
         <small class="muted">이미 등록된 결제는 빼고, 직접 입력한 거래와 날짜·금액이 같은 건 체크를 꺼 두었어요. 취소 문자는 원래 결제를 찾아 취소 처리해요.</small>
         <div class="btns"><button class="btn" onclick="A.closeSheet()">닫기</button>${items.length ? `<button class="btn primary" onclick="A.smsImportDo()" ${n ? '' : 'disabled'}>선택한 ${n}건 등록</button>` : ''}</div></div>`);
     },

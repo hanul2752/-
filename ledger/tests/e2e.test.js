@@ -221,6 +221,21 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   await p.click('.sheet >> button:has-text("켜기")');
   ok(await p.isVisible('.sheet >> text=알림 접근 설정 열기') && await p.evaluate(() => JSON.parse(window.__store).settings.autoRecord.noti === true), '점검: 켜기 누르면 알림 설정 켜고 안내');
   await p.evaluate(() => A.closeSheet());
+  // 17. NH농협카드 여러 줄 문자(LMS) 불러오기 + 모르는 형식은 인식 실패 목록으로
+  await p.evaluate(() => { const d = new Date(); const md = (d.getMonth() + 1) + '/' + String(d.getDate()).padStart(2, '0'); const ts = d.getTime();
+    window.__readSms = { ok: true, scanned: 40, msgs: [
+      { text: `[Web발신]\nNH카드1*3*승인\n안*우\n21,000원 일시불\n${md} 00:01\n한국도로교통공단 청주운전면허시험장`, ts: ts - 2000, mms: true },
+      { text: `[Web발신]\nNH카드1*3*승인\n안*우 4,500원 일시불\nNH포인트 9적립예정\n${md} 00:02\n이마트24 하복대점`, ts: ts - 1000, mms: true },
+      { text: 'XX페이 결제완료 7,700원 감사합니다', ts } ] }; A.go('home'); });
+  await p.click('text=카드 문자 불러오기 (이번 달)'); await p.waitForTimeout(100);
+  ok(await p.isVisible('.sheet >> text=농협카드 (새 카드)') && await p.isVisible('text=선택한 2건 등록'), 'NH카드 여러 줄 문자 2건 인식 (새 카드)');
+  ok(await p.isVisible('.sheet >> text=/형식을 몰라 빠진 결제 문자 1건/'), '모르는 형식 1건 안내');
+  await p.click('text=선택한 2건 등록'); await p.waitForTimeout(80);
+  st = await p.evaluate(() => JSON.parse(window.__store));
+  const nh = st.accounts.find(a => a.issuer === '농협' && a.kind === 'card');
+  ok(nh && st.tx.filter(t => t.acct === nh.id).length === 2 && st.tx.some(t => t.merchant === '이마트24 하복대점' && t.amount === 4500), 'NH카드 결제 2건 등록');
+  ok(st.unparsed.some(u => u.text.startsWith('XX페이')), '모르는 형식은 인식 실패 목록에 저장');
+  await p.waitForTimeout(700); await p.evaluate(() => A.closeSheet());
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();

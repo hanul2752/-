@@ -252,6 +252,7 @@ public class MainActivity extends Activity {
                     o.put("from", c.getString(2) == null ? "" : c.getString(2));
                     arr.put(o);
                 }
+                scanned += readMmsInbox(arr, from, to);
                 JSONObject r = res(true, "msgs", arr);
                 r.put("scanned", scanned);
                 callback(cb, r);
@@ -259,6 +260,51 @@ public class MainActivity extends Activity {
                 callback(cb, res(false, "error", String.valueOf(e.getMessage())));
             }
         });
+    }
+
+    /** 긴 문자(LMS)·MMS 받은편지함. 여러 줄짜리 카드 결제 문자([Web발신])는 SMS가 아니라 이쪽에 저장된다. 날짜는 초 단위. */
+    private int readMmsInbox(JSONArray arr, long from, long to) {
+        int scanned = 0;
+        Uri inbox = Uri.parse("content://mms/inbox");
+        try (Cursor m = getContentResolver().query(inbox, new String[]{"_id", "date"}, "date>=? AND date<=?",
+                new String[]{String.valueOf(from / 1000), String.valueOf(to / 1000 + 1)}, "date ASC")) {
+            while (m != null && m.moveToNext() && arr.length() < 3000) {
+                scanned++;
+                String body = mmsText(m.getString(0));
+                if (!Store.looksFinancial(body)) continue;
+                JSONObject o = new JSONObject();
+                o.put("text", body);
+                o.put("ts", m.getLong(1) * 1000L);
+                o.put("from", "");
+                o.put("mms", true);
+                arr.put(o);
+            }
+        } catch (Exception ignored) {
+            // MMS 저장소가 없거나 막힌 기기: SMS 결과만 사용
+        }
+        return scanned;
+    }
+
+    private String mmsText(String mid) {
+        StringBuilder sb = new StringBuilder();
+        try (Cursor p = getContentResolver().query(Uri.parse("content://mms/part"), new String[]{"_id", "ct", "text", "_data"},
+                "mid=?", new String[]{mid}, null)) {
+            while (p != null && p.moveToNext()) {
+                if (!"text/plain".equals(p.getString(1))) continue;
+                String t = p.getString(2);
+                if (t == null && p.getString(3) != null) {
+                    try (InputStream in = getContentResolver().openInputStream(Uri.parse("content://mms/part/" + p.getString(0)))) {
+                        if (in != null) {
+                            ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] buf = new byte[4096]; int n;
+                            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                            t = bo.toString("UTF-8");
+                        }
+                    }
+                }
+                if (t != null) { if (sb.length() > 0) sb.append('\n'); sb.append(t); }
+            }
+        } catch (Exception ignored) { }
+        return sb.toString();
     }
 
     @Override
