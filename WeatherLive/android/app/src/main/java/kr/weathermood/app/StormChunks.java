@@ -23,7 +23,7 @@ import java.io.InputStream;
  */
 final class StormChunks {
     static final int KINDS = 8;
-    private static final int SLOTS = 5;
+    private static final int SLOTS = 3;
 
     private final Bitmap[] plain = new Bitmap[KINDS];
     private final Bitmap[] lit = new Bitmap[KINDS];

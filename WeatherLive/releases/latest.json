@@ -1,7 +1,7 @@
 {
-  "versionCode": 148,
-  "versionName": "1.4.7",
-  "apk": "WeatherLive-1.4.7.apk",
-  "sha256": "fddc5e4af769d057906bd378136d50f9594818ea58787e3e531b248c05017715",
-  "notes": "천둥번개: 구름이 연기처럼 소용돌이치며 모양을 바꿈, 대부분 멀어지는 움직임, 구름 양 줄임"
+  "versionCode": 149,
+  "versionName": "1.4.8",
+  "apk": "WeatherLive-1.4.8.apk",
+  "sha256": "e931684dd12b1c1e4b2fda3e4ab2355fa72cce57aff1226e415cf942dcb2b93a",
+  "notes": "천둥번개: 구름 덩어리 수를 줄이고 뒤 배경 구름을 더 옅게"
 }
