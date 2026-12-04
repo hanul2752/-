@@ -23,7 +23,7 @@ import java.io.InputStream;
  */
 final class StormChunks {
     static final int KINDS = 8;
-    private static final int SLOTS = 9;
+    private static final int SLOTS = 5;
 
     private final Bitmap[] plain = new Bitmap[KINDS];
     private final Bitmap[] lit = new Bitmap[KINDS];
@@ -105,7 +105,8 @@ final class StormChunks {
             float phase = t / period + hash(s, 2);
             int cycle = (int) Math.floor(phase);
             float u = phase - cycle;
-            boolean toward = hash(s * 31 + cycle, 3) < 0.75f;
+            // Mostly drifting away (clouds thin out into the distance), now and then one comes nearer.
+            boolean toward = hash(s * 31 + cycle, 3) < 0.2f;
             float z = toward ? 1f - u : u;           // 1 far, 0 near
             float zz = 0.12f + 0.88f * z;
             float persp = 1f / (0.35f + 1.3f * zz);   // 0.6 (far) .. 2.9 (near)
@@ -114,7 +115,7 @@ final class StormChunks {
             // Slanting path: sideways while coming nearer (perspective spreads it out).
             cx[s] = 200f + (x0 - 200f) * persp * 0.55f + side * (1f - zz) * 120f;
             baseY[s] = horizon + (nearBase - horizon) * (1f - zz) * (0.85f + 0.15f * hash(s, 6));
-            w[s] = 150f * size * persp;
+            w[s] = 125f * size * persp;
             // Fade in far away, out as it passes overhead / leaves; haze when far.
             float life = smooth(u / 0.18f) * smooth((1f - u) / 0.22f);
             alpha[s] = life * (0.55f + 0.45f * (1f - zz));
