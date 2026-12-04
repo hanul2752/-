@@ -1,7 +1,7 @@
 {
-  "versionCode": 153,
-  "versionName": "1.5.2",
-  "apk": "WeatherLive-1.5.2.apk",
-  "sha256": "b1faf10047f0d9c47c91ad5ab602f9818f1a3479967fcda8c9b27f6ebd469f98",
-  "notes": "천둥번개 구름을 1.4.2 버전으로 되돌림"
+  "versionCode": 154,
+  "versionName": "1.5.3",
+  "apk": "WeatherLive-1.5.3.apk",
+  "sha256": "a459b64a84702a9843a5bae1dad5af23d8cec0b19707473983ea96fb5f225f72",
+  "notes": "천둥번개 구름 교체: 실제 구름 영상 3종으로 위쪽 40%에 대각선으로 휘감기며 흐르고, 뭉쳤다 흩어지며 모양이 계속 바뀜. 구름 가장자리 네모 자국 제거, 번개 빛이 구름 모양을 따라 비침. 펼친 폴드 화면 고해상도."
 }
