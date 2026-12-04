@@ -58,8 +58,8 @@ final class StormLight {
     }
 
     /** Storm: Pexels clip 3671663 (from 6.4 s: dark masses with gaps of sky), graded ahead of time; lightning drawn on top. */
-    private final ClipPlayer stormClip = new ClipPlayer("storm/%03d.webp", 93, 1, 10f, 0, 1080, 1515,
-            (sheet, tile, out) -> out.set(0, 0, 1080, 1515));
+    private final ClipPlayer stormClip = new ClipPlayer("storm/%03d.webp", 93, 1, 10f, 0, 1540, 2160,
+            (sheet, tile, out) -> out.set(0, 0, 1540, 2160));
 
     {
     }
@@ -86,7 +86,7 @@ final class StormLight {
             // The storm deck ends near the middle of the screen; its base is where lightning leaves it.
             float h = height * 0.4f;
             dest.set(0f, 0f, 400f, h);
-            skyCrop(h, 1080, 1515);
+            skyCrop(h, 1540, 2160);
             stormClip.draw(assets, canvas, t, dest, 0.14f, crop, solid(f));
         } else {
             // Top 60% of the screen, fading into the photo over its lower half.
