@@ -264,6 +264,12 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
         super.onRequestPermissionsResult(req, perms, results);
+        if (req == REQ_PERM_SMS) {
+            boolean ok = checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
+            boolean blocked = !ok && !shouldShowRequestPermissionRationale(Manifest.permission.RECEIVE_SMS);
+            js("App.onPerm('sms'," + ok + "," + blocked + ")");
+            return;
+        }
         if (req == REQ_PERM_READ && readCb != null) {
             String cb = readCb;
             readCb = null;
@@ -460,7 +466,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void requestSms() {
-            main.post(() -> requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, REQ_PERM_SMS));
+            // 받기·읽기를 한 번에 (같은 SMS 권한 그룹이라 대화상자 한 번)
+            main.post(() -> requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS, Manifest.permission.READ_SMS}, REQ_PERM_SMS));
         }
 
         @JavascriptInterface

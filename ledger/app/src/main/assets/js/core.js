@@ -586,6 +586,36 @@
     return r;
   }
 
+  // 모든 카드 한 번에: 카드사·끝 4자리로 등록된 카드를 찾고, 없으면 새 카드로 표시(등록 시 자동 생성)
+  function planSmsImportAll(s, msgs, parse, from, to) {
+    const out = []; const seenLocal = {};
+    const sorted = msgs.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    for (const m of sorted) {
+      const p = parse(m.text, new Date(m.ts || Date.now()));
+      if (!p || p.kind !== 'card' || !p.issuer || !p.amount) continue;
+      if ((from && p.date < from) || (to && p.date > to)) continue;
+      const fp = fingerprint(p);
+      if (seenLocal[fp]) continue; seenLocal[fp] = 1;
+      const card = findAccountFor(s, p);
+      const acctName = card ? card.name : p.issuer + '카드' + (p.last4 ? '(' + p.last4 + ')' : '');
+      let status = 'new', note = '';
+      if (s.seen[fp] || findAutoDup(s, p)) { status = 'dup'; note = '이미 등록됨'; }
+      else if (card && s.tx.some(t => !t.auto && t.acct === card.id && t.type === 'out' && t.amount === p.amount && t.date === p.date && !t.cancelled)) { status = 'similar'; note = '같은 날 같은 금액의 직접 입력 거래 있음'; }
+      out.push({ p, text: m.text, ts: m.ts, status, note, checked: status === 'new', acctId: card ? card.id : '', acctName, newCard: !card });
+    }
+    return out;
+  }
+  function importPlannedAll(s, items, src) {
+    const r = { added: 0, cancelled: 0, dup: 0, newCards: 0 };
+    const before = s.accounts.length;
+    items.filter(i => i.checked).sort((a, b) => (a.ts || 0) - (b.ts || 0)).forEach(i => {
+      const res = applyParsed(s, i.p, src || 'sms', i.acctId ? { acctId: i.acctId } : {});
+      if (res.status === 'added') r.added++; else if (res.status === 'cancelled' || res.status === 'cancel-unmatched') r.cancelled++; else r.dup++;
+    });
+    r.newCards = s.accounts.length - before;
+    return r;
+  }
+
   // ---------- 다른 앱 내역(파일·캡처) 가져오기 ----------
   const impKey = (acctId, r) => ['imp', acctId, r.date, r.time || '', r.amount, normMerchant(r.merchant), r.cancel ? 'C' : r.charge ? 'Q' : 'P'].join('|');
   // records: Importer 결과. 반환: 화면용 후보 (status: new | dup | similar)
@@ -676,7 +706,7 @@
     sumRange, sumMonth, byDay, byCategory, series, budgetFor, budgetStatus, budgetAlerts,
     balances, portfolio, investSummary, investByBroker, dividendsBy, realizedBy, netWorth, recordSnapshot,
     cardPeriod, nextPayDate, cardBill, occurrences, applyFixed, upcomingFixed,
-    normMerchant, learn, guessCategory, applyParsed, fingerprint, issuerMatch, planSmsImport, importPlanned, planRecordImport, importRecords, setCancelled, search, sha256
+    normMerchant, learn, guessCategory, applyParsed, fingerprint, issuerMatch, planSmsImport, importPlanned, planSmsImportAll, importPlannedAll, planRecordImport, importRecords, setCancelled, search, sha256
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

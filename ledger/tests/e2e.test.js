@@ -13,10 +13,10 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
     window.Native = {
       load: () => window.__store, save: t => { window.__store = t; return true; },
       pullPending: () => { const a = JSON.stringify(window.__pending); window.__pending = []; return a; },
-      permStatus: () => JSON.stringify({ sms: true, noti: false, post: true, bio: true }),
+      permStatus: () => JSON.stringify({ sms: window.__permSms !== false, noti: false, post: true, bio: true }),
       notify: (t, m) => window.__calls.push(['notify', t, m]), widget: j => window.__calls.push(['widget', j]),
       setDark: () => {}, launchAction: () => '', shortcut: n => { window.__calls.push(['shortcut', n]); return 'ok'; },
-      requestSms: () => {}, openNotiSettings: () => {},
+      requestSms: () => window.__calls.push(['requestSms']), openNotiSettings: () => {},
       biometric: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true })), 10),
       saveFile: (id, name, mime, b64) => { window.__calls.push(['saveFile', name, mime, b64]); setTimeout(() => App.cb(id, '{"ok":true}'), 10); },
       openFile: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true, text: window.__restore })), 10),
@@ -118,7 +118,7 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
       { text: `[Web발신]\n현대카드 승인 홍*동 33,000원 일시불 ${md} 09:10 쿠팡`, ts: ts - 3000 },
       { text: `[Web발신]\n현대카드 승인 홍*동 4,500원 일시불 ${md} 09:30 메가커피`, ts: ts - 2000 },
       { text: `[Web발신]\n현대카드 취소 홍*동 4,500원 ${md} 09:40 메가커피`, ts: ts - 1000 },
-      { text: `[Web발신]\n삼성카드 승인 홍*동 9,000원 일시불 ${md} 10:00 다른카드`, ts: ts } ] }; });
+      { text: `[Web발신]\n삼성카드 승인 홍*동 9,000원 일시불 ${md} 10:00 다른카드`, ts: ts } ] }; window.__smsOk = window.__readSms; });
   await p.evaluate(() => A.go('cards')); await p.click('text=+ 카드 등록');
   await p.selectOption('#a-issuer', '현대');
   ok(await p.inputValue('#a-name') === '현대카드', '카드사 고르면 이름 자동 입력');
@@ -173,6 +173,28 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
     ok(st.tx.some(t => t.merchant === '수원 통닭' && t.amount === 18000 && t.time === '19:30'), '캡처 거래 등록');
     await p.evaluate(() => A.closeSheet());
   }
+  // 14. 홈: 문자 권한 안내 + 모든 카드 문자 한 번에 불러오기
+  await p.setViewportSize({ width: 390, height: 860 });
+  await p.evaluate(() => { window.__permSms = false; A.go('home'); });
+  ok(await p.isVisible('text=눌러서 문자 권한 허용'), '문자 권한 없으면 홈에 안내');
+  await p.click('text=눌러서 문자 권한 허용');
+  ok(await p.evaluate(() => window.__calls.some(c => c[0] === 'requestSms')), '안내 누르면 권한 요청');
+  await p.evaluate(() => { window.__permSms = true; App.onPerm('sms', true, false); }); await p.waitForTimeout(50);
+  ok(!(await p.isVisible('text=눌러서 문자 권한 허용')), '허용 후 안내 사라짐');
+  await p.evaluate(() => { window.__permSms = false; App.onPerm('sms', false, true); }); await p.waitForTimeout(50);
+  ok(await p.isVisible('.sheet >> text=앱 설정 열기'), '권한 막힘이면 앱 설정 안내');
+  await p.evaluate(() => { window.__permSms = true; window.__readSms = window.__smsOk; A.closeSheet(); A.go('home'); });
+  await p.click('text=카드 문자 불러오기 (이번 달)'); await p.waitForTimeout(100);
+  ok(await p.$$eval('.sheet label.tx', l => l.length) === 4, '홈 버튼: 모든 카드 문자 4건 표시');
+  ok(await p.$$eval('.sheet .tag', t => t.filter(x => x.textContent === '이미 등록됨').length) === 3, '이미 등록된 현대카드 3건 표시만');
+  ok(await p.isVisible('.sheet >> text=삼성카드 (새 카드)') && await p.isVisible('text=선택한 1건 등록'), '처음 보는 카드는 새 카드로 표시');
+  await p.click('.sheet label.tx >> nth=0 >> input'); await p.waitForTimeout(50);
+  ok(await p.isVisible('text=선택한 2건 등록'), '체크 변경 반영');
+  await p.click('.sheet label.tx >> nth=0 >> input'); await p.click('text=선택한 1건 등록'); await p.waitForTimeout(80);
+  st = await p.evaluate(() => JSON.parse(window.__store));
+  const ss = st.accounts.find(a => a.issuer === '삼성' && a.kind === 'card');
+  ok(ss && st.tx.some(t => t.acct === ss.id && t.amount === 9000), '삼성카드 자동 추가 + 결제 등록');
+  await p.evaluate(() => A.closeSheet());
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();

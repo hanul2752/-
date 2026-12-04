@@ -169,6 +169,8 @@
     parts.recent = `<div class="sec-title"><span>최근 거래</span><button class="link" onclick="A.go('list')">전체 ›</button></div><div class="card tight">${txList(sortTx(S.tx).slice(0, 6))}</div>`;
     const order = S.settings.homeCards.filter(c => c.show).map(c => c.id);
     const left = [], right = [];
+    if (HAS_NATIVE && S.settings.autoRecord.sms && permStatus().sms === false) left.push(`<button class="banner" onclick="A.enableSms()">${icon('bell', 20)}<span>결제 문자 자동 기록이 아직 동작하지 않아요. <b>눌러서 문자 권한 허용</b></span></button>`);
+    left.push(`<button class="btn primary" style="width:100%;margin-bottom:12px" onclick="A.smsImportAll()">카드 문자 불러오기 (이번 달)</button>`);
     if (reviewN) left.push(`<button class="banner" onclick="A.sheetReview()">${icon('bell', 20)}<span>자동 기록 <b>${reviewN}건</b>의 분류를 확인해 주세요</span></button>`);
     let bubblesPlaced = false;
     for (const id of order) {
@@ -451,7 +453,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -737,23 +739,39 @@
       A._imp = { cardId, items: C.planSmsImport(S, r.msgs || [], card, issuer, P.parse, ym + '-01', today()), scanned: r.scanned || 0, fin: (r.msgs || []).length };
       A.smsImportView();
     },
+    // 홈: 등록한 카드 전부 + 처음 보는 카드까지 이번 달 결제 문자 한 번에
+    async smsImportAll() {
+      if (!HAS_NATIVE) return toast('휴대폰 앱에서 사용할 수 있어요');
+      const now = new Date(); const from = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      sheet('카드 문자 불러오기', '<div class="empty">문자함을 확인하는 중…</div>');
+      const r = await nativeAsync('readSms', String(from), String(now.getTime()));
+      if (!r.ok) {
+        if (r.error === 'blocked') return sheet('문자 읽기 권한 필요', `<div class="stack"><p style="margin:0">문자 읽기 권한이 꺼져 있어요. 앱 설정 &gt; 권한 &gt; SMS에서 허용해 주세요.</p><button class="btn primary" onclick="A.openAppSettings()">앱 설정 열기</button></div>`);
+        closeSheet(); return toast(r.error === 'denied' ? '문자 읽기 권한을 허용해야 불러올 수 있어요' : '문자를 읽지 못했어요');
+      }
+      A._imp = { all: true, items: C.planSmsImportAll(S, r.msgs || [], P.parse, C.monthOf(today()) + '-01', today()), scanned: r.scanned || 0, fin: (r.msgs || []).length };
+      A.smsImportView();
+    },
+    enableSms() { nativeSync('requestSms'); },
     smsImportView() {
-      const imp = A._imp; const card = acc(imp.cardId); const items = imp.items; const n = items.filter(i => i.checked).length;
+      const imp = A._imp; const card = imp.all ? null : acc(imp.cardId); const items = imp.items; const n = items.filter(i => i.checked).length;
       const badge = i => i.status === 'dup' ? '<span class="tag">이미 등록됨</span>' : i.status === 'similar' ? '<span class="tag warn">비슷한 거래 있음</span>' : '';
-      sheet(card.name + ' · 이번 달 문자', `<div class="stack">
-        <small class="muted">문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 이 카드 내역은 ${items.length}건이에요.${card.last4 ? ' (끝 4자리 ' + esc(card.last4) + ' 기준)' : ''}</small>
-        ${items.length ? `<div class="card tight">${items.map((i, k) => `<label class="tx" style="cursor:pointer"><input type="checkbox" ${i.checked ? 'checked' : ''} onchange="A.smsImportCheck(${k},this.checked)" style="width:20px;height:20px;flex:0 0 auto"><div class="t"><b>${esc(i.p.merchant || '(상호 없음)')}${i.p.cancel ? '<span class="tag warn">취소</span>' : ''}${badge(i)}</b><small>${i.p.date.slice(5).replace('-', '/')} ${i.p.time || ''}${i.p.installment ? ' · ' + esc(i.p.installment) : ''}${i.note && i.status === 'similar' ? ' · ' + esc(i.note) : ''}</small></div><div class="a num">${i.p.cancel ? '+' : '−'}${won(i.p.amount)}</div></label>`).join('')}</div>`
-          : `<div class="empty">이 카드의 이번 달 결제 문자를 찾지 못했어요.<br>카드사${card.last4 ? '와 끝 4자리' : ''}가 맞는지 확인해 주세요.</div>`}
+      const newCards = imp.all ? [...new Set(items.filter(i => i.newCard && i.checked).map(i => i.acctName))] : [];
+      (A._impOpen ? resheet : sheet)(imp.all ? '이번 달 카드 문자' : card.name + ' · 이번 달 문자', `<div class="stack">
+        <small class="muted">${imp.all ? `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 카드 결제·취소는 ${items.length}건이에요.` : `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 이 카드 내역은 ${items.length}건이에요.${card.last4 ? ' (끝 4자리 ' + esc(card.last4) + ' 기준)' : ''}`}</small>
+        ${newCards.length ? `<small class="muted">등록되지 않은 카드는 새로 추가해요: <b>${newCards.map(esc).join(', ')}</b> (결제일은 나중에 카드 화면에서 고칠 수 있어요)</small>` : ''}
+        ${items.length ? `<div class="card tight">${items.map((i, k) => `<label class="tx" style="cursor:pointer"><input type="checkbox" ${i.checked ? 'checked' : ''} onchange="A.smsImportCheck(${k},this.checked)" style="width:20px;height:20px;flex:0 0 auto"><div class="t"><b>${esc(i.p.merchant || '(상호 없음)')}${i.p.cancel ? '<span class="tag warn">취소</span>' : ''}${badge(i)}</b><small>${imp.all ? esc(i.acctName) + (i.newCard ? ' (새 카드)' : '') + ' · ' : ''}${i.p.date.slice(5).replace('-', '/')} ${i.p.time || ''}${i.p.installment ? ' · ' + esc(i.p.installment) : ''}${i.note && i.status === 'similar' ? ' · ' + esc(i.note) : ''}</small></div><div class="a num">${i.p.cancel ? '+' : '−'}${won(i.p.amount)}</div></label>`).join('')}</div>`
+          : imp.all ? `<div class="empty">이번 달 카드 결제 문자를 찾지 못했어요.<br>문자가 '채팅+'(RCS)나 카카오톡으로 오면 문자함에서 읽을 수 없어요.</div>` : `<div class="empty">이 카드의 이번 달 결제 문자를 찾지 못했어요.<br>카드사${card.last4 ? '와 끝 4자리' : ''}가 맞는지 확인해 주세요.</div>`}
         <small class="muted">이미 등록된 결제는 빼고, 직접 입력한 거래와 날짜·금액이 같은 건 체크를 꺼 두었어요. 취소 문자는 원래 결제를 찾아 취소 처리해요.</small>
         <div class="btns"><button class="btn" onclick="A.closeSheet()">닫기</button>${items.length ? `<button class="btn primary" onclick="A.smsImportDo()" ${n ? '' : 'disabled'}>선택한 ${n}건 등록</button>` : ''}</div></div>`);
     },
-    smsImportCheck(k, on) { A._imp.items[k].checked = on; A.smsImportView(); },
+    smsImportCheck(k, on) { A._imp.items[k].checked = on; A._impOpen = true; A.smsImportView(); A._impOpen = false; },
     smsImportDo() {
-      const imp = A._imp; const card = acc(imp.cardId); if (!card) return;
-      const r = C.importPlanned(S, imp.items, card, 'sms'); A._imp = null;
+      const imp = A._imp; const card = imp.all ? null : acc(imp.cardId); if (!imp.all && !card) return;
+      const r = imp.all ? C.importPlannedAll(S, imp.items, 'sms') : C.importPlanned(S, imp.items, card, 'sms'); A._imp = null;
       save(); checkBudget(); closeSheet(); render();
-      toast(`${r.added}건 등록${r.cancelled ? ', 취소 ' + r.cancelled + '건 반영' : ''}${r.dup ? ', 중복 ' + r.dup + '건 제외' : ''}`);
-      if (S.tx.some(t => t.review && t.acct === card.id)) setTimeout(() => { if (!document.querySelector('#layer .sheet')) A.sheetReview(); }, 600);
+      toast(`${r.added}건 등록${r.cancelled ? ', 취소 ' + r.cancelled + '건 반영' : ''}${r.dup ? ', 중복 ' + r.dup + '건 제외' : ''}${r.newCards ? ', 카드 ' + r.newCards + '장 추가' : ''}`);
+      if (S.tx.some(t => t.review && (imp.all || t.acct === card.id))) setTimeout(() => { if (!document.querySelector('#layer .sheet')) A.sheetReview(); }, 600);
     },
     // 다른 앱 내역 가져오기: 계좌 선택 → 파일 또는 캡처
     sheetImport(acctId) {
@@ -1178,6 +1196,12 @@
   window.App = {
     cb(id, json) { const f = cbs[id]; if (!f) return; delete cbs[id]; let r; try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch (e) { r = { ok: false, error: 'parse' }; } f(r); },
     back() { if (locked) return false; return A.back(); },
+    onPerm(kind, ok, blocked) {
+      if (kind !== 'sms') return;
+      if (ok) { toast('결제 문자가 오면 자동으로 기록해요'); if (!$('layer').innerHTML) render(); }
+      else if (blocked) sheet('문자 권한 필요', `<div class="stack"><p style="margin:0">문자 권한이 막혀 있어요. 앱 설정 &gt; 권한 &gt; SMS에서 허용해 주세요.</p><button class="btn primary" onclick="A.openAppSettings()">앱 설정 열기</button></div>`);
+      else toast('문자 권한을 허용해야 자동 기록돼요');
+    },
     onResume(awayMs) {
       if (S.settings.lock.pinHash && !locked && awayMs > 30000) showLock();
       housekeeping(); if (!$('layer').innerHTML) render();

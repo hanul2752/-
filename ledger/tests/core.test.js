@@ -112,6 +112,17 @@ eq([n.settings.menus[0].id, n.settings.menus.length, n.accounts[0].id], ['stats'
   eq([r.added, r.cancelled], [1,1], '결제 1건 등록 + 취소 연결');
   eq(t.tx.filter(x=>x.auto).every(x=>x.acct==='sh1'), true, '선택한 카드로 등록');
   const plan2 = C.planSmsImport(t, msgs, t.accounts.find(a=>a.id==='sh1'), '신한', P.parse, '2026-12-01', '2026-12-03');
+  // 모든 카드 한 번에: 등록된 신한(sh1)은 그 카드로, 처음 보는 카드는 새 카드
+  { const t2 = JSON.parse(JSON.stringify(t));
+    const extra = msgs.concat([{ text: '[Web발신]\n롯데카드(5678)승인 홍*동 7,000원 일시불 12/02 12:00 김밥천국', ts: Date.parse('2026-12-02T12:00:00') }]);
+    const all = C.planSmsImportAll(t2, extra, P.parse, '2026-12-01', '2026-12-03');
+    const lotte = all.find(i => i.p.issuer === '롯데');
+    eq(!!(lotte && lotte.newCard && lotte.acctName === '롯데카드(5678)' && lotte.checked), true, '모든 카드: 처음 보는 카드는 새 카드로 표시');
+    eq(!!(all.filter(i => i.p.issuer === '신한').every(i => i.acctId === 'sh1' || i.acctId)), true, '모든 카드: 등록된 카드에 연결');
+    const n0 = t2.accounts.length; const r = C.importPlannedAll(t2, all, 'sms');
+    eq(!!(r.newCards >= 1 && t2.accounts.length === n0 + r.newCards && t2.accounts.some(a => a.issuer === '롯데' && a.last4 === '5678')), true, '모든 카드: 등록 시 카드 자동 추가');
+    eq(!!(C.planSmsImportAll(t2, extra, P.parse, '2026-12-01', '2026-12-03').filter(i => i.checked).length === 0), true, '모든 카드: 다시 불러오면 새 항목 없음');
+  }
   eq(plan2.filter(i=>i.status==='dup').length, 2, '다시 불러오면 이미 등록됨 표시');
   // 끝 4자리 다른 카드가 있으면 자동 기록 시 엉뚱한 카드에 넣지 않음
   const r3 = C.applyParsed(t, P.parse('신한카드(5555)승인 홍*동 1,000원(일시불)12/03 09:00 편의점', new Date(2026,11,3,10)), 'sms');
