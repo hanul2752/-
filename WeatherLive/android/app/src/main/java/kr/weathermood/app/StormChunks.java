@@ -119,9 +119,14 @@ final class StormChunks {
             float spin = hash(id, 9) < 0.5f ? -1f : 1f;
             float z = 0.15f + 0.85f * u;              // 0 near (birth) .. 1 far
             float persp = 1f / (0.45f + 1.2f * z);    // 1.7 near .. 0.6 far
-            float x0 = 60f + 280f * hash(id, 5);
-            float drift = (hash(id, 4) - 0.5f) * 160f;
-            cx[s] = x0 + drift * u;
+            // Already gathered, it comes in from beyond the left or right edge
+            // and travels inward as it recedes.
+            boolean fromLeft = hash(id, 4) < 0.5f;
+            float wNear = 120f * size * (1f / (0.45f + 1.2f * 0.15f));
+            float start = fromLeft ? -wNear * 0.55f : 400f + wNear * 0.55f;
+            float end = 80f + 240f * hash(id, 5);
+            float k = 1f - (1f - u) * (1f - u);       // fast at first, easing as it goes
+            cx[s] = start + (end - start) * k;
             baseY[s] = nearBase - (nearBase - horizon) * (float) Math.pow(u, 0.8f);
             // Real size grows as it spreads; on screen distance shrinks it.
             float grow = swirl ? 1f + 0.35f * u : 1f + 0.9f * u;
@@ -129,7 +134,8 @@ final class StormChunks {
             twist[s] = swirl ? spin * 2.6f * u : spin * 0.5f * u;
             spread[s] = swirl ? 0.25f * u : u;
             // Gathers in quickly, then thins out as it leaves.
-            float life = smooth(u / 0.12f) * (1f - smooth((u - 0.45f) / 0.55f));
+            // Fully formed from the start (it was already there off screen); thins out as it leaves.
+            float life = 1f - smooth((u - 0.45f) / 0.55f);
             alpha[s] = life;
             depth[s] = z;
             kind[s] = (int) (hash(id, 7) * KINDS) % KINDS;
