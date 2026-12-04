@@ -169,10 +169,9 @@ final class StormLight {
             Bolt bolt = bolts[ch];
             if (bolt.id != id || bolt.height != height) {
                 build(bolt, id, height);
-                deck.draw(assets, null, height, t, 0f);
-                // Leave the cloud base where one of the lit renders has its light.
-                float dx = deck.nearestLight(height, t, bolt.topX) - bolt.topX;
-                float dy = deck.baseY(height) + height * 0.012f - bolt.topY;
+                // Leave the underside of the animated cloud deck.
+                float dx = 0f;
+                float dy = height * ANIM_BAND * ANIM_BASE + height * 0.01f - bolt.topY;
                 for (int i = 0; i < bolt.px.length; i++) {
                     bolt.px[i] += dx;
                     bolt.py[i] += dy;
@@ -194,18 +193,18 @@ final class StormLight {
             drawBolt(canvas, paint, act[k], act[k].b, act[k].grow, height, t);
         }
         // The backdrop deck stays thin so the sky shows between the masses.
-        deck.draw(assets, canvas, height, t, solid(f) * 0.15f);
+        // The storm clouds: a 3D-rendered sequence where the clouds swirl, spread,
+        // merge and drift away. It hides the upper part of each flash, and around
+        // a strike the clouds light up in their own shape.
+        float bandH = height * ANIM_BAND;
+        dest.set(0f, 0f, 400f, bandH);
+        skyCrop(bandH, 640, 320);
+        animClip.draw(assets, canvas, t, dest, 0.16f, crop, solid(f));
         float r = 170f * Math.min(1f, height / 800f);
         for (int k = 0; k < active; k++) {
             Bolt bolt = act[k];
-            deck.drawLit(canvas, height, t, bolt.topX, bolt.topY - r * 0.25f, r, Math.min(1f, 1.3f * bolt.b));
-            sx[k] = bolt.topX;
-            sy[k] = bolt.topY - r * 0.1f;
-            sb[k] = Math.min(1f, 1.3f * bolt.b);
+            animClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - r * 0.3f, r * 1.4f, r * 0.85f, Math.min(1f, 1.2f * bolt.b));
         }
-        // Separate masses drifting through depth, in front of the deck; near a strike
-        // they light up in their own shape (or hide it, when in front of the flash).
-        chunks.draw(assets, canvas, height, t, solid(f), sx, sy, sb, active, r);
         sky *= 0.12f;
         if (sky > 0.002f) {
             paint.setShader(null);
@@ -218,6 +217,12 @@ final class StormLight {
 
     private final Bolt[] act = new Bolt[2];
     final StormDeck deck = new StormDeck();
+    /** Rendered storm-cloud sequence: 76 frames that loop seamlessly. */
+    private final ClipPlayer animClip = new ClipPlayer("stormanim/%03d.webp", 76, 1, 3f, 0, 640, 320,
+            (sheet, tile, out) -> out.set(0, 0, 640, 320));
+    /** Top part of the screen the storm clouds cover, and where their underside sits in it. */
+    private static final float ANIM_BAND = 0.4f;
+    private static final float ANIM_BASE = 0.8f;
     final StormChunks chunks = new StormChunks();
     private final float[] sx = new float[2];
     private final float[] sy = new float[2];
