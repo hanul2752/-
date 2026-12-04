@@ -1,7 +1,7 @@
 /* 가계부 화면 로직 (C안: 달력 다이어리형) */
 (function () {
   'use strict';
-  const C = window.Core, P = window.Parser, X = window.XLSX;
+  const C = window.Core, P = window.Parser, X = window.XLSX, I = window.Importer;
   const $ = id => document.getElementById(id);
   const HAS_NATIVE = !!window.Native;
 
@@ -321,6 +321,7 @@
       <div class="sec-title"><span>자산 계좌</span><button class="link" onclick="A.editAcct('','bank')">+ 계좌 추가</button></div>
       <div class="card tight">${nw.rows.filter(r => !r.liability).map(r => `<button class="tx" onclick="A.editAcct('${r.id}')"><div class="ic" style="background:${catColor(C.ACCOUNT_KINDS[r.kind].name)}">${esc(C.ACCOUNT_KINDS[r.kind].name[0])}</div><div class="t"><b>${esc(r.name)}</b><small>${C.ACCOUNT_KINDS[r.kind].name}${r.kind === 'broker' ? ' · 예수금만 (주식 평가액 별도)' : ''}</small></div><div class="a num">${won(r.v)}</div></button>`).join('')}
         ${nw.stockEval ? `<button class="tx" onclick="A.go('invest')"><div class="ic" style="background:${catColor('주식 평가액')}">주</div><div class="t"><b>주식 평가액</b><small>보유종목 현재가 기준</small></div><div class="a num">${won(nw.stockEval)}</div></button>` : ''}</div>
+      <button class="btn" onclick="A.sheetImport()">지역화폐·카드 앱 내역 가져오기</button>
       <div class="btns"><button class="btn" onclick="A.newTransfer()">계좌 간 이체</button><button class="btn" onclick="A.go('debts')">부채 보기</button></div>
     </div></div>`;
   }
@@ -350,7 +351,7 @@
         <small class="muted">${issuerOf(a) ? esc((ISSUERS.find(x => x[0] === issuerOf(a)) || [0, issuerOf(a)])[1]) + (a.last4 ? ' · 끝 ' + esc(a.last4) : '') : '카드사 미지정'}</small>
         <div class="kv" style="margin-top:6px"><div><span class="muted">결제일</span><b>${dLabel(b.payDate)}</b></div><div><span class="muted">예상 청구금액</span><b class="num">${won(b.amount)}원</b></div>
         <div><span class="muted">이용기간</span><b style="font-size:13px">${b.from.slice(5).replace('-', '/')} ~ ${b.to.slice(5).replace('-', '/')}</b></div><div><span class="muted">현재 미결제 잔액</span><b class="num">${won(b.outstanding)}</b></div></div>
-        <button class="btn small block" style="margin-top:10px" onclick="A.smsImport('${a.id}')">문자에서 이번 달 내역 불러오기</button>
+        <div class="btns" style="margin-top:10px"><button class="btn small" onclick="A.smsImport('${a.id}')">문자에서 이번 달 내역</button><button class="btn small" onclick="A.sheetImport('${a.id}')">파일·캡처로 가져오기</button></div>
         <details style="margin-top:8px"><summary class="muted" style="font-size:13px">이용 내역 ${b.items.length}건</summary>${txList(sortTx(b.items))}</details></div>`).join('') || '<div class="empty">등록된 카드가 없어요. 카드 결제 문자가 오면 자동으로 추가돼요.</div>'}
     </div></div>`;
   }
@@ -437,6 +438,7 @@
       <div class="card stack">
         <div class="check"><span>카드 결제 문자 인식 <small class="muted">${ps.sms == null ? '' : ps.sms ? '· 권한 허용됨' : '· 권한 필요'}</small></span>${sw('s-sms', st.autoRecord.sms, 'A.toggleAuto(\'sms\',this.checked)')}</div>
         <div class="check"><span>카드·은행 앱 알림 인식 <small class="muted">${ps.noti == null ? '' : ps.noti ? '· 접근 허용됨' : '· 접근 허용 필요'}</small></span>${sw('s-noti', st.autoRecord.noti, 'A.toggleAuto(\'noti\',this.checked)')}</div>
+        <button class="btn small" onclick="A.sheetImport()">다른 앱 내역 가져오기 (내보내기 파일·캡처)</button>
         <div class="btns"><button class="btn small" onclick="A.sheetAuto()">문자 붙여넣기·인식 기록</button><button class="btn small" onclick="A.sheetReview()">분류 확인</button></div>
       </div>
       <div class="sec-title"><span>분류</span></div>
@@ -449,7 +451,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -469,6 +471,11 @@
   }
 
   // ---------- 시트 ----------
+  // 이미 열린 시트의 내용만 바꿈 (스크롤 위치 유지, 다시 그려도 화면이 튀지 않게)
+  function resheet(title, body) {
+    const sh = document.querySelector('#layer .sheet'); if (!sh) return sheet(title, body);
+    const y = sh.scrollTop; sh.setAttribute('aria-label', title); sh.innerHTML = `<div class="grip"></div><h2>${esc(title)}</h2>${body}`; sh.scrollTop = y;
+  }
   function sheet(title, body) { $('layer').innerHTML = `<div class="sheet-bg" onclick="if(event.target===this)A.closeSheet()"><div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="grip"></div><h2>${esc(title)}</h2>${body}</div></div>`; }
   function closeSheet() { $('layer').innerHTML = ''; }
   function toast(msg, ms = 2200) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), ms); }
@@ -609,7 +616,7 @@
           <small class="muted">이용기간 시작일이 1일이면 '전월 1일~말일' 사용분이, 그 외에는 '전전월 시작일~전월 시작일 전날' 사용분이 결제일에 청구된다고 계산해요. 카드사 안내에 맞춰 바꿔 주세요.</small></div>
         <div id="a-loan" ${a.kind === 'loan' ? '' : 'hidden'}><label class="f"><span>연 이자율 % (참고용)</span><input class="in-f" id="a-rate" inputmode="decimal" value="${esc(a.rate || '')}"></label></div>
         <small class="muted">기초 잔액은 기록을 시작하는 시점의 금액이에요. 이후 잔액은 거래와 이체로 자동 계산돼요.</small>
-        <button class="btn primary" onclick="A.saveAcct('${a.id}')">저장</button>${id && id !== 'cash' ? `<button class="btn danger" onclick="A.delAcct('${a.id}')">삭제</button>` : ''}</div>`);
+        <button class="btn primary" onclick="A.saveAcct('${a.id}')">저장</button>${id && ['card', 'prepaid', 'bank'].includes(a.kind) ? `<button class="btn" onclick="A.sheetImport('${a.id}')">이 계좌로 내역 가져오기 (파일·캡처)</button>` : ''}${id && id !== 'cash' ? `<button class="btn danger" onclick="A.delAcct('${a.id}')">삭제</button>` : ''}</div>`);
     },
     issuerPick() { const v = val('a-issuer'); const n = $('a-name'); if (v && n && !n.value.trim()) n.value = (ISSUERS.find(x => x[0] === v) || [v, v])[1].replace(/\(.*\)/, '') + '카드'; },
     acctKind() { const k = val('a-kind'); $('a-card').hidden = k !== 'card'; $('a-loan').hidden = k !== 'loan'; $('a-open-l').textContent = C.ACCOUNT_KINDS[k].asset ? '현재 잔액 (기초)' : '현재 남은 금액 (기초)'; },
@@ -746,7 +753,80 @@
       const r = C.importPlanned(S, imp.items, card, 'sms'); A._imp = null;
       save(); checkBudget(); closeSheet(); render();
       toast(`${r.added}건 등록${r.cancelled ? ', 취소 ' + r.cancelled + '건 반영' : ''}${r.dup ? ', 중복 ' + r.dup + '건 제외' : ''}`);
-      if (S.tx.some(t => t.review && t.acct === card.id)) setTimeout(() => A.sheetReview(), 600);
+      if (S.tx.some(t => t.review && t.acct === card.id)) setTimeout(() => { if (!document.querySelector('#layer .sheet')) A.sheetReview(); }, 600);
+    },
+    // 다른 앱 내역 가져오기: 계좌 선택 → 파일 또는 캡처
+    sheetImport(acctId) {
+      const targets = S.accounts.filter(a => ['prepaid', 'card', 'bank', 'cash'].includes(a.kind));
+      const sel = acctId || (S.accounts.find(a => a.kind === 'prepaid') || S.accounts.find(a => a.kind === 'card') || targets[0] || {}).id;
+      sheet('다른 앱 내역 가져오기', `<div class="stack">
+        <label class="f"><span>어느 계좌의 내역인가요?</span><select class="in-f" id="ri-acct">${targets.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)} (${C.ACCOUNT_KINDS[a.kind].name})</option>`).join('')}</select></label>
+        <button class="link" style="text-align:left" onclick="A.editAcct('','prepaid')">+ 지역화폐·선불카드 계좌 추가</button>
+        <button class="btn primary" onclick="A.importFile()">내보내기 파일 선택 (CSV·엑셀)</button>
+        <small class="muted">앱에서 이용내역을 CSV나 엑셀(.xlsx)로 내보냈다면 그 파일을 고르세요. 날짜·가맹점·금액 열을 자동으로 찾아요.</small>
+        <button class="btn primary" onclick="A.importImages()">캡처 화면 선택 (여러 장 가능)</button>
+        <small class="muted">앱의 이용내역 화면을 캡처해 고르면 휴대폰 안에서 글자를 읽어 거래를 찾아요(인터넷 사용 안 함). 잘못 읽은 글자는 다음 화면에서 고칠 수 있어요.</small></div>`);
+    },
+    async importFile() {
+      const acctId = val('ri-acct'); if (!acctId) return toast('계좌를 먼저 추가해 주세요');
+      let u8, name;
+      if (HAS_NATIVE) {
+        const r = await nativeAsync('openFileBytes'); if (!r.ok) { if (r.error !== 'cancel') toast('파일을 읽지 못했어요'); return; }
+        const bin = atob(r.b64); u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); name = r.name || '';
+      } else {
+        const f = await new Promise(res => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.csv,.xlsx,.txt,.tsv'; inp.onchange = () => res(inp.files[0]); inp.click(); });
+        if (!f) return; u8 = new Uint8Array(await f.arrayBuffer()); name = f.name;
+      }
+      let out; try { out = await I.fromFile(u8, name, new Date()); } catch (e) { out = { error: 'read' }; }
+      if (out.error === 'xls') return toast('예전 엑셀(.xls) 형식은 읽을 수 없어요. .xlsx나 CSV로 저장해 주세요');
+      if (out.error) return toast('날짜·금액 열을 찾지 못했어요. 이용내역 파일이 맞는지 확인해 주세요');
+      A.importReview(acctId, out.records, '파일 ' + (name || ''));
+    },
+    async importImages() {
+      const acctId = val('ri-acct'); if (!acctId) return toast('계좌를 먼저 추가해 주세요');
+      if (!HAS_NATIVE) return toast('캡처 인식은 휴대폰 앱에서 사용할 수 있어요');
+      sheet('캡처 인식', '<div class="empty">이미지를 고른 뒤 글자를 읽는 중이에요…</div>');
+      const r = await nativeAsync('pickImagesOcr');
+      if (!r.ok) { if (r.error === 'cancel') return A.sheetImport(acctId); closeSheet(); return toast('이미지를 읽지 못했어요'); }
+      const recs = []; (r.images || []).forEach(im => I.fromOcr(im.lines || [], new Date()).forEach(x => recs.push(x)));
+      A.importReview(acctId, recs, '캡처 ' + (r.images || []).length + '장');
+    },
+    importReview(acctId, records, source) {
+      const a = acc(acctId);
+      A._ri = { acctId, source, items: C.planRecordImport(S, records, a), from: (S.accounts.find(x => x.kind === 'bank') || {}).id || '' };
+      A._riOpen = false; A.importView(); A._riOpen = true;
+    },
+    importView() {
+      const ri = A._ri; const a = acc(ri.acctId); const items = ri.items; const n = items.filter(i => i.checked).length;
+      const hasCharge = items.some(i => i.checked && i.r.charge);
+      const tag = i => i.status === 'dup' ? `<span class="tag">${esc(i.note)}</span>` : i.status === 'similar' ? '<span class="tag warn">비슷한 거래 있음</span>' : '';
+      (A._riOpen ? resheet : sheet)(a.name + ' · 가져오기', `<div class="stack">
+        <small class="muted">${esc(ri.source)}에서 ${items.length}건을 찾았어요. 내용을 확인하고 틀린 글자는 고쳐 주세요.</small>
+        ${items.length ? items.map((i, k) => `<div class="card" style="padding:10px 12px"><div class="row"><label class="row" style="gap:8px"><input type="checkbox" ${i.checked ? 'checked' : ''} onchange="A.riSet(${k},'checked',this.checked)" style="width:20px;height:20px">${tag(i)}${i.r.guessDate ? '<span class="tag warn">날짜 확인</span>' : ''}</label>
+          <select class="in-f" style="width:auto;padding:5px 8px;font-size:14px" onchange="A.riSet(${k},'kind',this.value)"><option value="pay" ${!i.r.cancel && !i.r.charge ? 'selected' : ''}>결제</option><option value="cancel" ${i.r.cancel ? 'selected' : ''}>취소</option><option value="charge" ${i.r.charge ? 'selected' : ''}>충전</option></select></div>
+          <div class="fgrid" style="margin-top:6px;grid-template-columns:1fr 1fr"><input class="in-f" type="date" value="${i.r.date}" onchange="A.riSet(${k},'date',this.value)" aria-label="날짜"><input class="in-f num" inputmode="numeric" value="${won(i.r.amount)}" oninput="A.fmt(this)" onchange="A.riSet(${k},'amount',this.value)" aria-label="금액"></div>
+          <input class="in-f" style="margin-top:6px" value="${esc(i.r.merchant)}" placeholder="가맹점" onchange="A.riSet(${k},'merchant',this.value)" aria-label="가맹점"></div>`).join('')
+          : '<div class="empty">거래를 찾지 못했어요. 이용내역 목록이 보이는 화면인지 확인해 주세요.</div>'}
+        ${hasCharge ? `<label class="f"><span>충전할 때 돈이 빠져나간 계좌 (충전은 수입이 아니라 이체로 기록)</span><select class="in-f" id="ri-from" onchange="A._ri.from=this.value">${acctOptions(ri.from, x => x.id !== a.id && !C.isLiability(x))}</select></label>` : ''}
+        <small class="muted">충전은 기본으로 빼 두었어요. 지역화폐 잔액까지 맞추려면 충전도 체크하세요. 이미 가져온 거래와 직접 입력한 같은 거래는 체크를 꺼 두었어요.</small>
+        <div class="btns"><button class="btn" onclick="A.closeSheet()">닫기</button>${items.length ? `<button class="btn primary" onclick="A.importDo()" ${n ? '' : 'disabled'}>선택한 ${n}건 등록</button>` : ''}</div></div>`);
+    },
+    riSet(k, field, v) {
+      const i = A._ri.items[k]; if (!i) return;
+      if (field === 'checked') i.checked = v;
+      else if (field === 'kind') { i.r.cancel = v === 'cancel'; i.r.charge = v === 'charge'; }
+      else if (field === 'amount') i.r.amount = num(v);
+      else if (field === 'date') { i.r.date = v; i.r.guessDate = false; }
+      else i.r[field] = String(v).trim();
+      if (field === 'checked' || field === 'kind') A.importView();
+    },
+    importDo() {
+      const ri = A._ri; const a = acc(ri.acctId); if (!a) return;
+      if (ri.items.some(i => i.checked && i.r.charge) && !(val('ri-from') || ri.from)) return toast('충전 출금 계좌를 골라 주세요');
+      const r = C.importRecords(S, ri.items, a, val('ri-from') || ri.from); A._ri = null;
+      save(); checkBudget(); closeSheet(); render();
+      toast(`${r.added}건 등록${r.cancelled ? ', 취소 ' + r.cancelled + '건' : ''}${r.charged ? ', 충전 ' + r.charged + '건' : ''}`);
+      if (S.tx.some(t => t.review && t.acct === a.id)) setTimeout(() => { if (!document.querySelector('#layer .sheet')) A.sheetReview(); }, 600);
     },
     openAppSettings() { nativeSync('openAppSettings'); closeSheet(); },
 

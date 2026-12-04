@@ -37,6 +37,18 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
+import android.graphics.Rect;
+import android.provider.OpenableColumns;
+
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.korean.KoreanTextRecognizerOptions;
+
+import java.util.ArrayList;
+import java.util.List;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -61,7 +73,7 @@ public class MainActivity extends Activity {
     static final String ACTION_QUICK = "com.sw.ledger.QUICK_ADD";
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START_URL = "https://" + HOST + "/index.html";
-    private static final int REQ_SAVE = 11, REQ_OPEN = 12, REQ_PERM_SMS = 21, REQ_PERM_NOTI = 22, REQ_PERM_READ = 23;
+    private static final int REQ_SAVE = 11, REQ_OPEN = 12, REQ_PERM_SMS = 21, REQ_PERM_NOTI = 22, REQ_PERM_READ = 23, REQ_OPEN_BYTES = 13, REQ_IMAGES = 14;
     private static final String CH_BUDGET = "budget";
 
     private static WeakReference<MainActivity> current = new WeakReference<>(null);
@@ -73,7 +85,8 @@ public class MainActivity extends Activity {
     private String launchAction = "";
     private String saveCb, saveB64, openCb;
     private boolean pageReady = false;
-    private String readCb;
+    private String readCb, bytesCb, imagesCb;
+    private TextRecognizer recognizer;
     private long readFrom, readTo;
 
     @Override
@@ -260,9 +273,77 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String displayName(Uri uri) {
+        try (Cursor c = getContentResolver().query(uri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) { }
+        return "";
+    }
+
+    /** 캡처 이미지들의 글자를 기기 안에서 인식 (ML Kit 한국어, 인터넷 불필요). 줄 단위 글자와 위치를 돌려준다. */
+    private void recognize(String cb, List<Uri> uris) {
+        if (recognizer == null) recognizer = TextRecognition.getClient(new KoreanTextRecognizerOptions.Builder().build());
+        JSONArray images = new JSONArray();
+        recognizeNext(cb, uris, 0, images);
+    }
+
+    private void recognizeNext(String cb, List<Uri> uris, int i, JSONArray images) {
+        if (i >= uris.size()) { callback(cb, res(true, "images", images)); return; }
+        InputImage img;
+        try { img = InputImage.fromFilePath(this, uris.get(i)); }
+        catch (Exception e) { recognizeNext(cb, uris, i + 1, images); return; }
+        final InputImage image = img;
+        recognizer.process(image).addOnSuccessListener(text -> {
+            JSONArray lines = new JSONArray();
+            try {
+                for (Text.TextBlock b : text.getTextBlocks()) {
+                    for (Text.Line l : b.getLines()) {
+                        Rect r = l.getBoundingBox();
+                        if (r == null) continue;
+                        JSONObject o = new JSONObject();
+                        o.put("text", l.getText());
+                        o.put("x", r.left); o.put("y", r.top); o.put("w", r.width()); o.put("h", r.height());
+                        lines.put(o);
+                    }
+                }
+                JSONObject im = new JSONObject();
+                im.put("lines", lines);
+                im.put("width", image.getWidth());
+                images.put(im);
+            } catch (Exception ignored) { }
+            recognizeNext(cb, uris, i + 1, images);
+        }).addOnFailureListener(e -> recognizeNext(cb, uris, i + 1, images));
+    }
+
     @Override
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
+        if (req == REQ_IMAGES && imagesCb != null) {
+            String cb = imagesCb; imagesCb = null;
+            if (result != RESULT_OK || data == null) { callback(cb, res(false, "error", "cancel")); return; }
+            List<Uri> uris = new ArrayList<>();
+            if (data.getClipData() != null) for (int k = 0; k < data.getClipData().getItemCount(); k++) uris.add(data.getClipData().getItemAt(k).getUri());
+            else if (data.getData() != null) uris.add(data.getData());
+            if (uris.isEmpty()) { callback(cb, res(false, "error", "cancel")); return; }
+            recognize(cb, uris.subList(0, Math.min(uris.size(), 20)));
+            return;
+        }
+        if (req == REQ_OPEN_BYTES && bytesCb != null) {
+            String cb = bytesCb; bytesCb = null;
+            if (result != RESULT_OK || data == null || data.getData() == null) { callback(cb, res(false, "error", "cancel")); return; }
+            final Uri uri = data.getData();
+            io.execute(() -> {
+                try (InputStream in = getContentResolver().openInputStream(uri)) {
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192]; int n;
+                    while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); if (bo.size() > 20 * 1024 * 1024) throw new Exception("too large"); }
+                    JSONObject r = res(true, "b64", Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP));
+                    r.put("name", displayName(uri));
+                    callback(cb, r);
+                } catch (Exception e) { callback(cb, res(false, "error", String.valueOf(e.getMessage()))); }
+            });
+            return;
+        }
         if (req == REQ_SAVE && saveCb != null) {
             final String cb = saveCb, b64 = saveB64;
             saveCb = null; saveB64 = null;
@@ -346,6 +427,29 @@ public class MainActivity extends Activity {
                 if (checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED) { readInbox(cb, f, t); return; }
                 readCb = cb; readFrom = f; readTo = t;
                 requestPermissions(new String[]{Manifest.permission.READ_SMS}, REQ_PERM_READ);
+            });
+        }
+
+        /** 내보내기 파일(CSV·엑셀)을 바이트 그대로 읽기. */
+        @JavascriptInterface
+        public void openFileBytes(String cb) {
+            main.post(() -> {
+                bytesCb = cb;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+                try { startActivityForResult(i, REQ_OPEN_BYTES); }
+                catch (Exception e) { bytesCb = null; callback(cb, res(false, "error", "no-picker")); }
+            });
+        }
+
+        /** 캡처 이미지 선택(여러 장) 후 글자 인식. */
+        @JavascriptInterface
+        public void pickImagesOcr(String cb) {
+            main.post(() -> {
+                imagesCb = cb;
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try { startActivityForResult(i, REQ_IMAGES); }
+                catch (Exception e) { imagesCb = null; callback(cb, res(false, "error", "no-picker")); }
             });
         }
 

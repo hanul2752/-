@@ -21,6 +21,8 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
       saveFile: (id, name, mime, b64) => { window.__calls.push(['saveFile', name, mime, b64]); setTimeout(() => App.cb(id, '{"ok":true}'), 10); },
       openFile: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true, text: window.__restore })), 10),
       readSms: (id, from, to) => { window.__calls.push(['readSms', from, to]); setTimeout(() => App.cb(id, JSON.stringify(window.__readSms || { ok: true, msgs: [], scanned: 0 })), 10); },
+      openFileBytes: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true, b64: window.__fileB64, name: 'local.xlsx' })), 10),
+      pickImagesOcr: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true, images: window.__ocr })), 10),
       openAppSettings: () => window.__calls.push(['openAppSettings']),
       http: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: false, error: 'offline' })), 10)
     };
@@ -139,6 +141,38 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   await p.evaluate(() => { window.__readSms = { ok: false, error: 'blocked' }; A.smsImport(JSON.parse(window.__store).accounts.find(a => a.name === '현대카드').id); }); await p.waitForTimeout(80);
   ok(await p.isVisible('text=앱 설정 열기'), '권한 거부 시 앱 설정 안내');
   await p.evaluate(() => A.closeSheet());
+  // 13. 지역화폐 앱 내역 가져오기 (내보내기 파일 + 캡처)
+  const xlsxPath = process.argv[3];
+  if (xlsxPath) {
+    await p.evaluate(b64 => { window.__fileB64 = b64; }, fs.readFileSync(xlsxPath).toString('base64'));
+    await p.evaluate(() => A.go('assets')); await p.click('text=지역화폐·카드 앱 내역 가져오기');
+    await p.click('.sheet >> text=+ 지역화폐·선불카드 계좌 추가'); await p.fill('#a-name', '경기지역화폐'); await p.click('.sheet >> text=저장');
+    await p.evaluate(() => A.sheetImport(JSON.parse(window.__store).accounts.find(a => a.name === '경기지역화폐').id));
+    await p.click('text=내보내기 파일 선택 (CSV·엑셀)'); await p.waitForTimeout(150);
+    ok(await p.$$eval('.sheet .card', c => c.length) === 4, '엑셀 4건 인식 (결제 2, 취소 1, 충전 1)');
+    ok(await p.isVisible('text=선택한 3건 등록'), '충전은 기본 체크 해제');
+    await p.fill('.sheet .card >> nth=0 >> input[aria-label="가맹점"]', '김밥나라'); await p.press('.sheet .card >> nth=0 >> input[aria-label="가맹점"]', 'Tab');
+    await p.click('.sheet .card >> nth=3 >> input[type=checkbox]'); await p.waitForTimeout(80);
+    ok(await p.isVisible('#ri-from'), '충전 체크 시 출금 계좌 선택 표시');
+    await p.click('text=선택한 4건 등록'); await p.waitForTimeout(80);
+    st = await p.evaluate(() => JSON.parse(window.__store));
+    const gg = st.accounts.find(a => a.name === '경기지역화폐');
+    const gtx = st.tx.filter(t => t.acct === gg.id || t.toAcct === gg.id);
+    ok(gg.kind === 'prepaid' && gtx.length === 4, '지역화폐 계좌로 4건 등록');
+    ok(gtx.some(t => t.merchant === '김밥나라') && gtx.some(t => t.type === 'transfer' && t.toAcct === gg.id), '고친 가맹점명 반영, 충전은 이체');
+    ok(gtx.find(t => t.merchant === '동네약국' && !t.isCancel).cancelled === true, '취소 연결');
+    await p.evaluate(() => A.closeSheet());
+    // 캡처
+    await p.evaluate(() => { const L = (text, x, y) => ({ text, x, y, w: 100, h: 20 }); const d = new Date(); const md = (d.getMonth() + 1) + '.' + String(d.getDate()).padStart(2, '0');
+      window.__ocr = [{ lines: [L(md + ' (목)', 20, 60), L('수원 통닭', 20, 100), L('-18,000원', 260, 100), L('19:30 결제', 20, 125)] }]; });
+    await p.evaluate(() => A.sheetImport(JSON.parse(window.__store).accounts.find(a => a.name === '경기지역화폐').id));
+    await p.click('text=캡처 화면 선택 (여러 장 가능)'); await p.waitForTimeout(100);
+    ok(await p.inputValue('.sheet .card >> nth=0 >> input[aria-label="가맹점"]') === '수원 통닭', '캡처에서 가맹점·금액 인식');
+    await p.click('text=선택한 1건 등록'); await p.waitForTimeout(50);
+    st = await p.evaluate(() => JSON.parse(window.__store));
+    ok(st.tx.some(t => t.merchant === '수원 통닭' && t.amount === 18000 && t.time === '19:30'), '캡처 거래 등록');
+    await p.evaluate(() => A.closeSheet());
+  }
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();

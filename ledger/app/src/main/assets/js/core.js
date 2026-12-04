@@ -91,6 +91,7 @@
     deposit: { name: '예금', asset: true },
     saving: { name: '적금', asset: true },
     broker: { name: '증권계좌', asset: true },
+    prepaid: { name: '선불·지역화폐', asset: true },
     etc: { name: '기타자산', asset: true },
     card: { name: '신용카드', asset: false },
     loan: { name: '대출', asset: false },
@@ -585,6 +586,48 @@
     return r;
   }
 
+  // ---------- 다른 앱 내역(파일·캡처) 가져오기 ----------
+  const impKey = (acctId, r) => ['imp', acctId, r.date, r.time || '', r.amount, normMerchant(r.merchant), r.cancel ? 'C' : r.charge ? 'Q' : 'P'].join('|');
+  // records: Importer 결과. 반환: 화면용 후보 (status: new | dup | similar)
+  function planRecordImport(s, records, acct) {
+    const local = {};
+    return records.map(r => {
+      const k = impKey(acct.id, r);
+      let status = 'new', note = '';
+      if (local[k]) { status = 'dup'; note = '목록 안에서 중복'; }
+      else if (s.seen[k]) { status = 'dup'; note = '이미 가져옴'; }
+      else if (!r.charge && s.tx.some(t => t.acct === acct.id && t.type === 'out' && t.amount === r.amount && t.date === r.date && !!t.isCancel === !!r.cancel &&
+        (!r.time || !t.time || Math.abs(minutes(t.date, t.time) - minutes(r.date, r.time)) <= 3))) { status = 'similar'; note = '같은 날 같은 금액 거래 있음'; }
+      local[k] = 1;
+      return { r: { ...r }, status, note, checked: status === 'new' && !r.charge };
+    });
+  }
+  // fromAcct: 충전 시 돈이 빠져나간 계좌(선택). 충전은 수입이 아니라 이체로 기록
+  function importRecords(s, items, acct, fromAcct) {
+    const res = { added: 0, cancelled: 0, charged: 0, skipped: 0 };
+    items.filter(i => i.checked).map(i => i.r).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).forEach(r => {
+      const k = impKey(acct.id, r);
+      if (s.seen[k] || !(r.amount > 0) || !r.date) { res.skipped++; return; }
+      s.seen[k] = 1;
+      if (r.charge) {
+        if (!fromAcct) { res.skipped++; return; }
+        s.tx.push({ id: uid(), date: r.date, time: r.time || '', type: 'transfer', amount: r.amount, cat: '이체', merchant: r.merchant || '충전', acct: fromAcct, toAcct: acct.id, memo: '충전 (가져오기)', src: 'import' });
+        res.charged++; return;
+      }
+      if (r.cancel) {
+        const cands = s.tx.filter(t => t.acct === acct.id && t.type === 'out' && t.amount === r.amount && !t.cancelled && !t.isCancel && t.date <= r.date && t.date >= addDays(r.date, -60));
+        const m = cands.find(t => normMerchant(t.merchant) === normMerchant(r.merchant)) || cands[cands.length - 1];
+        const ct = { id: uid(), date: r.date, time: r.time || '', type: 'out', amount: r.amount, cat: m ? m.cat : '기타', merchant: r.merchant || (m && m.merchant) || '', acct: acct.id, memo: '결제 취소 (가져오기)', src: 'import', isCancel: true, cancelOf: m ? m.id : '' };
+        s.tx.push(ct); if (m) { m.cancelled = true; m.cancelledBy = ct.id; }
+        res.cancelled++; return;
+      }
+      const g = guessCategory(s, r.merchant);
+      s.tx.push({ id: uid(), date: r.date, time: r.time || '', type: 'out', amount: r.amount, cat: g || '기타', merchant: r.merchant || '', acct: acct.id, memo: '', src: 'import', review: !g });
+      res.added++;
+    });
+    return res;
+  }
+
   // 원 결제 취소 수동 처리/복구
   function setCancelled(s, id, on) { const t = s.tx.find(x => x.id === id); if (t) t.cancelled = !!on; }
 
@@ -633,7 +676,7 @@
     sumRange, sumMonth, byDay, byCategory, series, budgetFor, budgetStatus, budgetAlerts,
     balances, portfolio, investSummary, investByBroker, dividendsBy, realizedBy, netWorth, recordSnapshot,
     cardPeriod, nextPayDate, cardBill, occurrences, applyFixed, upcomingFixed,
-    normMerchant, learn, guessCategory, applyParsed, fingerprint, issuerMatch, planSmsImport, importPlanned, setCancelled, search, sha256
+    normMerchant, learn, guessCategory, applyParsed, fingerprint, issuerMatch, planSmsImport, importPlanned, planRecordImport, importRecords, setCancelled, search, sha256
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

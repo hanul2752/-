@@ -117,5 +117,26 @@ eq([n.settings.menus[0].id, n.settings.menus.length, n.accounts[0].id], ['stats'
   const r3 = C.applyParsed(t, P.parse('신한카드(5555)승인 홍*동 1,000원(일시불)12/03 09:00 편의점', new Date(2026,11,3,10)), 'sms');
   eq(t.accounts.find(a=>a.id===r3.tx.acct).last4, '5555', '끝 4자리 다른 신한카드는 새 카드로 생성');
 }
+// 다른 앱 내역 가져오기
+{
+  const t = C.defaults();
+  t.accounts.push({id:'gg',name:'경기지역화폐',kind:'prepaid',open:0},{id:'bk',name:'국민은행',kind:'bank',open:500000});
+  t.tx.push({id:'x1',date:'2026-12-01',time:'',type:'out',amount:6500,cat:'식비',merchant:'김밥',acct:'gg',src:'manual'});
+  const recs = [
+    {date:'2026-12-01',time:'12:30',merchant:'김밥나라 수원점',amount:6500,cancel:false,charge:false},
+    {date:'2026-12-02',time:'09:05',merchant:'동네약국',amount:12000,cancel:false,charge:false},
+    {date:'2026-12-02',time:'10:00',merchant:'동네약국',amount:12000,cancel:true,charge:false},
+    {date:'2026-12-02',time:'18:00',merchant:'충전',amount:100000,cancel:false,charge:true}];
+  const plan = C.planRecordImport(t, recs, t.accounts[1]);
+  eq(plan.map(p=>p.status+':'+p.checked), ['similar:false','new:true','new:true','new:false'], '가져오기 후보(직접 입력과 비슷→해제, 충전→기본 해제)');
+  plan[3].checked = true;
+  const r = C.importRecords(t, plan, t.accounts[1], 'bk');
+  eq([r.added, r.cancelled, r.charged], [1,1,1], '결제·취소·충전 등록');
+  eq(t.tx.find(x=>x.merchant==='동네약국' && !x.isCancel).cancelled, true, '취소 연결');
+  const bal = C.balances(t);
+  eq([bal.gg, bal.bk], [100000-6500, 400000], '충전은 이체(은행→지역화폐), 지역화폐 잔액 반영');
+  eq(C.sumMonth(t,'2026-12').inc, 0, '충전은 수입 아님');
+  eq(C.planRecordImport(t, recs, t.accounts[1]).filter(p=>p.status==='dup').length, 3, '다시 가져오면 이미 가져옴');
+}
 console.log(fail ? fail + ' failures' : 'core: all checks passed');
 process.exit(fail ? 1 : 0);
