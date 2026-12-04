@@ -1,7 +1,7 @@
 {
-  "versionCode": 147,
-  "versionName": "1.4.6",
-  "apk": "WeatherLive-1.4.6.apk",
-  "sha256": "0c24d86b79827531ae3b8b0a3166213184a541eefde3b85f88eddf1c8fb9300e",
-  "notes": "천둥번개: 3D 먹구름 덩어리들이 대각선으로 다가오고 멀어짐(큰 덩어리는 느리게), 구름이 몽글몽글 모양을 바꾸며 움직임"
+  "versionCode": 148,
+  "versionName": "1.4.7",
+  "apk": "WeatherLive-1.4.7.apk",
+  "sha256": "fddc5e4af769d057906bd378136d50f9594818ea58787e3e531b248c05017715",
+  "notes": "천둥번개: 구름이 연기처럼 소용돌이치며 모양을 바꿈, 대부분 멀어지는 움직임, 구름 양 줄임"
 }
