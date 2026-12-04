@@ -500,9 +500,45 @@ final class StormLight {
         layerRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom);
     }
 
+    /** Seconds one cloud mass takes to swirl in from the edge and recede. */
+    private static final float[] SC_PERIOD = {70f, 55f, 44f};
+    /** Which side each layer comes in from: -1 left, 1 right. */
+    private static final float[] SC_SIDE = {1f, -1f, -1f};
+
+    /**
+     * Moves the canvas for copy {@code copy} of {@code layer} at time t: the mass
+     * comes in on a slant from a lower outer corner, turning as it goes, and
+     * recedes (smaller) toward the middle top. Returns how visible it is.
+     */
+    private float swirl(Canvas canvas, int layer, int copy, float height, float t) {
+        float u = t / SC_PERIOD[layer] + copy * 0.5f + layer * 0.21f;
+        u -= (float) Math.floor(u);
+        float side = SC_SIDE[layer] * (copy == 0 ? 1f : -1f);
+        float k = 1f - (1f - u) * (1f - u);                // quick at first, easing
+        float cx = 200f + side * (260f - 230f * k);
+        float cy = layerEdge(layer, height) - 40f + height * 0.1f * (1f - k);
+        float scale = 1.25f - 0.5f * k;
+        float angle = -side * 28f * k;
+        float rcx = layerRect.centerX();
+        float rcy = layerRect.centerY();
+        canvas.translate(cx - rcx, cy - rcy);
+        canvas.rotate(angle, rcx, rcy);
+        canvas.scale(scale, scale, rcx, rcy);
+        float in = Math.min(1f, u / 0.12f);
+        float out = Math.min(1f, (1f - u) / 0.3f);
+        return in * in * (3f - 2f * in) * out * out * (3f - 2f * out);
+    }
+
     private void drawLayer(Canvas canvas, float height, float t, float f, int layer) {
-        layerRect(layer, height);
-        layerClips[layer].draw(assets, canvas, t, layerRect, 0.2f, null, solid(f) * SC_A[layer]);
+        for (int copy = 0; copy < 2; copy++) {
+            layerRect(layer, height);
+            canvas.save();
+            float a = swirl(canvas, layer, copy, height, t);
+            if (a > 0.003f) {
+                layerClips[layer].draw(assets, canvas, t + copy * 7.3f, layerRect, 0.2f, null, solid(f) * SC_A[layer] * a);
+            }
+            canvas.restore();
+        }
     }
 
     /**
@@ -514,11 +550,42 @@ final class StormLight {
         if (alpha <= 0.003f) {
             return;
         }
-        layerRect(layer, height);
-        float rx = r * (front ? 1.5f : 1.2f);
-        float ry = r * (front ? 0.9f : 0.6f);
-        float cy = front ? y : y - ry * 0.3f;
-        layerClips[layer].drawLit(canvas, layerRect, null, x, cy, rx, ry, Math.min(1f, (front ? 1.1f : 0.6f) * alpha));
+        for (int copy = 0; copy < 2; copy++) {
+            layerRect(layer, height);
+            float[] local = mapToLayer(layer, copy, height, t, x, y);
+            canvas.save();
+            float a = swirl(canvas, layer, copy, height, t);
+            if (a > 0.003f) {
+                float rx = r * (front ? 1.5f : 1.2f);
+                float ry = r * (front ? 0.9f : 0.6f);
+                float cy = front ? local[1] : local[1] - ry * 0.3f;
+                layerClips[layer].drawLit(canvas, layerRect, null, local[0], cy, rx, ry, Math.min(1f, (front ? 1.1f : 0.6f) * alpha * a));
+            }
+            canvas.restore();
+        }
+    }
+
+    /** A screen point in the coordinates of a moved layer copy. */
+    private float[] mapToLayer(int layer, int copy, float height, float t, float x, float y) {
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        float u = t / SC_PERIOD[layer] + copy * 0.5f + layer * 0.21f;
+        u -= (float) Math.floor(u);
+        float side = SC_SIDE[layer] * (copy == 0 ? 1f : -1f);
+        float k = 1f - (1f - u) * (1f - u);
+        float cx = 200f + side * (260f - 230f * k);
+        float cy = layerEdge(layer, height) - 40f + height * 0.1f * (1f - k);
+        float scale = 1.25f - 0.5f * k;
+        float angle = -side * 28f * k;
+        float rcx = layerRect.centerX();
+        float rcy = layerRect.centerY();
+        m.setTranslate(cx - rcx, cy - rcy);
+        m.preRotate(angle, rcx, rcy);
+        m.preScale(scale, scale, rcx, rcy);
+        android.graphics.Matrix inv = new android.graphics.Matrix();
+        m.invert(inv);
+        float[] pt = {x, y};
+        inv.mapPoints(pt);
+        return pt;
     }
 
     private static final Shader FLASH = new RadialGradient(0f, 0f, 1f,
