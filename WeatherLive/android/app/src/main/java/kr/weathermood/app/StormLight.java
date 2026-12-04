@@ -169,33 +169,35 @@ final class StormLight {
             Bolt bolt = bolts[ch];
             if (bolt.id != id || bolt.height != height) {
                 build(bolt, id, height);
+                deck.draw(assets, null, height, t, 0f);
+                // Leave the cloud base where one of the lit renders has its light.
+                float dx = deck.nearestLight(height, t, bolt.topX) - bolt.topX;
+                float dy = deck.baseY(height) + height * 0.012f - bolt.topY;
+                for (int i = 0; i < bolt.px.length; i++) {
+                    bolt.px[i] += dx;
+                    bolt.py[i] += dy;
+                }
+                bolt.main.offset(dx, dy);
+                bolt.forks.offset(dx, dy);
+                bolt.topX += dx;
+                bolt.topY += dy;
             }
             bolt.b = b;
             bolt.grow = Math.min(1f, age / 0.07f);
             act[active++] = bolt;
             sky = Math.max(sky, b * 0.3f * bolt.scale);
         }
-        // Cloud layers from far to near. A strike sits between two of them: the
-        // layers behind it catch its light from the front (they brighten and
-        // show their texture); the layers in front hide it, so their lumpy
-        // undersides stand out dark against the flash.
-        for (int layer = 0; layer < StormClouds.LAYERS; layer++) {
-            for (int k = 0; k < active; k++) {
-                if (act[k].depth == layer) {
-                    drawBolt(canvas, paint, act[k], act[k].b, act[k].grow, height, t);
-                }
-            }
-            pieces.drawLayer(assets, canvas, height, t, solid(f), layer);
-            for (int k = 0; k < active; k++) {
-                Bolt bolt = act[k];
-                float r = (bolt.hidden ? 190f : 220f) * bolt.scale * Math.min(1f, height / 800f);
-                pieces.drawLit(canvas, height, t, layer, bolt.topX, bolt.topY, r, bolt.b, bolt.depth > layer);
-            }
-        }
+        // Flash and channel first; the 3D cloud deck in front hides the upper part
+        // of the flash, so its lumpy underside stands out against the light. Then
+        // the deck lit by the strike is revealed around it, in the cloud's own shape.
         for (int k = 0; k < active; k++) {
-            if (act[k].depth == StormClouds.LAYERS) {
-                drawBolt(canvas, paint, act[k], act[k].b, act[k].grow, height, t);
-            }
+            drawBolt(canvas, paint, act[k], act[k].b, act[k].grow, height, t);
+        }
+        deck.draw(assets, canvas, height, t, solid(f));
+        for (int k = 0; k < active; k++) {
+            Bolt bolt = act[k];
+            float r = (bolt.hidden ? 150f : 170f) * Math.min(1f, height / 800f);
+            deck.drawLit(canvas, height, t, bolt.topX, bolt.topY - r * 0.25f, r, Math.min(1f, 1.3f * bolt.b));
         }
         sky *= 0.12f;
         if (sky > 0.002f) {
@@ -208,7 +210,7 @@ final class StormLight {
     }
 
     private final Bolt[] act = new Bolt[2];
-    final StormClouds pieces = new StormClouds();
+    final StormDeck deck = new StormDeck();
 
     void setAssets(android.content.res.AssetManager a) {
         this.assets = a;
