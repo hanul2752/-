@@ -94,34 +94,46 @@ final class StormChunks {
         return x * x * (3f - 2f * x);
     }
 
-    /** Positions every mass for time t. */
+    /** Per-slot motion: how far it has turned (radians at its centre), how far it has spread (0..1). */
+    private final float[] twist = new float[SLOTS];
+    private final float[] spread = new float[SLOTS];
+
+    /**
+     * Positions every mass for time t. Each one is born gathered at a point
+     * not far away and then recedes: either winding into a vortex as it goes
+     * (the inside turns further than the outside) or loosening and spreading
+     * out. Either way it thins as it goes, so the photo shows through again.
+     */
     private void layout(float height, float t) {
-        float horizon = height * 0.12f;
-        float nearBase = height * 0.44f;
+        float horizon = height * 0.1f;
+        float nearBase = height * 0.4f;
         for (int s = 0; s < SLOTS; s++) {
             // Size class decides speed: big masses take longer for the same trip.
             float size = 0.7f + 0.6f * hash(s, 1);
-            float period = 55f * size * size + 18f;
+            float period = 40f * size * size + 16f;
             float phase = t / period + hash(s, 2);
             int cycle = (int) Math.floor(phase);
             float u = phase - cycle;
-            // Mostly drifting away (clouds thin out into the distance), now and then one comes nearer.
-            boolean toward = hash(s * 31 + cycle, 3) < 0.2f;
-            float z = toward ? 1f - u : u;           // 1 far, 0 near
-            float zz = 0.12f + 0.88f * z;
-            float persp = 1f / (0.35f + 1.3f * zz);   // 0.6 (far) .. 2.9 (near)
-            float side = hash(s * 31 + cycle, 4) < 0.5f ? -1f : 1f;
-            float x0 = 30f + 340f * hash(s * 31 + cycle, 5);
-            // Slanting path: sideways while coming nearer (perspective spreads it out).
-            cx[s] = 200f + (x0 - 200f) * persp * 0.55f + side * (1f - zz) * 120f;
-            baseY[s] = horizon + (nearBase - horizon) * (1f - zz) * (0.85f + 0.15f * hash(s, 6));
-            w[s] = 125f * size * persp;
-            // Fade in far away, out as it passes overhead / leaves; haze when far.
-            float life = smooth(u / 0.18f) * smooth((1f - u) / 0.22f);
-            alpha[s] = life * (0.55f + 0.45f * (1f - zz));
-            depth[s] = zz;
-            kind[s] = (int) (hash(s * 31 + cycle, 7) * KINDS) % KINDS;
-            flip[s] = hash(s * 31 + cycle, 8) < 0.5f;
+            int id = s * 31 + cycle;
+            boolean swirl = hash(id, 3) < 0.5f;
+            float spin = hash(id, 9) < 0.5f ? -1f : 1f;
+            float z = 0.15f + 0.85f * u;              // 0 near (birth) .. 1 far
+            float persp = 1f / (0.45f + 1.2f * z);    // 1.7 near .. 0.6 far
+            float x0 = 60f + 280f * hash(id, 5);
+            float drift = (hash(id, 4) - 0.5f) * 160f;
+            cx[s] = x0 + drift * u;
+            baseY[s] = nearBase - (nearBase - horizon) * (float) Math.pow(u, 0.8f);
+            // Real size grows as it spreads; on screen distance shrinks it.
+            float grow = swirl ? 1f + 0.35f * u : 1f + 0.9f * u;
+            w[s] = 120f * size * persp * grow;
+            twist[s] = swirl ? spin * 2.6f * u : spin * 0.5f * u;
+            spread[s] = swirl ? 0.25f * u : u;
+            // Gathers in quickly, then thins out as it leaves.
+            float life = smooth(u / 0.12f) * (1f - smooth((u - 0.45f) / 0.55f));
+            alpha[s] = life;
+            depth[s] = z;
+            kind[s] = (int) (hash(id, 7) * KINDS) % KINDS;
+            flip[s] = hash(id, 8) < 0.5f;
         }
         // Far ones first.
         for (int i = 0; i < SLOTS; i++) {
@@ -159,7 +171,7 @@ final class StormChunks {
      * most, the underside a little.
      */
     private void drawBitmap(Canvas canvas, Bitmap b, int s, Paint p) {
-        Billow.mesh(verts, colors, MW, MH, dst, now, s * 7.3f, flip[s]);
+        Billow.mesh(verts, colors, MW, MH, dst, now, s * 7.3f, flip[s], twist[s], spread[s]);
         canvas.drawBitmapMesh(b, MW, MH, verts, 0, colors, 0, p);
     }
 
