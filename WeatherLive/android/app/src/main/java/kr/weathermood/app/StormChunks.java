@@ -129,7 +129,9 @@ final class StormChunks {
             boolean fromLeft = hash(id, 4) < 0.5f;
             float wNear = 120f * size * (1f / (0.45f + 1.2f * 0.15f));
             float start = fromLeft ? -wNear * 0.55f : 400f + wNear * 0.55f;
-            float end = 80f + 240f * hash(id, 5);
+            // Ends cluster near a couple of spots that drift slowly, so masses meet and merge.
+            float meet = 200f + 110f * (float) Math.sin(t * 0.02f + (hash(id, 5) < 0.5f ? 0f : 2.6f));
+            float end = meet + (hash(id, 12) - 0.5f) * 90f;
             float k = 1f - (1f - u) * (1f - u);       // fast at first, easing as it goes
             cx[s] = start + (end - start) * k;
             baseY[s] = nearBase - (nearBase - horizon) * (float) Math.pow(u, 0.8f);
@@ -186,7 +188,26 @@ final class StormChunks {
      * most, the underside a little.
      */
     private void drawBitmap(Canvas canvas, Bitmap b, int s, Paint p) {
-        Billow.mesh(verts, colors, MW, MH, dst, now, s * 7.3f, flip[s], twist[s], spread[s]);
+        // Nearest other mass: when they come close they reach into each other and merge.
+        float nx = 0f;
+        float ny = 0f;
+        float pull = 0f;
+        for (int o = 0; o < SLOTS; o++) {
+            if (o == s || alpha[o] <= 0.05f) {
+                continue;
+            }
+            float dx = cx[o] - cx[s];
+            float dy = baseY[o] - baseY[s];
+            float d = (float) Math.sqrt(dx * dx + dy * dy);
+            float reach = (w[s] + w[o]) * 0.55f;
+            float pp = Math.max(0f, 1f - d / reach) * Math.min(1f, alpha[o] * 1.5f);
+            if (pp > pull) {
+                pull = pp;
+                nx = cx[o];
+                ny = baseY[o] - (dst.bottom - dst.top) * 0.4f;
+            }
+        }
+        Billow.mesh(verts, colors, MW, MH, dst, now, s * 7.3f, flip[s], twist[s], spread[s], nx, ny, pull);
         canvas.drawBitmapMesh(b, MW, MH, verts, 0, colors, 0, p);
     }
 

@@ -53,6 +53,16 @@ final class Billow {
      */
     static void mesh(float[] verts, int[] colors, int mw, int mh, RectF r, float t, float seed, boolean flip,
                      float twist, float spread) {
+        mesh(verts, colors, mw, mh, r, t, seed, flip, twist, spread, 0f, 0f, 0f);
+    }
+
+    /**
+     * As above, and a neighbouring mass at (nx, ny) pulling with {@code pull}
+     * (0..1): the side facing it stretches toward it, so close masses reach
+     * into each other and merge.
+     */
+    static void mesh(float[] verts, int[] colors, int mw, int mh, RectF r, float t, float seed, boolean flip,
+                     float twist, float spread, float nx, float ny, float pull) {
         float w = r.width();
         float h = r.height();
         float amp = Math.min(w, h * 1.6f) * 0.2f;
@@ -84,8 +94,20 @@ final class Billow {
                 float ry = ox * sa + oy * ca;
                 // Spread: loosen outward, unevenly.
                 float loose = 1f + spread * (0.35f + 0.5f * noise(u * 3f + seed, v * 3f + t * 0.05f));
-                verts[k++] = r.left + w * 0.5f + rx * loose;
-                verts[k++] = r.top + h * 0.55f + ry / 1.6f * loose;
+                float fx = r.left + w * 0.5f + rx * loose;
+                float fy = r.top + h * 0.55f + ry / 1.6f * loose;
+                if (pull > 0.001f) {
+                    // Points on the side facing the neighbour reach toward it.
+                    float tx = nx - (r.left + w * 0.5f);
+                    float ty = ny - (r.top + h * 0.55f);
+                    float tl = (float) Math.sqrt(tx * tx + ty * ty) + 1e-3f;
+                    float face = (rx * tx + ry / 1.6f * ty) / (tl * (w * 0.5f));
+                    float reach = Math.max(0f, face) * pull * Math.min(tl * 0.45f, w * 0.4f);
+                    fx += tx / tl * reach;
+                    fy += ty / tl * reach;
+                }
+                verts[k++] = fx;
+                verts[k++] = fy;
                 if (colors != null) {
                     float edge = Math.max(Math.abs(u - 0.5f) * 2f, 1f - v * 1.6f);
                     float thin = noise(px * 1.7f + 11f, py * 1.7f + t * 0.08f);
