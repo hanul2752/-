@@ -181,6 +181,11 @@ final class StormChunks {
     private final float[] verts = new float[(MW + 1) * (MH + 1) * 2];
     private final int[] colors = new int[(MW + 1) * (MH + 1)];
     private float now;
+    private final SmokeWisps wisps = new SmokeWisps();
+    private final float[] wx = new float[SLOTS];
+    private final float[] wy = new float[SLOTS];
+    private final float[] ww = new float[SLOTS];
+    private final float[] wa = new float[SLOTS];
 
     /**
      * Draws the picture on a mesh whose points swell and shrink slowly, so the
@@ -222,6 +227,20 @@ final class StormChunks {
         }
         layout(height, t);
         now = t;
+        // Threads of smoke tearing off the masses, behind and among them.
+        int n = 0;
+        for (int s = 0; s < SLOTS; s++) {
+            wx[n] = cx[s];
+            wy[n] = baseY[s];
+            ww[n] = w[s];
+            wa[n] = alpha[s];
+            n++;
+        }
+        float fl = 0f;
+        for (int k = 0; k < strikes; k++) {
+            fl = Math.max(fl, lb[k]);
+        }
+        wisps.draw(canvas, t, wx, wy, ww, wa, n, f, fl);
         for (int i = 0; i < SLOTS; i++) {
             int s = order[i];
             Bitmap b = plain[kind[s]];

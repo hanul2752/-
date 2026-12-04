@@ -28,6 +28,11 @@ final class Billow {
         return ((h ^ (h >>> 16)) & 0xFFFF) / 65535f;
     }
 
+    /** The swirling flow's stream function, for things carried by it (smoke threads). */
+    static float flow(float x, float y, float t) {
+        return psi(x, y, t);
+    }
+
     /** Stream function: big slow eddies plus weaker small ones (Kolmogorov-like falloff). */
     private static float psi(float x, float y, float t) {
         return noise(x * 1.2f + t * 0.1f, y * 1.2f - t * 0.06f)
