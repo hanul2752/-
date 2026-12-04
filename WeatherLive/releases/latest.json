@@ -1,7 +1,7 @@
 {
-  "versionCode": 146,
-  "versionName": "1.4.5",
-  "apk": "WeatherLive-1.4.5.apk",
-  "sha256": "234c31cafcce64fc943c65176d2775385b134375d4e567b73f3790b2fe12005c",
-  "notes": "천둥번개: Blender로 3D 렌더링한 먹구름, 번개 칠 때 구름 모양대로 빛나고 밑면 윤곽이 드러나게"
+  "versionCode": 147,
+  "versionName": "1.4.6",
+  "apk": "WeatherLive-1.4.6.apk",
+  "sha256": "0c24d86b79827531ae3b8b0a3166213184a541eefde3b85f88eddf1c8fb9300e",
+  "notes": "천둥번개: 3D 먹구름 덩어리들이 대각선으로 다가오고 멀어짐(큰 덩어리는 느리게), 구름이 몽글몽글 모양을 바꾸며 움직임"
 }
