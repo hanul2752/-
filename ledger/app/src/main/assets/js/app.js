@@ -169,7 +169,9 @@
     parts.recent = `<div class="sec-title"><span>최근 거래</span><button class="link" onclick="A.go('list')">전체 ›</button></div><div class="card tight">${txList(sortTx(S.tx).slice(0, 6))}</div>`;
     const order = S.settings.homeCards.filter(c => c.show).map(c => c.id);
     const left = [], right = [];
-    if (HAS_NATIVE && S.settings.autoRecord.sms && permStatus().sms === false) left.push(`<button class="banner" onclick="A.enableSms()">${icon('bell', 20)}<span>결제 문자 자동 기록이 아직 동작하지 않아요. <b>눌러서 문자 권한 허용</b></span></button>`);
+    const ps = HAS_NATIVE ? permStatus() : {};
+    if (S.settings.autoRecord.sms && ps.sms === false) left.push(`<button class="banner" onclick="A.enableSms()">${icon('bell', 20)}<span>결제 문자 자동 기록이 아직 동작하지 않아요. <b>눌러서 문자 권한 허용</b></span></button>`);
+    else if (S.settings.autoRecord.noti && ps.noti === false) left.push(`<button class="banner" onclick="A.sheetNoti()">${icon('bell', 20)}<span>채팅+·카카오톡·카드사 앱 알림도 자동 기록하려면 <b>알림 접근 허용</b></span></button>`);
     left.push(`<button class="btn primary" style="width:100%;margin-bottom:12px" onclick="A.smsImportAll()">카드 문자 불러오기 (이번 달)</button>`);
     if (reviewN) left.push(`<button class="banner" onclick="A.sheetReview()">${icon('bell', 20)}<span>자동 기록 <b>${reviewN}건</b>의 분류를 확인해 주세요</span></button>`);
     let bubblesPlaced = false;
@@ -453,7 +455,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.2.1';
+  const APP_VERSION = '1.2.2';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -753,6 +755,18 @@
       A.smsImportView();
     },
     enableSms() { nativeSync('requestSms'); },
+    // 알림 접근: 문자함에 안 남는 채팅+(RCS)·카카오톡 알림톡·카드사 앱 알림용
+    sheetNoti() {
+      sheet('앱 알림 자동 기록', `<div class="stack">
+        <p style="margin:0">결제 알림이 채팅+(RCS)·카카오톡·카드사 앱으로 오면 문자 권한만으로는 읽을 수 없어요. 알림 접근을 허용하면 그 알림도 자동으로 기록해요.</p>
+        <small class="muted">결제·입출금 단어가 있는 알림만 보고, 나머지 알림은 저장하지 않아요. 같은 결제가 문자와 알림으로 같이 와도 한 번만 기록해요.</small>
+        <button class="btn primary" onclick="A.openNoti()">알림 접근 설정 열기</button>
+        <small class="muted">목록에서 '가계부'를 켜 주세요. 회색으로 눌리지 않으면(삼성 '제한된 설정'): 앱 설정 &gt; 오른쪽 위 ⋮ &gt; <b>제한된 설정 허용</b> 후 다시 켜 주세요.</small>
+        <button class="btn" onclick="A.openAppSettings()">앱 설정 열기 (제한된 설정 허용)</button>
+        <button class="link" onclick="A.notiOff()">알림 인식은 쓰지 않기</button></div>`);
+    },
+    openNoti() { closeSheet(); nativeSync('openNotiSettings'); },
+    notiOff() { S.settings.autoRecord.noti = false; save(); closeSheet(); render(); toast('설정 > 자동 기록에서 다시 켤 수 있어요'); },
     smsImportView() {
       const imp = A._imp; const card = imp.all ? null : acc(imp.cardId); const items = imp.items; const n = items.filter(i => i.checked).length;
       const badge = i => i.status === 'dup' ? '<span class="tag">이미 등록됨</span>' : i.status === 'similar' ? '<span class="tag warn">비슷한 거래 있음</span>' : '';

@@ -13,10 +13,10 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
     window.Native = {
       load: () => window.__store, save: t => { window.__store = t; return true; },
       pullPending: () => { const a = JSON.stringify(window.__pending); window.__pending = []; return a; },
-      permStatus: () => JSON.stringify({ sms: window.__permSms !== false, noti: false, post: true, bio: true }),
+      permStatus: () => JSON.stringify({ sms: window.__permSms !== false, noti: !!window.__permNoti, post: true, bio: true }),
       notify: (t, m) => window.__calls.push(['notify', t, m]), widget: j => window.__calls.push(['widget', j]),
       setDark: () => {}, launchAction: () => '', shortcut: n => { window.__calls.push(['shortcut', n]); return 'ok'; },
-      requestSms: () => window.__calls.push(['requestSms']), openNotiSettings: () => {},
+      requestSms: () => window.__calls.push(['requestSms']), openNotiSettings: () => window.__calls.push(['openNotiSettings']),
       biometric: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true })), 10),
       saveFile: (id, name, mime, b64) => { window.__calls.push(['saveFile', name, mime, b64]); setTimeout(() => App.cb(id, '{"ok":true}'), 10); },
       openFile: (id) => setTimeout(() => App.cb(id, JSON.stringify({ ok: true, text: window.__restore })), 10),
@@ -195,6 +195,16 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   const ss = st.accounts.find(a => a.issuer === '삼성' && a.kind === 'card');
   ok(ss && st.tx.some(t => t.acct === ss.id && t.amount === 9000), '삼성카드 자동 추가 + 결제 등록');
   await p.evaluate(() => A.closeSheet());
+  // 15. 알림 접근 안내 (문자 권한이 있을 때 다음 순서로)
+  await p.waitForTimeout(700); await p.evaluate(() => { A.closeSheet(); A.go('home'); });
+  ok(await p.isVisible('text=알림 접근 허용') && !(await p.isVisible('text=눌러서 문자 권한 허용')), '문자 권한 있으면 알림 접근 안내');
+  await p.click('text=알림 접근 허용'); await p.click('.sheet >> text=알림 접근 설정 열기');
+  ok(await p.evaluate(() => window.__calls.some(c => c[0] === 'openNotiSettings')) && !(await p.isVisible('.sheet')), '알림 접근 설정 열기');
+  await p.evaluate(() => { window.__permNoti = true; App.onResume(1000); });
+  ok(!(await p.isVisible('text=알림 접근 허용')), '허용하고 돌아오면 안내 사라짐');
+  await p.evaluate(() => { window.__permNoti = false; App.onResume(1000); });
+  await p.click('text=알림 접근 허용'); await p.click('.sheet >> text=알림 인식은 쓰지 않기');
+  ok(!(await p.isVisible('text=알림 접근 허용')) && await p.evaluate(() => JSON.parse(window.__store).settings.autoRecord.noti === false), '안 쓰기 선택 시 안내 숨김·설정 꺼짐');
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();
