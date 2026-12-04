@@ -1,7 +1,7 @@
 {
-  "versionCode": 150,
-  "versionName": "1.4.9",
-  "apk": "WeatherLive-1.4.9.apk",
-  "sha256": "3c85ff5b3086f7f10cff610950f70e64f804ba1f70352e1ba33cb3dac66bcc10",
-  "notes": "천둥번개: 구름이 화면 밖에서 흘러 들어와 소용돌이치거나 퍼지며 멀어지고 흩어짐"
+  "versionCode": 151,
+  "versionName": "1.5.0",
+  "apk": "WeatherLive-1.5.0.apk",
+  "sha256": "63c6f5de486b2e918e3ba2f810e9f7a1474301bb55ce9b0382c04ff9569df0a4",
+  "notes": "천둥번개: Blender로 움직임까지 렌더링한 먹구름(소용돌이치고 퍼지고 합쳐지며 멀어짐), 번개 칠 때 구름 모양대로 빛남"
 }
