@@ -7,33 +7,69 @@ final class Billow {
     private Billow() {
     }
 
+    /** Smooth value noise. */
+    private static float noise(float x, float y) {
+        int x0 = (int) Math.floor(x);
+        int y0 = (int) Math.floor(y);
+        float fx = x - x0;
+        float fy = y - y0;
+        fx = fx * fx * (3f - 2f * fx);
+        fy = fy * fy * (3f - 2f * fy);
+        float a = lattice(x0, y0);
+        float b = lattice(x0 + 1, y0);
+        float c = lattice(x0, y0 + 1);
+        float d = lattice(x0 + 1, y0 + 1);
+        return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    }
+
+    private static float lattice(int x, int y) {
+        int h = x * 374761393 + y * 668265263;
+        h = (h ^ (h >>> 13)) * 1274126177;
+        return ((h ^ (h >>> 16)) & 0xFFFF) / 65535f;
+    }
+
+    /** Stream function: big slow eddies plus weaker small ones (Kolmogorov-like falloff). */
+    private static float psi(float x, float y, float t) {
+        return noise(x * 1.2f + t * 0.05f, y * 1.2f - t * 0.03f)
+                + 0.45f * noise(x * 2.6f - t * 0.09f, y * 2.6f + t * 0.06f + 7.1f)
+                + 0.2f * noise(x * 5.5f + t * 0.15f + 3.3f, y * 5.5f - t * 0.1f);
+    }
+
     /**
-     * Fills {@code verts} for a (mw+1) x (mh+1) mesh over {@code r}. {@code flip}
-     * mirrors the picture left-right. Offsets are a few overlapping slow waves
-     * (in both directions) so neighbouring parts swell at different times.
+     * Fills {@code verts} for a (mw+1) x (mh+1) mesh over {@code r}, moving the
+     * points along a curl-noise flow (swirling, like smoke) whose pattern is
+     * carried downwind through the cloud, so it rolls and changes shape rather
+     * than wobbling in place. {@code colors} (may be null) gets per-point alpha:
+     * the outer parts thin out and fill in again over time.
      */
-    static void mesh(float[] verts, int mw, int mh, RectF r, float t, float seed, boolean flip) {
+    static void mesh(float[] verts, int[] colors, int mw, int mh, RectF r, float t, float seed, boolean flip) {
         float w = r.width();
         float h = r.height();
-        float amp = Math.min(w, h * 1.6f) * 0.045f;
+        float amp = Math.min(w, h * 1.6f) * 0.09f;
+        float e = 0.02f;
         int k = 0;
+        int c = 0;
         for (int j = 0; j <= mh; j++) {
             float v = j / (float) mh;
-            // Top and middle billow most; the underside (bottom ~20%) much less.
-            float weight = 0.35f + 0.65f * Math.max(0f, Math.min(1f, (0.85f - v) / 0.5f));
+            float weight = 0.35f + 0.65f * Math.max(0f, Math.min(1f, (0.9f - v) / 0.5f));
             for (int i = 0; i <= mw; i++) {
                 float u = i / (float) mw;
-                float a = u * 6.1f + v * 3.3f + seed;
-                float bb = u * 3.7f - v * 5.2f + seed * 1.7f;
-                float dx = (float) (Math.sin(a + t * 0.23f) + 0.6f * Math.sin(bb * 1.9f - t * 0.17f)) * amp * weight;
-                float dy = (float) (Math.cos(bb + t * 0.19f) + 0.6f * Math.sin(a * 1.6f + t * 0.29f)) * amp * 0.8f * weight;
-                // Edges puff out and in a little more than the middle.
-                float edge = Math.abs(u - 0.5f) * 2f;
-                float puff = (float) Math.sin(t * 0.21f + seed + u * 4f) * amp * 0.6f * edge;
-                float x = r.left + (flip ? 1f - u : u) * w + dx + (u - 0.5f) * puff * (flip ? -1f : 1f);
-                float y = r.top + v * h + dy - (1f - v) * puff * 0.4f;
-                verts[k++] = x;
-                verts[k++] = y;
+                // Pseudo-advection: sample the flow where this point was, upwind.
+                float px = u * 2.2f + seed - t * 0.035f;
+                float py = v * 1.4f + seed * 0.37f;
+                float dpdy = (psi(px, py + e, t) - psi(px, py - e, t)) / (2f * e);
+                float dpdx = (psi(px + e, py, t) - psi(px - e, py, t)) / (2f * e);
+                float dx = dpdy * amp * 0.25f * weight;
+                float dy = -dpdx * amp * 0.18f * weight;
+                verts[k++] = r.left + (flip ? 1f - u : u) * w + (flip ? -dx : dx);
+                verts[k++] = r.top + v * h + dy;
+                if (colors != null) {
+                    float edge = Math.max(Math.abs(u - 0.5f) * 2f, 1f - v * 1.6f);
+                    float thin = noise(px * 1.7f + 11f, py * 1.7f + t * 0.08f);
+                    float a = 1f - Math.max(0f, edge - 0.55f) / 0.45f * (0.35f + 0.65f * thin);
+                    int al = Math.max(0, Math.min(255, Math.round(a * 255f)));
+                    colors[c++] = (al << 24) | 0xFFFFFF;
+                }
             }
         }
     }

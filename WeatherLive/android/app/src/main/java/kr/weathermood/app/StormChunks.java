@@ -150,6 +150,7 @@ final class StormChunks {
     private static final int MW = 14;
     private static final int MH = 9;
     private final float[] verts = new float[(MW + 1) * (MH + 1) * 2];
+    private final int[] colors = new int[(MW + 1) * (MH + 1)];
     private float now;
 
     /**
@@ -158,8 +159,8 @@ final class StormChunks {
      * most, the underside a little.
      */
     private void drawBitmap(Canvas canvas, Bitmap b, int s, Paint p) {
-        Billow.mesh(verts, MW, MH, dst, now, s * 7.3f, flip[s]);
-        canvas.drawBitmapMesh(b, MW, MH, verts, 0, null, 0, p);
+        Billow.mesh(verts, colors, MW, MH, dst, now, s * 7.3f, flip[s]);
+        canvas.drawBitmapMesh(b, MW, MH, verts, 0, colors, 0, p);
     }
 
     /**
