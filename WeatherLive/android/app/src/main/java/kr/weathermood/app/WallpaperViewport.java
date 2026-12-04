@@ -91,12 +91,7 @@ final class WallpaperViewport {
             }
             moodRenderer.setRainBackground(bitmap, f, f2, f3);
             canvas.clipRect(0, 0, i5, i6);
-            int saveLayerAlpha = canvas.saveLayerAlpha(0.0f, 0.0f, i5, i6, 179);
-            try {
-                moodRenderer.drawOverlay(canvas, i5, i6, z);
-            } finally {
-                canvas.restoreToCount(saveLayerAlpha);
-            }
+            moodRenderer.drawWallpaper(canvas, i5, i6, z);
         } finally {
             canvas.restoreToCount(save);
         }

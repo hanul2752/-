@@ -446,6 +446,25 @@ final class MoodRenderer {
         draw(canvas, i, i2, true);
     }
 
+    /**
+     * How the live wallpaper draws the effects over the photo: most effects
+     * see-through (70%); the storm and overcast skies at full strength, since
+     * their clouds and darkness are meant to cover the photo.
+     */
+    void drawWallpaper(Canvas canvas, int w, int h, boolean z) {
+        String e = effectNow();
+        if ("thunder".equals(e) || "cloud".equals(e)) {
+            render(canvas, w, h, z);
+            return;
+        }
+        int save = canvas.saveLayerAlpha(0.0f, 0.0f, w, h, 179);
+        try {
+            render(canvas, w, h, z);
+        } finally {
+            canvas.restoreToCount(save);
+        }
+    }
+
     void drawOverlay(Canvas canvas, int i, int i2, boolean z) {
         render(canvas, i, i2, z);
     }

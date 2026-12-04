@@ -1,7 +1,7 @@
 {
-  "versionCode": 151,
-  "versionName": "1.5.0",
-  "apk": "WeatherLive-1.5.0.apk",
-  "sha256": "63c6f5de486b2e918e3ba2f810e9f7a1474301bb55ce9b0382c04ff9569df0a4",
-  "notes": "천둥번개: Blender로 움직임까지 렌더링한 먹구름(소용돌이치고 퍼지고 합쳐지며 멀어짐), 번개 칠 때 구름 모양대로 빛남"
+  "versionCode": 152,
+  "versionName": "1.5.1",
+  "apk": "WeatherLive-1.5.1.apk",
+  "sha256": "c73007bdb6b51b4230a22e354221dd7ef4adcec3f1def920bd3ca895cf750188",
+  "notes": "천둥번개·흐림 구름이 배경화면에서 옅게 비치던 문제 수정(원래 진하기로)"
 }

@@ -196,7 +196,7 @@ public class RenderPreviewTest {
             for (int i = 0; i <= last; i++) {
                 clock.addAndGet(33);
                 c.drawBitmap(bg, 0, 0, null);
-                r.draw(c, w, h, true);
+                r.drawWallpaper(c, w, h, true); // exactly as the live wallpaper draws
                 if (i % 30 == 0) {
                     Thread.sleep(400); // let frame chunks load
                 }
