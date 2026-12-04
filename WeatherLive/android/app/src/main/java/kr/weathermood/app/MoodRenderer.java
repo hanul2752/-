@@ -376,8 +376,6 @@ final class MoodRenderer {
 
     void close() {
         this.billowCloud.close();
-        this.stormLight.deck.close();
-        this.stormLight.chunks.close();
         this.rainGlass.close();
         if (this.petalAtlas != null) {
             this.petalAtlas.recycle();
@@ -447,16 +445,11 @@ final class MoodRenderer {
     }
 
     /**
-     * How the live wallpaper draws the effects over the photo: most effects
-     * see-through (70%); the storm and overcast skies at full strength, since
-     * their clouds and darkness are meant to cover the photo.
+     * How the live wallpaper draws the effects over the photo: see-through
+     * (70%), so the photo stays visible. Previews and tests use this too, so
+     * they look the same as the phone.
      */
     void drawWallpaper(Canvas canvas, int w, int h, boolean z) {
-        String e = effectNow();
-        if ("thunder".equals(e) || "cloud".equals(e)) {
-            render(canvas, w, h, z);
-            return;
-        }
         int save = canvas.saveLayerAlpha(0.0f, 0.0f, w, h, 179);
         try {
             render(canvas, w, h, z);
@@ -642,7 +635,7 @@ final class MoodRenderer {
                 LightningTiming.sample(this.t, this.strike);
                 // No falling streaks: the storm reads as dark sky, lightning and drops on the glass.
                 this.stormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, true);
-                this.stormLight.setAssets(this.context.getAssets());
+                this.stormLight.clip(this.context.getAssets(), canvas, this.paint, this.sceneHeight, this.t, f, true);
                 this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
                 if (Float.isInfinite(this.retireCutoff)) {
                     // Drops on the glass are nearest of all: drawn last.

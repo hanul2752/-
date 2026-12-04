@@ -28,7 +28,7 @@ final class StormLight {
     void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
-                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xF0030A26, 0xC0061232, 0x00081436, 0x00081436}, new float[]{0f, 0.3f, 0.44f, 1f}, Shader.TileMode.CLAMP)
+                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xC0041038, 0xA8081A44, 0x98081436}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
                     : new LinearGradient(0f, 0f, 0f, height, new int[]{0x302A3442, 0x20303842, 0x1830363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             tintHeight = height;
             tintStorm = storm;
@@ -39,7 +39,7 @@ final class StormLight {
         paint.setShader(tint);
         canvas.drawRect(0f, 0f, 400f, height, paint);
         // Cloud shadows: a few very large soft patches crossing the screen.
-        for (int i = 0; i < (storm ? 0 : 5); i++) {
+        for (int i = 0; i < 5; i++) {
             float r = 170f + 120f * hash(i, 1);
             float speed = (storm ? 9f : 5f) + 5f * hash(i, 2);
             float span = 400f + 2f * r;
@@ -169,41 +169,36 @@ final class StormLight {
             Bolt bolt = bolts[ch];
             if (bolt.id != id || bolt.height != height) {
                 build(bolt, id, height);
-                // Leave the underside of the animated cloud deck.
-                float dx = 0f;
-                float dy = height * ANIM_BAND * ANIM_BASE + height * 0.01f - bolt.topY;
-                for (int i = 0; i < bolt.px.length; i++) {
-                    bolt.px[i] += dx;
-                    bolt.py[i] += dy;
-                }
-                bolt.main.offset(dx, dy);
-                bolt.forks.offset(dx, dy);
-                bolt.topX += dx;
-                bolt.topY += dy;
             }
             bolt.b = b;
             bolt.grow = Math.min(1f, age / 0.07f);
             act[active++] = bolt;
             sky = Math.max(sky, b * 0.3f * bolt.scale);
         }
-        // Flash and channel first; the 3D cloud deck in front hides the upper part
-        // of the flash, so its lumpy underside stands out against the light. Then
-        // the deck lit by the strike is revealed around it, in the cloud's own shape.
-        for (int k = 0; k < active; k++) {
-            drawBolt(canvas, paint, act[k], act[k].b, act[k].grow, height, t);
+        // Cloud layers from far to near. A strike sits between two of them: the
+        // layers behind it catch its light from the front (they brighten and
+        // show their texture); the layers in front hide it, so their lumpy
+        // undersides stand out dark against the flash.
+        for (int layer = 0; layer < LAYERS; layer++) {
+            for (int k = 0; k < active; k++) {
+                if (act[k].depth == layer) {
+                    drawBolt(canvas, paint, act[k], act[k].b, act[k].grow, height, t);
+                }
+            }
+            drawLayer(canvas, height, t, f, layer);
+            for (int k = 0; k < active; k++) {
+                Bolt bolt = act[k];
+                float r = (bolt.hidden ? 200f : 230f) * bolt.scale * Math.min(1f, height / 800f);
+                drawLayerLit(canvas, height, t, layer, bolt.topX, bolt.topY, r, bolt.b, bolt.depth > layer);
+            }
         }
-        // The backdrop deck stays thin so the sky shows between the masses.
-        // The storm clouds: a 3D-rendered sequence where the clouds swirl, spread,
-        // merge and drift away. It hides the upper part of each flash, and around
-        // a strike the clouds light up in their own shape.
-        float bandH = height * ANIM_BAND;
-        dest.set(0f, 0f, 400f, bandH);
-        skyCrop(bandH, 640, 320);
-        animClip.draw(assets, canvas, t, dest, 0.16f, crop, solid(f));
-        float r = 170f * Math.min(1f, height / 800f);
         for (int k = 0; k < active; k++) {
             Bolt bolt = act[k];
-            animClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - r * 0.3f, r * 1.4f, r * 0.85f, Math.min(1f, 1.2f * bolt.b));
+            if (bolt.depth == LAYERS) {
+                drawBolt(canvas, paint, bolt, bolt.b, bolt.grow, height, t);
+            }
+            float r = 230f * bolt.scale;
+            stormClip.drawLit(canvas, dest, crop, bolt.topX, bolt.topY - r * 0.5f, r * 1.5f, r * 0.9f, 0.45f * bolt.b);
         }
         sky *= 0.12f;
         if (sky > 0.002f) {
@@ -216,21 +211,6 @@ final class StormLight {
     }
 
     private final Bolt[] act = new Bolt[2];
-    final StormDeck deck = new StormDeck();
-    /** Rendered storm-cloud sequence: 76 frames that loop seamlessly. */
-    private final ClipPlayer animClip = new ClipPlayer("stormanim/%03d.webp", 76, 1, 3f, 0, 640, 320,
-            (sheet, tile, out) -> out.set(0, 0, 640, 320));
-    /** Top part of the screen the storm clouds cover, and where their underside sits in it. */
-    private static final float ANIM_BAND = 0.4f;
-    private static final float ANIM_BASE = 0.84f;
-    final StormChunks chunks = new StormChunks();
-    private final float[] sx = new float[2];
-    private final float[] sy = new float[2];
-    private final float[] sb = new float[2];
-
-    void setAssets(android.content.res.AssetManager a) {
-        this.assets = a;
-    }
 
     /** A quick rise, two or three return strokes, then a fade. */
     /**
@@ -591,18 +571,20 @@ final class StormLight {
         Random r = new Random(id * 92821L + 17L);
         // How deep among the cloud layers this strike is.
         float d = r.nextFloat();
-        int layers = StormClouds.LAYERS;
-        bolt.depth = d < 0.1f ? 0 : 1 + Math.min(layers - 1, (int) ((d - 0.1f) / 0.9f * layers));
-        bolt.scale = 0.62f + 0.48f * bolt.depth / layers;
-        bolt.near = bolt.depth >= layers / 2;
+        bolt.depth = d < 0.1f ? 0 : 1 + Math.min(LAYERS - 1, (int) ((d - 0.1f) / 0.9f * LAYERS));
+        bolt.scale = 0.62f + 0.48f * bolt.depth / LAYERS;
+        bolt.near = bolt.depth >= LAYERS / 2;
         // Some bolts are thicker than others.
         bolt.thick = 0.75f + 0.85f * r.nextFloat() * r.nextFloat();
         // Behind every layer only the glow in the clouds shows; otherwise the bolt is seen.
         bolt.hidden = bolt.depth == 0;
         int n = bolt.px.length - 1;
         bolt.topX = 40f + 320f * r.nextFloat();
-        // Inside the cloud band (top 40%), deeper strikes a little higher.
-        bolt.topY = height * (0.2f + 0.16f * bolt.depth / layers + 0.04f * r.nextFloat());
+        // Just above the underside of the nearest layer in front, so that
+        // layer hides the upper part of the flash.
+        float edge = bolt.depth < LAYERS ? layerEdge(bolt.depth, height) : layerEdge(LAYERS - 1, height) + height * 0.02f;
+        bolt.topY = edge - height * (0.035f - 0.03f * r.nextFloat());
+        // Long strokes that run down a good part of the screen.
         float len = height * (0.34f + 0.24f * r.nextFloat()) * (0.8f + 0.2f * bolt.scale);
         len = Math.min(len, height * 0.97f - bolt.topY);
         bolt.px[0] = bolt.topX;
