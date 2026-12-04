@@ -194,11 +194,17 @@ final class StormLight {
             drawBolt(canvas, paint, act[k], act[k].b, act[k].grow, height, t);
         }
         deck.draw(assets, canvas, height, t, solid(f));
+        float r = 170f * Math.min(1f, height / 800f);
         for (int k = 0; k < active; k++) {
             Bolt bolt = act[k];
-            float r = (bolt.hidden ? 150f : 170f) * Math.min(1f, height / 800f);
             deck.drawLit(canvas, height, t, bolt.topX, bolt.topY - r * 0.25f, r, Math.min(1f, 1.3f * bolt.b));
+            sx[k] = bolt.topX;
+            sy[k] = bolt.topY - r * 0.1f;
+            sb[k] = Math.min(1f, 1.3f * bolt.b);
         }
+        // Separate masses drifting through depth, in front of the deck; near a strike
+        // they light up in their own shape (or hide it, when in front of the flash).
+        chunks.draw(assets, canvas, height, t, solid(f), sx, sy, sb, active, r);
         sky *= 0.12f;
         if (sky > 0.002f) {
             paint.setShader(null);
@@ -211,6 +217,10 @@ final class StormLight {
 
     private final Bolt[] act = new Bolt[2];
     final StormDeck deck = new StormDeck();
+    final StormChunks chunks = new StormChunks();
+    private final float[] sx = new float[2];
+    private final float[] sy = new float[2];
+    private final float[] sb = new float[2];
 
     void setAssets(android.content.res.AssetManager a) {
         this.assets = a;

@@ -102,7 +102,7 @@ final class StormDeck {
         scale = Math.max(400f / (w * VIEW), height * 0.36f / (h * BASE));
         top = height * 0.36f - h * scale * BASE;
         float span = w * scale;
-        offset = ((t * 2.2f) % span + span) % span;
+        offset = ((t * 0.7f) % span + span) % span; // far backdrop: barely moves
     }
 
     private void tile(Canvas canvas, Bitmap b, Paint p) {

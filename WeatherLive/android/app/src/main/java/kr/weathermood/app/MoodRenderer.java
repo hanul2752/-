@@ -377,6 +377,7 @@ final class MoodRenderer {
     void close() {
         this.billowCloud.close();
         this.stormLight.deck.close();
+        this.stormLight.chunks.close();
         this.rainGlass.close();
         if (this.petalAtlas != null) {
             this.petalAtlas.recycle();
