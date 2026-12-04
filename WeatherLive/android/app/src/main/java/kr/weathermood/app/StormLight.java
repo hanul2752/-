@@ -28,7 +28,7 @@ final class StormLight {
     void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
-                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xC0041038, 0xA8081A44, 0x98081436}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP)
+                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xC8041038, 0xB0081A44, 0x48081436, 0x28081436}, new float[]{0f, 0.4f, 0.55f, 1f}, Shader.TileMode.CLAMP)
                     : new LinearGradient(0f, 0f, 0f, height, new int[]{0x302A3442, 0x20303842, 0x1830363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             tintHeight = height;
             tintStorm = storm;
@@ -84,7 +84,7 @@ final class StormLight {
         this.assets = assets;
         if (storm) {
             // The storm deck ends near the middle of the screen; its base is where lightning leaves it.
-            float h = height * 0.5f;
+            float h = height * 0.4f;
             dest.set(0f, 0f, 400f, h);
             skyCrop(h, 1080, 1515);
             stormClip.draw(assets, canvas, t, dest, 0.14f, crop, solid(f));
@@ -413,23 +413,34 @@ final class StormLight {
 
     static final int LAYERS = 5;
     /** Underside height (fraction of screen), size, drift speed, gap between copies, x shift, mirrored. */
-    private static final float[] L_EDGE = {0.3f, 0.36f, 0.42f, 0.48f, 0.54f};
+    // Undersides stay in the top 40% of the screen.
+    private static final float[] L_EDGE = {0.2f, 0.245f, 0.29f, 0.335f, 0.38f};
     private static final float[] L_SCALE = {0.42f, 0.5f, 0.58f, 0.68f, 0.78f};
     private static final float[] L_SPEED = {0.9f, 1.4f, 2.0f, 2.8f, 3.6f};
     private static final float[] L_GAP = {90f, 140f, 120f, 210f, 280f};
     private static final float[] L_SHIFT = {170f, 40f, 300f, 120f, 230f};
-    private static final float[] L_ALPHA = {0.75f, 0.8f, 0.85f, 0.9f, 0.95f};
+    private static final float[] L_ALPHA = {0.82f, 0.88f, 0.93f, 0.97f, 1f};
     private static final boolean[] L_FLIP = {true, false, true, false, true};
     private final Paint farPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint frontLitPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
 
     {
         // Far clouds: a little lighter and bluer (more air in between).
+        // Stronger contrast (dark parts darker, lit parts brighter) and a sharper
+        // edge: alpha' = 1.5a - 0.2 narrows the soft rim of each cloud.
+        float c = 1.7f;
+        float pivot = 60f;
+        basePaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[]{
+                c, 0f, 0f, 0f, pivot * (1f - c),
+                0f, c, 0f, 0f, pivot * (1f - c),
+                0f, 0f, c, 0f, pivot * (1f - c) + 6f,
+                0f, 0f, 0f, 1.5f, -51f}));
+        // Far clouds: a little lighter and bluer (more air in between), same contrast.
         farPaint.setColorFilter(new android.graphics.ColorMatrixColorFilter(new float[]{
-                0.9f, 0f, 0f, 0f, 14f,
-                0f, 0.9f, 0f, 0f, 20f,
-                0f, 0f, 0.95f, 0f, 36f,
-                0f, 0f, 0f, 1f, 0f}));
+                c * 0.9f, 0f, 0f, 0f, pivot * (1f - c) + 18f,
+                0f, c * 0.9f, 0f, 0f, pivot * (1f - c) + 24f,
+                0f, 0f, c * 0.95f, 0f, pivot * (1f - c) + 40f,
+                0f, 0f, 0f, 1.5f, -51f}));
         // Lit from the front: the cloud's texture turns bright and silvery.
         float[] m = new float[20];
         float[] gain = {5.2f, 5f, 4.6f};
