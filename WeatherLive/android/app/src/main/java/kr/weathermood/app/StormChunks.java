@@ -141,7 +141,7 @@ final class StormChunks {
         }
         float h = w[s] * b.getHeight() / b.getWidth();
         // The picture's underside sits about 80% down.
-        float top = baseY[s] - h * 0.8f;
+        float top = baseY[s] - h * 0.92f;
         dst.set(cx[s] - w[s] / 2f, top, cx[s] + w[s] / 2f, top + h);
         return dst.right > -20f && dst.left < 420f;
     }
