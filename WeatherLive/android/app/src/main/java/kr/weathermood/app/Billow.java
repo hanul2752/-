@@ -30,9 +30,9 @@ final class Billow {
 
     /** Stream function: big slow eddies plus weaker small ones (Kolmogorov-like falloff). */
     private static float psi(float x, float y, float t) {
-        return noise(x * 1.2f + t * 0.05f, y * 1.2f - t * 0.03f)
-                + 0.45f * noise(x * 2.6f - t * 0.09f, y * 2.6f + t * 0.06f + 7.1f)
-                + 0.2f * noise(x * 5.5f + t * 0.15f + 3.3f, y * 5.5f - t * 0.1f);
+        return noise(x * 1.2f + t * 0.1f, y * 1.2f - t * 0.06f)
+                + 0.45f * noise(x * 2.6f - t * 0.18f, y * 2.6f + t * 0.12f + 7.1f)
+                + 0.2f * noise(x * 5.5f + t * 0.3f + 3.3f, y * 5.5f - t * 0.2f);
     }
 
     /**
@@ -55,7 +55,7 @@ final class Billow {
                      float twist, float spread) {
         float w = r.width();
         float h = r.height();
-        float amp = Math.min(w, h * 1.6f) * 0.09f;
+        float amp = Math.min(w, h * 1.6f) * 0.2f;
         float e = 0.02f;
         int k = 0;
         int c = 0;
@@ -65,7 +65,7 @@ final class Billow {
             for (int i = 0; i <= mw; i++) {
                 float u = i / (float) mw;
                 // Pseudo-advection: sample the flow where this point was, upwind.
-                float px = u * 2.2f + seed - t * 0.035f;
+                float px = u * 2.2f + seed - t * 0.07f;
                 float py = v * 1.4f + seed * 0.37f;
                 float dpdy = (psi(px, py + e, t) - psi(px, py - e, t)) / (2f * e);
                 float dpdx = (psi(px + e, py, t) - psi(px - e, py, t)) / (2f * e);

@@ -194,7 +194,7 @@ final class StormLight {
             drawBolt(canvas, paint, act[k], act[k].b, act[k].grow, height, t);
         }
         // The backdrop deck stays thin so the sky shows between the masses.
-        deck.draw(assets, canvas, height, t, solid(f) * 0.3f);
+        deck.draw(assets, canvas, height, t, solid(f) * 0.15f);
         float r = 170f * Math.min(1f, height / 800f);
         for (int k = 0; k < active; k++) {
             Bolt bolt = act[k];

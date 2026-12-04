@@ -43,6 +43,11 @@ final class StormChunks {
     private final float[] alpha = new float[SLOTS];
     private final float[] depth = new float[SLOTS];
     private final int[] kind = new int[SLOTS];
+    /** The shape it turns into while it moves, and how far along (0..1). */
+    private final int[] kind2 = new int[SLOTS];
+    private final float[] morph = new float[SLOTS];
+    /** Height relative to the picture: flatter or taller masses. */
+    private final float[] stretch = new float[SLOTS];
     private final boolean[] flip = new boolean[SLOTS];
     private final int[] order = new int[SLOTS];
 
@@ -139,6 +144,10 @@ final class StormChunks {
             alpha[s] = life;
             depth[s] = z;
             kind[s] = (int) (hash(id, 7) * KINDS) % KINDS;
+            kind2[s] = (kind[s] + 1 + (int) (hash(id, 10) * (KINDS - 1))) % KINDS;
+            // Turns into the other shape and partly back, unevenly.
+            morph[s] = smooth(u * 1.6f) * (0.6f + 0.4f * (float) Math.sin(t * 0.35f + s * 2.1f));
+            stretch[s] = 0.72f + 0.6f * hash(id, 11);
             flip[s] = hash(id, 8) < 0.5f;
         }
         // Far ones first.
@@ -158,7 +167,7 @@ final class StormChunks {
         if (b == null || alpha[s] <= 0.003f) {
             return false;
         }
-        float h = w[s] * b.getHeight() / b.getWidth();
+        float h = w[s] * b.getHeight() / b.getWidth() * stretch[s];
         // The picture's underside sits about 80% down.
         float top = baseY[s] - h * 0.92f;
         dst.set(cx[s] - w[s] / 2f, top, cx[s] + w[s] / 2f, top + h);
@@ -198,8 +207,15 @@ final class StormChunks {
             if (!place(s, b)) {
                 continue;
             }
-            paint.setAlpha(Math.max(0, Math.min(255, Math.round(alpha[s] * f * 255f))));
+            // Two shapes dissolving into each other while both churn: the mass keeps changing.
+            float m = morph[s];
+            Bitmap b2 = plain[kind2[s]];
+            paint.setAlpha(Math.max(0, Math.min(255, Math.round(alpha[s] * f * (b2 != null ? 1f - 0.85f * m : 1f) * 255f))));
             drawBitmap(canvas, b, s, paint);
+            if (b2 != null && m > 0.02f) {
+                paint.setAlpha(Math.max(0, Math.min(255, Math.round(alpha[s] * f * m * 255f))));
+                drawBitmap(canvas, b2, s, paint);
+            }
             Bitmap l = lit[kind[s]];
             for (int k = 0; k < strikes && l != null; k++) {
                 if (lb[k] <= 0.003f || dst.right < lx[k] - r * 1.6f || dst.left > lx[k] + r * 1.6f) {
