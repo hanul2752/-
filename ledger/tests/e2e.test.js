@@ -13,7 +13,7 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
     window.Native = {
       load: () => window.__store, save: t => { window.__store = t; return true; },
       pullPending: () => { const a = JSON.stringify(window.__pending); window.__pending = []; return a; },
-      permStatus: () => JSON.stringify({ sms: window.__permSms !== false, noti: !!window.__permNoti, post: true, bio: true }),
+      permStatus: () => JSON.stringify({ sms: window.__permSms !== false, noti: !!window.__permNoti, read: !!window.__permRead, post: true, bio: true }),
       notify: (t, m) => window.__calls.push(['notify', t, m]), widget: j => window.__calls.push(['widget', j]),
       setDark: () => {}, launchAction: () => '', shortcut: n => { window.__calls.push(['shortcut', n]); return 'ok'; },
       requestSms: () => window.__calls.push(['requestSms']), openNotiSettings: () => window.__calls.push(['openNotiSettings']),
@@ -236,6 +236,21 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   ok(nh && st.tx.filter(t => t.acct === nh.id).length === 2 && st.tx.some(t => t.merchant === '이마트24 하복대점' && t.amount === 4500), 'NH카드 결제 2건 등록');
   ok(st.unparsed.some(u => u.text.startsWith('XX페이')), '모르는 형식은 인식 실패 목록에 저장');
   await p.waitForTimeout(700); await p.evaluate(() => A.closeSheet());
+  // 18. 앱을 열 때 문자함 자동 확인 (권한 있을 때만, 이미 등록된 건 제외)
+  const callsBefore = await p.evaluate(() => window.__calls.filter(c => c[0] === 'readSms').length);
+  await p.evaluate(() => { const d = new Date(); const md = (d.getMonth() + 1) + '/' + String(d.getDate()).padStart(2, '0'); const ts = d.getTime();
+    window.__readSms.msgs.push({ text: `[Web발신]\nNH카드1*3*승인\n안*우\n18,000원 일시불\n${md} 00:03\n공주칼국수`, ts: ts, mms: true }); App.onResume(1000); });
+  await p.waitForTimeout(500);
+  ok(await p.evaluate(n => window.__calls.filter(c => c[0] === 'readSms').length === n, callsBefore), '문자 읽기 권한 없으면 자동 확인 안 함');
+  await p.evaluate(() => { window.__permRead = true; App.onResume(1000); }); await p.waitForTimeout(500);
+  st = await p.evaluate(() => JSON.parse(window.__store));
+  ok(st.tx.filter(t => t.merchant === '공주칼국수' && t.amount === 18000).length === 1 && st.tx.filter(t => t.merchant === '이마트24 하복대점').length === 1, '앱 열 때 새 문자만 자동 기록 (이미 등록된 건 그대로)');
+  ok(st.autoLog.scan && st.autoLog.scan.added === 1 && st.autoScan > 0, '자동 확인 기록 저장');
+  await p.evaluate(() => App.onResume(1000)); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => JSON.parse(window.__store).tx.filter(t => t.merchant === '공주칼국수').length === 1), '연속으로 열어도 중복 등록 없음');
+  await p.evaluate(() => { A.closeSheet(); A.sheetCheck(); });
+  ok(await p.isVisible('.sheet >> text=/1건 자동 기록/'), '점검 화면에 문자함 확인 결과 표시');
+  await p.evaluate(() => A.closeSheet());
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();

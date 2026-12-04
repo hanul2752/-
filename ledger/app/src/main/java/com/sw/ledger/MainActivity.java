@@ -465,6 +465,7 @@ public class MainActivity extends Activity {
             JSONObject o = new JSONObject();
             try {
                 o.put("sms", checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED);
+                o.put("read", checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED);
                 o.put("noti", notiListenerEnabled());
                 o.put("post", Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED);
                 o.put("bio", biometricAvailable());

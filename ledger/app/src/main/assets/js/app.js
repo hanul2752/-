@@ -456,7 +456,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.2.4';
+  const APP_VERSION = '1.2.5';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -752,10 +752,7 @@
         if (r.error === 'blocked') return sheet('문자 읽기 권한 필요', `<div class="stack"><p style="margin:0">문자 읽기 권한이 꺼져 있어요. 앱 설정 &gt; 권한 &gt; SMS에서 허용해 주세요.</p><button class="btn primary" onclick="A.openAppSettings()">앱 설정 열기</button></div>`);
         closeSheet(); return toast(r.error === 'denied' ? '문자 읽기 권한을 허용해야 불러올 수 있어요' : '문자를 읽지 못했어요');
       }
-      // 결제처럼 보이는데 형식을 모르는 문자는 '인식하지 못한 메시지'에 남겨 규칙 추가에 쓰기
-      let unk = 0; S.unparsed = S.unparsed || [];
-      (r.msgs || []).forEach(m => { if (P.parse(m.text, new Date(m.ts || Date.now()))) return; unk++; if (!S.unparsed.some(u => u.text === m.text)) S.unparsed.push({ text: m.text, ts: m.ts, src: 'sms' }); });
-      S.unparsed = S.unparsed.slice(-30); if (unk) save();
+      const unk = keepUnparsed(r.msgs || []); if (unk) save();
       A._imp = { all: true, items: C.planSmsImportAll(S, r.msgs || [], P.parse, C.monthOf(today()) + '-01', today()), scanned: r.scanned || 0, fin: (r.msgs || []).length, unk };
       A.smsImportView();
     },
@@ -794,6 +791,7 @@
           ${row(notiOk, '앱 알림 인식 (채팅+·카카오톡·카드사 앱)', !ar.noti ? '설정이 꺼져 있어요' : ps.noti === false ? '알림 접근이 허용되지 않았어요' : '켜짐 · 접근 허용됨', !notiOk ? `<button class="btn small primary" onclick="A.fixNoti()">켜기</button>` : '')}
           ${last('sms', '결제 문자')}
           ${last('noti', '결제 알림')}
+          ${row(!!lg.scan, '앱 열 때 문자함 확인 (긴 문자·놓친 문자)', lg.scan ? when(lg.scan.ts) + ' · ' + lg.scan.added + '건 자동 기록' + (lg.scan.cancelled ? ', 취소 ' + lg.scan.cancelled + '건' : '') : !ar.sms ? '결제 문자 인식이 꺼져 있어요' : ps.read === false ? '문자 읽기 권한이 없어요' : '아직 확인 전')}
           ${row(failN === 0, '인식 실패 ' + failN + '건', '이번 달 자동 기록 ' + autoN + '건', failN ? `<button class="btn small" onclick="A.sheetAuto()">보기</button>` : '')}
         </div>
         ${tips.map(t => `<small class="muted">· ${t}</small>`).join('')}
@@ -1209,7 +1207,38 @@
   }
 
   // 앱 시작·복귀 시 처리
+  // 결제처럼 보이는데 형식을 모르는 문자는 '인식하지 못한 메시지'에 남겨 규칙 추가에 쓰기
+  function keepUnparsed(msgs) {
+    let unk = 0; S.unparsed = S.unparsed || [];
+    msgs.forEach(m => { if (P.parse(m.text, new Date(m.ts || Date.now()))) return; unk++; if (!S.unparsed.some(u => u.text === m.text)) S.unparsed.push({ text: m.text, ts: m.ts, src: 'sms' }); });
+    S.unparsed = S.unparsed.slice(-30); return unk;
+  }
+  // 앱을 열 때 지난 확인 이후 문자함(SMS + 긴 문자 MMS)의 카드 결제를 자동 등록.
+  // 수신 즉시 기록되지 않는 긴 문자(LMS)·놓친 문자를 채움. 권한 요청은 하지 않음(이미 허용된 경우만).
+  let scanBusy = false, scanAt = 0;
+  async function catchUpSms() {
+    if (!HAS_NATIVE || scanBusy || !S.settings.autoRecord.sms || Date.now() - scanAt < 60000) return;
+    if (!permStatus().read) return;
+    scanBusy = true; scanAt = Date.now();
+    try {
+      const now = Date.now(); const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+      const from = Math.max(S.autoScan ? S.autoScan - 10 * 60000 : monthStart, now - 35 * 86400000);
+      const r = await nativeAsync('readSms', String(from), String(now));
+      if (!r || !r.ok) return;
+      const msgs = r.msgs || []; keepUnparsed(msgs);
+      const items = C.planSmsImportAll(S, msgs, P.parse, '', '');
+      items.forEach(i => { i.checked = i.status === 'new'; });  // 직접 입력과 비슷한 건·이미 등록된 건은 넣지 않음
+      const res = C.importPlannedAll(S, items, 'sms');
+      S.autoScan = now; S.autoLog = S.autoLog || {}; S.autoLog.scan = { ts: now, added: res.added, cancelled: res.cancelled, skipped: items.filter(i => !i.checked).length };
+      save();
+      if (res.added || res.cancelled) {
+        checkBudget(); if (!$('layer').innerHTML) render();
+        toast(`문자함에서 ${res.added}건 자동 기록${res.cancelled ? ', 취소 ' + res.cancelled + '건' : ''}${res.newCards ? ', 카드 ' + res.newCards + '장 추가' : ''}`);
+      }
+    } catch (e) { /* 다음 실행 때 다시 시도 */ } finally { scanBusy = false; }
+  }
   function housekeeping() {
+    setTimeout(catchUpSms, 300);
     const added = C.applyFixed(S, today());
     const ym = C.monthOf(today()); C.recordSnapshot(S, ym);
     // 지난달 기록이 없으면(앱을 안 연 달) 지난달 말 시점으로 추정 기록하지 않고 비워 둔다
