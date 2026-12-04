@@ -487,7 +487,7 @@ final class StormLight {
             new ClipPlayer("sc7/%03d.webp", 70, 1, 4f, 0, 1920, 1080, (sh, tile, out) -> out.set(0, 0, 1920, 1080)),
             new ClipPlayer("sc8/%03d.webp", 64, 1, 4f, 0, 1920, 1080, (sh, tile, out) -> out.set(0, 0, 1920, 1080)),
             new ClipPlayer("sc10/%03d.webp", 104, 1, 3f, 0, 2560, 1440, (sh, tile, out) -> out.set(0, 0, 2560, 1440))};
-    private static final float[] SC_W = {1.15f, 1.35f, 1.6f};
+    private static final float[] SC_W = {1.0f, 1.12f, 1.3f};
     private static final float[] SC_A = {0.72f, 0.88f, 1f};
     private static final float[] SC_X = {-30f, 40f, 0f};
     private final android.graphics.RectF layerRect = new android.graphics.RectF();
@@ -510,28 +510,40 @@ final class StormLight {
      * comes in on a slant from a lower outer corner, turning as it goes, and
      * recedes (smaller) toward the middle top. Returns how visible it is.
      */
+    private final android.graphics.Matrix swirlM = new android.graphics.Matrix();
+
     private float swirl(Canvas canvas, int layer, int copy, float height, float t) {
+        float a = swirlMatrix(layer, copy, height, t);
+        canvas.concat(swirlM);
+        return a;
+    }
+
+    /** Fills {@link #swirlM} for this copy and returns how visible it is. */
+    private float swirlMatrix(int layer, int copy, float height, float t) {
         float u = t / SC_PERIOD[layer] + copy * 0.5f + layer * 0.21f;
         u -= (float) Math.floor(u);
         float side = SC_SIDE[layer] * (copy == 0 ? 1f : -1f);
         float k = 1f - (1f - u) * (1f - u);                // quick at first, easing
-        float cx = 200f + side * (260f - 230f * k);
-        float cy = layerEdge(layer, height) - 40f + height * 0.1f * (1f - k);
         // Recedes (smaller) while it gathers and swells now and then.
-        float swell = 1f + 0.16f * (float) Math.sin(t * 0.21f + layer * 1.9f + copy * 3.1f);
-        float scale = (1.25f - 0.5f * k) * swell;
+        float swell = 1f + 0.14f * (float) Math.sin(t * 0.21f + layer * 1.9f + copy * 3.1f);
+        float scale = (1.12f - 0.36f * k) * swell;
         // Near the end it loosens and spreads sideways as it thins out.
-        float spread = 1f + 0.45f * Math.max(0f, (u - 0.6f) / 0.4f);
-        float angle = -side * 28f * k;
+        float spread = 1f + 0.4f * Math.max(0f, (u - 0.6f) / 0.4f);
+        float sy = scale * (1f + (spread - 1f) * 0.3f);
+        float cx = 200f + side * (230f - 210f * k);
+        // Keep the mass in the top part of the screen: its soft lower edge sits
+        // near the layer edge, and it climbs a little as it recedes.
+        float cy = layerEdge(layer, height) - layerRect.height() * sy * 0.36f + height * 0.05f * (1f - k);
+        float angle = -side * 14f * k;
         float rcx = layerRect.centerX();
         float rcy = layerRect.centerY();
-        canvas.translate(cx - rcx, cy - rcy);
-        canvas.rotate(angle, rcx, rcy);
-        canvas.scale(scale * spread, scale * (1f + (spread - 1f) * 0.3f), rcx, rcy);
+        swirlM.setTranslate(cx - rcx, cy - rcy);
+        swirlM.preRotate(angle, rcx, rcy);
+        swirlM.preScale(scale * spread, sy, rcx, rcy);
         float in = Math.min(1f, u / 0.12f);
         float out = Math.min(1f, (1f - u) / 0.3f);
         // Denser while swollen, thinner while it shrinks or spreads.
-        float dense = 0.82f + 0.18f * (swell - 0.84f) / 0.32f;
+        float dense = 0.84f + 0.16f * (swell - 0.86f) / 0.28f;
         return in * in * (3f - 2f * in) * out * out * (3f - 2f * out) * dense / spread;
     }
 
@@ -573,26 +585,9 @@ final class StormLight {
 
     /** A screen point in the coordinates of a moved layer copy. */
     private float[] mapToLayer(int layer, int copy, float height, float t, float x, float y) {
-        android.graphics.Matrix m = new android.graphics.Matrix();
-        float u = t / SC_PERIOD[layer] + copy * 0.5f + layer * 0.21f;
-        u -= (float) Math.floor(u);
-        float side = SC_SIDE[layer] * (copy == 0 ? 1f : -1f);
-        float k = 1f - (1f - u) * (1f - u);
-        float cx = 200f + side * (260f - 230f * k);
-        float cy = layerEdge(layer, height) - 40f + height * 0.1f * (1f - k);
-        // Recedes (smaller) while it gathers and swells now and then.
-        float swell = 1f + 0.16f * (float) Math.sin(t * 0.21f + layer * 1.9f + copy * 3.1f);
-        float scale = (1.25f - 0.5f * k) * swell;
-        // Near the end it loosens and spreads sideways as it thins out.
-        float spread = 1f + 0.45f * Math.max(0f, (u - 0.6f) / 0.4f);
-        float angle = -side * 28f * k;
-        float rcx = layerRect.centerX();
-        float rcy = layerRect.centerY();
-        m.setTranslate(cx - rcx, cy - rcy);
-        m.preRotate(angle, rcx, rcy);
-        m.preScale(scale * spread, scale * (1f + (spread - 1f) * 0.3f), rcx, rcy);
+        swirlMatrix(layer, copy, height, t);
         android.graphics.Matrix inv = new android.graphics.Matrix();
-        m.invert(inv);
+        swirlM.invert(inv);
         float[] pt = {x, y};
         inv.mapPoints(pt);
         return pt;
