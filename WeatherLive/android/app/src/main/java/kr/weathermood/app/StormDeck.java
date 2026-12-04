@@ -27,7 +27,7 @@ final class StormDeck {
     /** Where each lit render's light sits, as a fraction of the panorama width. */
     private static final float[] LIT_AT = {0.187f, 0.337f, 0.617f, 0.853f, 0.02f};
     /** Underside of the deck, as a fraction of the panorama height. */
-    static final float BASE = 0.9f;
+    static final float BASE = 0.86f;
     /** Part of the panorama width shown across the screen. */
     private static final float VIEW = 0.5f;
 
