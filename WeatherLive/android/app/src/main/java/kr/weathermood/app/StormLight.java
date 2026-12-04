@@ -517,16 +517,22 @@ final class StormLight {
         float k = 1f - (1f - u) * (1f - u);                // quick at first, easing
         float cx = 200f + side * (260f - 230f * k);
         float cy = layerEdge(layer, height) - 40f + height * 0.1f * (1f - k);
-        float scale = 1.25f - 0.5f * k;
+        // Recedes (smaller) while it gathers and swells now and then.
+        float swell = 1f + 0.16f * (float) Math.sin(t * 0.21f + layer * 1.9f + copy * 3.1f);
+        float scale = (1.25f - 0.5f * k) * swell;
+        // Near the end it loosens and spreads sideways as it thins out.
+        float spread = 1f + 0.45f * Math.max(0f, (u - 0.6f) / 0.4f);
         float angle = -side * 28f * k;
         float rcx = layerRect.centerX();
         float rcy = layerRect.centerY();
         canvas.translate(cx - rcx, cy - rcy);
         canvas.rotate(angle, rcx, rcy);
-        canvas.scale(scale, scale, rcx, rcy);
+        canvas.scale(scale * spread, scale * (1f + (spread - 1f) * 0.3f), rcx, rcy);
         float in = Math.min(1f, u / 0.12f);
         float out = Math.min(1f, (1f - u) / 0.3f);
-        return in * in * (3f - 2f * in) * out * out * (3f - 2f * out);
+        // Denser while swollen, thinner while it shrinks or spreads.
+        float dense = 0.82f + 0.18f * (swell - 0.84f) / 0.32f;
+        return in * in * (3f - 2f * in) * out * out * (3f - 2f * out) * dense / spread;
     }
 
     private void drawLayer(Canvas canvas, float height, float t, float f, int layer) {
@@ -574,13 +580,17 @@ final class StormLight {
         float k = 1f - (1f - u) * (1f - u);
         float cx = 200f + side * (260f - 230f * k);
         float cy = layerEdge(layer, height) - 40f + height * 0.1f * (1f - k);
-        float scale = 1.25f - 0.5f * k;
+        // Recedes (smaller) while it gathers and swells now and then.
+        float swell = 1f + 0.16f * (float) Math.sin(t * 0.21f + layer * 1.9f + copy * 3.1f);
+        float scale = (1.25f - 0.5f * k) * swell;
+        // Near the end it loosens and spreads sideways as it thins out.
+        float spread = 1f + 0.45f * Math.max(0f, (u - 0.6f) / 0.4f);
         float angle = -side * 28f * k;
         float rcx = layerRect.centerX();
         float rcy = layerRect.centerY();
         m.setTranslate(cx - rcx, cy - rcy);
         m.preRotate(angle, rcx, rcy);
-        m.preScale(scale, scale, rcx, rcy);
+        m.preScale(scale * spread, scale * (1f + (spread - 1f) * 0.3f), rcx, rcy);
         android.graphics.Matrix inv = new android.graphics.Matrix();
         m.invert(inv);
         float[] pt = {x, y};
