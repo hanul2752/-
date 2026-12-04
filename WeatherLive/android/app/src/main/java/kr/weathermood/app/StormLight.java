@@ -577,7 +577,7 @@ final class StormLight {
                 float rx = r * (front ? 1.5f : 1.2f);
                 float ry = r * (front ? 0.9f : 0.6f);
                 float cy = front ? local[1] : local[1] - ry * 0.3f;
-                if (System.getenv("NOLIT") == null) layerClips[layer].drawLit(canvas, layerRect, null, local[0], cy, rx, ry, Math.min(1f, (front ? 1.1f : 0.6f) * alpha * a));
+                layerClips[layer].drawLit(canvas, layerRect, null, local[0], cy, rx, ry, Math.min(1f, (front ? 1.1f : 0.6f) * alpha * a));
             }
             canvas.restore();
         }

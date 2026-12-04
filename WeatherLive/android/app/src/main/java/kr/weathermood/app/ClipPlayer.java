@@ -57,6 +57,8 @@ final class ClipPlayer {
     private int shownTile;
     private final Paint litPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint litMask = new Paint();
+    /** Keeps the light only where the frame itself has cloud (its own alpha). */
+    private final Paint litKeep = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint screen = new Paint();
     private final android.graphics.Matrix litMatrix = new android.graphics.Matrix();
     private static final Shader LIT_MASK = new android.graphics.RadialGradient(0f, 0f, 1f,
@@ -120,6 +122,7 @@ final class ClipPlayer {
         lm[18] = 1f;
         litPaint.setColorFilter(new ColorMatrixColorFilter(lm));
         litMask.setShader(LIT_MASK);
+        litKeep.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         litMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         screen.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN));
         // Occluder: alpha from darkness (dark cloud -> opaque, sky gaps -> clear).
@@ -190,6 +193,7 @@ final class ClipPlayer {
         }
         int save = canvas.saveLayer(l, t, r, b, screen);
         drawTile(canvas, s.bitmap, shownTile, dest, crop, 1f, litPaint, Math.min(1f, alpha));
+        drawTile(canvas, s.bitmap, shownTile, dest, crop, 1f, litKeep, 1f);
         // Same soft bottom as the clip, so the lit clouds never end in a straight line.
         canvas.drawRect(dest.left - 2f, dest.top - 2f, dest.right + 2f, dest.bottom + 2f, fade);
         litMatrix.setScale(rx, ry);
