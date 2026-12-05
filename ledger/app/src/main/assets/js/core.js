@@ -619,6 +619,8 @@
   // ---------- 다른 앱 내역(파일·캡처) 가져오기 ----------
   const impKey = (acctId, r) => ['imp', acctId, r.date, r.time || '', r.amount, normMerchant(r.merchant), r.cancel ? 'C' : r.charge ? 'Q' : 'P'].join('|');
   // records: Importer 결과. 반환: 화면용 후보 (status: new | dup | similar)
+  // 은행·현금 계좌의 + 금액은 입금(수입), 선불·지역화폐는 충전(이체), 카드는 기존대로 충전 취급
+  const plusIsIncome = acct => !!acct && !['prepaid', 'card'].includes(acct.kind);
   function planRecordImport(s, records, acct) {
     const local = {};
     return records.map(r => {
@@ -629,7 +631,7 @@
       else if (!r.charge && s.tx.some(t => t.acct === acct.id && t.type === 'out' && t.amount === r.amount && t.date === r.date && !!t.isCancel === !!r.cancel &&
         (!r.time || !t.time || Math.abs(minutes(t.date, t.time) - minutes(r.date, r.time)) <= 3))) { status = 'similar'; note = '같은 날 같은 금액 거래 있음'; }
       local[k] = 1;
-      return { r: { ...r }, status, note, checked: status === 'new' && !r.charge };
+      return { r: { ...r }, status, note, checked: status === 'new' && (!r.charge || plusIsIncome(acct)) };
     });
   }
   // fromAcct: 충전 시 돈이 빠져나간 계좌(선택). 충전은 수입이 아니라 이체로 기록
@@ -639,6 +641,11 @@
       const k = impKey(acct.id, r);
       if (s.seen[k] || !(r.amount > 0) || !r.date) { res.skipped++; return; }
       s.seen[k] = 1;
+      if (r.charge && plusIsIncome(acct)) {
+        const gi = guessCategory(s, r.merchant);
+        s.tx.push({ id: uid(), date: r.date, time: r.time || '', type: 'in', amount: r.amount, cat: gi || '기타수입', merchant: r.merchant || '', acct: acct.id, memo: r.memo || '', src: 'import', review: !gi });
+        res.income = (res.income || 0) + 1; return;
+      }
       if (r.charge) {
         if (!fromAcct) { res.skipped++; return; }
         s.tx.push({ id: uid(), date: r.date, time: r.time || '', type: 'transfer', amount: r.amount, cat: '이체', merchant: r.merchant || '충전', acct: fromAcct, toAcct: acct.id, memo: '충전 (가져오기)', src: 'import' });
@@ -652,7 +659,7 @@
         res.cancelled++; return;
       }
       const g = guessCategory(s, r.merchant);
-      s.tx.push({ id: uid(), date: r.date, time: r.time || '', type: 'out', amount: r.amount, cat: g || '기타', merchant: r.merchant || '', acct: acct.id, memo: '', src: 'import', review: !g });
+      s.tx.push({ id: uid(), date: r.date, time: r.time || '', type: 'out', amount: r.amount, cat: g || '기타', merchant: r.merchant || '', acct: acct.id, memo: r.memo || '', src: 'import', review: !g });
       res.added++;
     });
     return res;
@@ -706,7 +713,7 @@
     sumRange, sumMonth, byDay, byCategory, series, budgetFor, budgetStatus, budgetAlerts,
     balances, portfolio, investSummary, investByBroker, dividendsBy, realizedBy, netWorth, recordSnapshot,
     cardPeriod, nextPayDate, cardBill, occurrences, applyFixed, upcomingFixed,
-    normMerchant, learn, guessCategory, applyParsed, fingerprint, issuerMatch, planSmsImport, importPlanned, planSmsImportAll, importPlannedAll, planRecordImport, importRecords, setCancelled, search, sha256
+    normMerchant, learn, guessCategory, applyParsed, fingerprint, issuerMatch, planSmsImport, importPlanned, planSmsImportAll, importPlannedAll, planRecordImport, importRecords, plusIsIncome, setCancelled, search, sha256
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core; else root.Core = Core;
 })(typeof window !== 'undefined' ? window : globalThis);

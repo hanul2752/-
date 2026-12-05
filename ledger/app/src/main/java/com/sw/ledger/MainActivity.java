@@ -142,6 +142,13 @@ public class MainActivity extends Activity {
             public void onPageFinished(WebView view, String url) { pageReady = true; main.postDelayed(MainActivity.this::checkClip, 1200); }
         });
         createChannel();
+        // 앱 화면 파일은 설치 파일 안에서 바로 읽음: 업데이트 후 예전 화면이 캐시로 남지 않게 캐시를 쓰지 않고, 버전이 바뀌면 비움
+        s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        try {
+            long vc = Build.VERSION.SDK_INT >= 28 ? getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode() : getPackageManager().getPackageInfo(getPackageName(), 0).versionCode;
+            SharedPreferences vp = getSharedPreferences("ver", Context.MODE_PRIVATE);
+            if (vp.getLong("vc", -1) != vc) { web.clearCache(true); vp.edit().putLong("vc", vc).apply(); }
+        } catch (Exception ignored) { }
         web.loadUrl(START_URL);
     }
 

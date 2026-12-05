@@ -309,6 +309,22 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   // 기존 거래 수정 화면에는 버튼 없음
   await p.evaluate(() => A.go('list')); await p.click('.tx >> nth=0'); ok(!(await p.isVisible('.sheet >> text=캡처로 입력 (결제 문자·이용내역 화면)')), '수정 화면에는 캡처 버튼 없음');
   await p.evaluate(() => A.closeSheet());
+  // 22. 은행 앱 이용내역 캡처 (+ 입력에서 은행 선택): 잔액 줄 제외, 입금은 수입
+  await p.evaluate(() => { const B = (text, x, y, w = 150, h = 40) => ({ text, x, y, w, h }); const d = new Date(); const md = (d.getMonth() + 1) + '.' + String(d.getDate()).padStart(2, '0');
+    window.__ocr = [{ lines: [B(md, 60, 65), B('문성웅', 60, 180, 140, 50), B('-10,000원', 780, 180, 240, 50), B('14:59', 60, 265), B('680,970원', 825, 268, 195),
+      B('유종인', 60, 550, 140, 50), B('-50,000원', 780, 550, 240, 50), B('10:18 #자동이체', 60, 642, 300), B('670,970원', 825, 642, 195),
+      B('이자', 60, 932, 140, 50), B('+120원', 800, 932, 220, 50), B('10:11', 60, 1023), B('670,850원', 825, 1023, 195)] }]; A.go('home'); });
+  await p.click('.nav .plus'); { const v = await p.evaluate(() => JSON.parse(window.__store).accounts.find(a => a.name === '국민은행').id); await p.selectOption('#t-acct', v); }
+  await p.click('.sheet >> text=캡처로 입력 (결제 문자·이용내역 화면)'); await p.waitForTimeout(150);
+  ok(await p.$$eval('.sheet .card', c => c.length) === 3 && await p.isVisible('text=선택한 3건 등록'), '은행 캡처: 잔액 줄 빼고 3건 (입금 포함 체크)');
+  ok(await p.isVisible('.sheet >> text=#자동이체') && await p.$$eval('.sheet .card select', ss => ss.map(x => x.options[x.selectedIndex].text).join(',')) === '출금,출금,입금', '은행 캡처: 태그 표시, 출금/입금 구분');
+  await p.click('text=선택한 3건 등록'); await p.waitForTimeout(80);
+  st = await p.evaluate(() => JSON.parse(window.__store));
+  const kb = st.accounts.find(a => a.name === '국민은행');
+  ok(st.tx.some(t => t.acct === kb.id && t.merchant === '문성웅' && t.type === 'out' && t.amount === 10000 && t.time === '14:59') &&
+     st.tx.some(t => t.acct === kb.id && t.merchant === '유종인' && t.memo === '자동이체') && st.tx.some(t => t.acct === kb.id && t.type === 'in' && t.amount === 120), '은행 캡처: 출금 2·입금 1 등록, 시간·메모');
+  ok(!st.tx.some(t => t.amount === 680970 || t.amount === 670970), '잔액은 거래로 등록 안 됨');
+  await p.waitForTimeout(700); await p.evaluate(() => A.closeSheet());
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();

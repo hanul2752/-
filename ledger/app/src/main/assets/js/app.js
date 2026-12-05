@@ -458,7 +458,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.2.8';
+  const APP_VERSION = '1.2.9';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -906,17 +906,17 @@
     },
     importView() {
       const ri = A._ri; const a = acc(ri.acctId); const items = ri.items; const n = items.filter(i => i.checked).length;
-      const hasCharge = items.some(i => i.checked && i.r.charge);
+      const inc = C.plusIsIncome(a); const hasCharge = !inc && items.some(i => i.checked && i.r.charge);
       const tag = i => i.status === 'dup' ? `<span class="tag">${esc(i.note)}</span>` : i.status === 'similar' ? '<span class="tag warn">비슷한 거래 있음</span>' : '';
       (A._riOpen ? resheet : sheet)(a.name + ' · 가져오기', `<div class="stack">
         <small class="muted">${esc(ri.source)}에서 ${items.length}건을 찾았어요. 내용을 확인하고 틀린 글자는 고쳐 주세요.</small>
         ${items.length ? items.map((i, k) => `<div class="card" style="padding:10px 12px"><div class="row"><label class="row" style="gap:8px"><input type="checkbox" ${i.checked ? 'checked' : ''} onchange="A.riSet(${k},'checked',this.checked)" style="width:20px;height:20px">${tag(i)}${i.r.guessDate ? '<span class="tag warn">날짜 확인</span>' : ''}</label>
-          <select class="in-f" style="width:auto;padding:5px 8px;font-size:14px" onchange="A.riSet(${k},'kind',this.value)"><option value="pay" ${!i.r.cancel && !i.r.charge ? 'selected' : ''}>결제</option><option value="cancel" ${i.r.cancel ? 'selected' : ''}>취소</option><option value="charge" ${i.r.charge ? 'selected' : ''}>충전</option></select></div>
+          <select class="in-f" style="width:auto;padding:5px 8px;font-size:14px" onchange="A.riSet(${k},'kind',this.value)"><option value="pay" ${!i.r.cancel && !i.r.charge ? 'selected' : ''}>${inc ? '출금' : '결제'}</option><option value="cancel" ${i.r.cancel ? 'selected' : ''}>취소</option><option value="charge" ${i.r.charge ? 'selected' : ''}>${inc ? '입금' : '충전'}</option></select></div>
           <div class="fgrid" style="margin-top:6px;grid-template-columns:1fr 1fr"><input class="in-f" type="date" value="${i.r.date}" onchange="A.riSet(${k},'date',this.value)" aria-label="날짜"><input class="in-f num" inputmode="numeric" value="${won(i.r.amount)}" oninput="A.fmt(this)" onchange="A.riSet(${k},'amount',this.value)" aria-label="금액"></div>
-          <input class="in-f" style="margin-top:6px" value="${esc(i.r.merchant)}" placeholder="가맹점" onchange="A.riSet(${k},'merchant',this.value)" aria-label="가맹점"></div>`).join('')
+          <input class="in-f" style="margin-top:6px" value="${esc(i.r.merchant)}" placeholder="${inc ? '받는 분·내용' : '가맹점'}" onchange="A.riSet(${k},'merchant',this.value)" aria-label="가맹점">${i.r.memo ? `<small class="muted">#${esc(i.r.memo)}</small>` : ''}</div>`).join('')
           : '<div class="empty">거래를 찾지 못했어요. 이용내역 목록이 보이는 화면인지 확인해 주세요.</div>'}
         ${hasCharge ? `<label class="f"><span>충전할 때 돈이 빠져나간 계좌 (충전은 수입이 아니라 이체로 기록)</span><select class="in-f" id="ri-from" onchange="A._ri.from=this.value">${acctOptions(ri.from, x => x.id !== a.id && !C.isLiability(x))}</select></label>` : ''}
-        <small class="muted">충전은 기본으로 빼 두었어요. 지역화폐 잔액까지 맞추려면 충전도 체크하세요. 이미 가져온 거래와 직접 입력한 같은 거래는 체크를 꺼 두었어요.</small>
+        <small class="muted">${inc ? '−는 출금(지출), +는 입금(수입)으로 기록해요. 부호 없는 회색 금액(거래 후 잔액)은 빼고 읽었어요. 내 다른 계좌로 보낸 돈이면 등록 후 이체로 바꿔 주세요.' : '충전은 기본으로 빼 두었어요. 지역화폐 잔액까지 맞추려면 충전도 체크하세요.'} 이미 가져온 거래와 직접 입력한 같은 거래는 체크를 꺼 두었어요.</small>
         <div class="btns"><button class="btn" onclick="A.closeSheet()">닫기</button>${items.length ? `<button class="btn primary" onclick="A.importDo()" ${n ? '' : 'disabled'}>선택한 ${n}건 등록</button>` : ''}</div></div>`);
     },
     riSet(k, field, v) {
@@ -930,10 +930,10 @@
     },
     importDo() {
       const ri = A._ri; const a = acc(ri.acctId); if (!a) return;
-      if (ri.items.some(i => i.checked && i.r.charge) && !(val('ri-from') || ri.from)) return toast('충전 출금 계좌를 골라 주세요');
+      if (!C.plusIsIncome(a) && ri.items.some(i => i.checked && i.r.charge) && !(val('ri-from') || ri.from)) return toast('충전 출금 계좌를 골라 주세요');
       const r = C.importRecords(S, ri.items, a, val('ri-from') || ri.from); A._ri = null;
       save(); checkBudget(); closeSheet(); render();
-      toast(`${r.added}건 등록${r.cancelled ? ', 취소 ' + r.cancelled + '건' : ''}${r.charged ? ', 충전 ' + r.charged + '건' : ''}`);
+      toast(`${r.added}건 등록${r.income ? ', 입금 ' + r.income + '건' : ''}${r.cancelled ? ', 취소 ' + r.cancelled + '건' : ''}${r.charged ? ', 충전 ' + r.charged + '건' : ''}`);
       if (S.tx.some(t => t.review && t.acct === a.id)) setTimeout(() => { if (!document.querySelector('#layer .sheet')) A.sheetReview(); }, 600);
     },
     openAppSettings() { nativeSync('openAppSettings'); closeSheet(); },

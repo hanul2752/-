@@ -149,5 +149,13 @@ eq([n.settings.menus[0].id, n.settings.menus.length, n.accounts[0].id], ['stats'
   eq(C.sumMonth(t,'2026-12').inc, 0, '충전은 수입 아님');
   eq(C.planRecordImport(t, recs, t.accounts[1]).filter(p=>p.status==='dup').length, 3, '다시 가져오면 이미 가져옴');
 }
+// 은행 계좌로 가져오기: +는 입금(수입), 메모 유지
+{ const t3 = C.defaults(); t3.accounts.push({ id: 'kb', name: '국민은행', kind: 'bank', open: 0 });
+  const items = C.planRecordImport(t3, [{ date: '2026-12-01', time: '10:18', merchant: '유종인', amount: 50000, memo: '자동이체' }, { date: '2026-12-02', time: '', merchant: '월급', amount: 2000000, charge: true }], t3.accounts.find(a => a.id === 'kb'));
+  eq(items.map(i => i.checked), [true, true], '은행: 입금도 기본 체크');
+  const r = C.importRecords(t3, items, t3.accounts.find(a => a.id === 'kb'), '');
+  eq([r.added, r.income], [1, 1], '은행: 출금 1 + 입금 1');
+  eq(t3.tx.map(x => x.type + ':' + x.memo), ['out:자동이체', 'in:'], '은행: 출금 메모 유지, 입금은 수입');
+}
 console.log(fail ? fail + ' failures' : 'core: all checks passed');
 process.exit(fail ? 1 : 0);

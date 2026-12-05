@@ -195,18 +195,25 @@
   function fromOcr(lines, now) {
     const rows = groupRows(lines); const out = []; let curDate = null; let pending = null; // 금액 없이 먼저 나온 가맹점 줄
     const isNoise = t => /^(전체|사용|충전|내역|조회|기간|필터|합계|총|잔액|이번\s*달|1개월|3개월|이용내역|사용내역|결제내역|선택)$/.test(t) || /잔액|보유|합계|총\s*사용|총\s*결제/.test(t);
+    const signed = m => m && /^[+\-−]/.test(m[1].trim());
+    // 거래 금액에 +/− 부호가 붙는 화면(은행 앱 등)에서는 부호 없는 금액이 거래 후 잔액이므로 금액으로 쓰지 않음
+    const hasSigned = rows.some(r => signed(r.text.match(AMT_RE)));
+    const TAG_RE = /#\S+/g;
     for (const r of rows) {
-      const t = r.text.replace(/\s+/g, ' ').trim();
+      let t = r.text.replace(/\s+/g, ' ').trim();
       if (DATE_ONLY_RE.test(t)) { const d = parseDateStr(t, now); if (d) { curDate = d.date; pending = null; continue; } }
-      const am = t.match(AMT_RE);
+      let am = t.match(AMT_RE);
+      if (am && hasSigned && !signed(am)) { t = t.replace(am[0], '').trim(); am = null; if (!t) continue; }
+      const tags = (t.match(TAG_RE) || []).map(x => x.slice(1));
       const dt = parseDateStr(t.replace(AMT_RE, ''), now);
       if (!am) {
         // 시간·상태만 있는 줄(예: '14:22 결제', '09:10 결제취소')은 바로 위 거래에 붙임
-        const rest = t.replace(/\d{1,2}:\d{2}(:\d{2})?/, '').replace(/결제|승인|사용|완료|취소|환불|충전|일시불|체크|신용|[·|()\s]/g, '');
+        const rest = t.replace(TAG_RE, '').replace(/\d{1,2}:\d{2}(:\d{2})?/, '').replace(/결제|승인|사용|완료|취소|환불|충전|일시불|체크|신용|[·|()\s]/g, '');
         const tmm = t.match(/(\d{1,2}):(\d{2})/);
         if (!dt && !rest && out.length && !pending) {
           const last = out[out.length - 1];
           if (tmm && !last.time) last.time = pad(+tmm[1]) + ':' + tmm[2];
+          if (tags.length) last.memo = [last.memo, ...tags].filter(Boolean).join(' ');
           if (isCancel(t)) { last.cancel = true; last.charge = false; }
           continue;
         }
@@ -221,7 +228,7 @@
       if (/잔액|보유|합계|총/.test(t.slice(0, am.index))) continue;
       const amt = parseAmountStr(am[1].replace(/\./g, ',').replace(/\s/g, '') + '원');
       if (!isFinite(amt) || amt === 0) continue;
-      let merchant = t.replace(am[0], '').replace(/(\d{4}\s*[.\-\/]\s*)?\d{1,2}\s*[.\-\/]\s*\d{1,2}(\s*\(?[월화수목금토일]\)?)?/, '').replace(/\d{1,2}:\d{2}(:\d{2})?/, '').replace(/결제|승인|사용|완료/g, '').replace(/\s+/g, ' ').trim();
+      let merchant = t.replace(am[0], '').replace(TAG_RE, '').replace(/(\d{4}\s*[.\-\/]\s*)?\d{1,2}\s*[.\-\/]\s*\d{1,2}(\s*\(?[월화수목금토일]\)?)?/, '').replace(/\d{1,2}:\d{2}(:\d{2})?/, '').replace(/결제|승인|사용|완료/g, '').replace(/\s+/g, ' ').trim();
       let d = dt;
       if ((!merchant || merchant.length < 2) && pending) { merchant = pending.merchant; d = d || pending.dt; }
       pending = null;
