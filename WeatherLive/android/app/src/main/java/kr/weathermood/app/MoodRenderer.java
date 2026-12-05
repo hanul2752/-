@@ -206,6 +206,42 @@ final class MoodRenderer {
         }
     }
 
+    /**
+     * Heavy rain in a storm: many long, fast streaks slanting with the wind,
+     * far ones thin and faint, near ones thicker; gusts sweep denser sheets
+     * across the screen, and a lightning flash lights them all up.
+     */
+    private void downpour(Canvas canvas, float f, int n, float flash) {
+        this.paint.setStyle(Paint.Style.STROKE);
+        this.paint.setStrokeCap(Paint.Cap.ROUND);
+        float h = this.sceneHeight;
+        float slant = -0.24f + 0.06f * (float) Math.sin(this.t * 0.37f);
+        float lit = 1f + 2.4f * flash;
+        for (int i = 0; i < n; i++) {
+            float d = rnd(i, 31);                       // 0 far .. 1 near
+            float d2 = d * d;
+            float speed = h * (1.5f + 1.7f * d);
+            float len = 16f + 46f * d2;
+            float span = h + len + 40f;
+            float y = wrap(this.t * speed + rnd(i, 33) * span, span) - len;
+            if (this.t - (y + len) / speed > this.retireCutoff) {
+                continue;
+            }
+            float x = rnd(i, 32) * (400f + h * 0.3f) - 20f + y * slant;
+            // Gusts: denser sheets of rain sweeping across.
+            float gust = 0.45f + 0.55f * (0.5f + 0.5f * (float) Math.sin(x * 0.018f - y * 0.006f + this.t * 1.4f + rnd(i, 34)));
+            float a = (0.07f + 0.26f * d2) * f * gust * lit;
+            if (a <= 0.004f) {
+                continue;
+            }
+            this.paint.setStrokeWidth(0.45f + 1.15f * d2);
+            this.paint.setColor(flash > 0.05f ? 0xFFE6EAFF : 0xFFC4CED9);
+            this.paint.setAlpha(Math.max(0, Math.min(255, (int) (Math.min(1f, a) * 255f))));
+            canvas.drawLine(x - slant * len, y - len, x, y, this.paint);
+        }
+        this.paint.setStyle(Paint.Style.FILL);
+    }
+
     private void windRibbon(Canvas canvas, float f, float f2, int i, float f3) {
         float rnd = rnd(i >>> 16, 9);
         float f4 = (i & 65535) / 65535.0f;
@@ -633,13 +669,14 @@ final class MoodRenderer {
                 break;
             case "thunder":
                 LightningTiming.sample(this.t, this.strike);
-                // No falling streaks: the storm reads as dark sky, lightning and drops on the glass.
                 this.stormLight.overcast(canvas, this.paint, this.sceneHeight, this.t, f, true);
                 this.stormLight.clip(this.context.getAssets(), canvas, this.paint, this.sceneHeight, this.t, f, true);
                 this.stormLight.lightning(canvas, this.paint, this.sceneHeight, this.t, f);
+                // Downpour: slanting sheets of rain, lit up by the lightning.
+                downpour(canvas, f, 140 + Math.round(amount * 2.2f), this.stormLight.flash());
                 if (Float.isInfinite(this.retireCutoff)) {
                     // Drops on the glass are nearest of all: drawn last.
-                    glassRain(canvas, -f * 0.7f, EffectDensity.glass(Math.round(effectValue * 0.5f)));
+                    glassRain(canvas, -f * 0.8f, EffectDensity.glass(Math.round(effectValue * 0.8f)));
                 }
                 break;
             default:

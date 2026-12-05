@@ -193,6 +193,7 @@ final class StormLight {
                 drawBolt(canvas, paint, bolt, bolt.b, bolt.grow, height, t);
             }
         }
+        flash = Math.min(1f, sky * 2.2f);
         sky *= 0.12f;
         if (sky > 0.002f) {
             paint.setShader(null);
@@ -204,6 +205,12 @@ final class StormLight {
     }
 
     private final Bolt[] act = new Bolt[2];
+    private float flash;
+
+    /** 0..1: how bright the lightning is right now (lights the rain). */
+    float flash() {
+        return flash;
+    }
 
     /** A quick rise, two or three return strokes, then a fade. */
     /**
