@@ -586,6 +586,15 @@ public final class MainActivity extends Activity {
                 MainActivity.this.m16lambda$14$krweathermoodappMainActivity(view);
             }
         });
+        // Final order: on/off first, then apply, the guide and preview, what to show, then how much.
+        livePage.removeAllViews();
+        View[] order = {power, applyCard, guide, frameLayout, card2, card, links};
+        for (int k = 0; k < order.length; k++) {
+            if (k > 0) {
+                space(livePage, 12);
+            }
+            livePage.addView(order[k], order[k].getLayoutParams());
+        }
         updateStatus();
     }
 

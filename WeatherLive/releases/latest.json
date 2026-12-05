@@ -1,7 +1,7 @@
 {
-  "versionCode": 161,
-  "versionName": "1.6.0",
-  "apk": "WeatherLive-1.6.0.apk",
-  "sha256": "457c9d59b96db8f797396eb32be483b7c94921022ad5b6bfbc1671c2775ede07",
-  "notes": "새로고침 버튼을 현재 기온 오른쪽으로 옮겼어요."
+  "versionCode": 162,
+  "versionName": "1.6.1",
+  "apk": "WeatherLive-1.6.1.apk",
+  "sha256": "e5f3055a72e24283738c61c18afba092fccd58986b3bf908d410b7ed536ad515",
+  "notes": "날씨라이브 설정 순서를 정리했어요(켜기/끄기가 맨 위, 효과 고르기가 미리보기 바로 아래). 미세먼지 오류 안내가 화면 폭 전체로 보여요."
 }

@@ -709,7 +709,12 @@ public class ForecastActivity extends Activity {
         } else {
             headline = grade >= 0 ? AIR_MESSAGES[grade] : "측정값이 없습니다";
         }
-        TextView h = text(headline, 16, TEXT);
+        // Without readings the grade box is empty: hide it so the message uses the full width.
+        if (air == null) {
+            badge.setVisibility(View.GONE);
+            info.setPadding(0, 0, 0, 0);
+        }
+        TextView h = text(headline, air == null ? 14 : 16, TEXT);
         h.setLineSpacing(0, 1.2f);
         info.addView(h);
         if (air != null) {
