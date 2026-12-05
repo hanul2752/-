@@ -289,6 +289,26 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   await p.evaluate(() => { A.go('settings'); }); await p.click('#s-clip + span');
   await p.evaluate(md => App.onClip(`[Web발신]\nNH카드1*3*승인\n안*우\n3,300원 일시불\n${md} 00:11\n꽃집`), md0);
   ok(!(await p.isVisible('.sheet')) && await p.evaluate(() => JSON.parse(window.__store).settings.autoRecord.clip === false), '설정 끄면 감지 안 함');
+  // 21. + 입력 화면에서 캡처로 입력
+  await p.evaluate(() => { const L = (text, x, y, w = 100, h = 20) => ({ text, x, y, w, h }); const d = new Date(); const md = (d.getMonth() + 1) + '/' + String(d.getDate()).padStart(2, '0');
+    window.__ocr = [{ lines: [L('[Web발신]', 45, 270), L('NH카드1*3*승인', 45, 292), L('안*우', 45, 314), L('6,600원 일시불', 45, 336), L(md + ' 00:13', 45, 358), L('청주 분식', 45, 380)] }];
+    A.closeSheet(); A.go('home'); });
+  await p.click('.nav .plus'); ok(await p.isVisible('.sheet >> text=캡처로 입력 (결제 문자·이용내역 화면)'), '+ 입력 화면에 캡처 버튼');
+  await p.click('.sheet >> text=캡처로 입력 (결제 문자·이용내역 화면)'); await p.waitForTimeout(150);
+  ok(await p.isVisible('.sheet >> text=/캡처 1장에서 카드 결제 문자 1건/'), '+ 에서 결제 문자 캡처 인식');
+  await p.click('text=선택한 1건 등록'); await p.waitForTimeout(80);
+  ok(await p.evaluate(() => JSON.parse(window.__store).tx.some(t => t.merchant === '청주 분식' && t.amount === 6600)), '+ 캡처 결제 등록');
+  await p.waitForTimeout(700); await p.evaluate(() => A.closeSheet());
+  // 이용내역(앱 화면) 캡처는 입력 화면에서 고른 결제 수단으로
+  await p.evaluate(() => { const L = (text, x, y) => ({ text, x, y, w: 100, h: 20 }); const d = new Date(); const md = (d.getMonth() + 1) + '.' + String(d.getDate()).padStart(2, '0');
+    window.__ocr = [{ lines: [L(md + ' (토)', 20, 60), L('시장 떡집', 20, 100), L('-7,000원', 260, 100), L('10:30 결제', 20, 125)] }]; });
+  await p.click('.nav .plus'); await p.selectOption('#t-acct', { label: '경기지역화폐' }).catch(async () => { const v = await p.evaluate(() => JSON.parse(window.__store).accounts.find(a => a.name === '경기지역화폐').id); await p.selectOption('#t-acct', v); });
+  await p.click('.sheet >> text=캡처로 입력 (결제 문자·이용내역 화면)'); await p.waitForTimeout(150);
+  ok(await p.isVisible('.sheet >> text=/경기지역화폐 · 가져오기/') && await p.inputValue('.sheet .card >> nth=0 >> input[aria-label="가맹점"]') === '시장 떡집', '+ 에서 이용내역 캡처는 고른 결제 수단으로');
+  await p.evaluate(() => A.closeSheet());
+  // 기존 거래 수정 화면에는 버튼 없음
+  await p.evaluate(() => A.go('list')); await p.click('.tx >> nth=0'); ok(!(await p.isVisible('.sheet >> text=캡처로 입력 (결제 문자·이용내역 화면)')), '수정 화면에는 캡처 버튼 없음');
+  await p.evaluate(() => A.closeSheet());
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();

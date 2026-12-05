@@ -458,7 +458,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.2.7';
+  const APP_VERSION = '1.2.8';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -502,6 +502,7 @@
     const type = t.type; const cats = type === 'in' ? S.cats.in : S.cats.out;
     const isNew = !S.tx.some(x => x.id === t.id);
     sheet(isNew ? '거래 입력' : '거래 수정', `<div class="stack">
+      ${isNew ? `<button class="btn small" onclick="A.captureAdd()">캡처로 입력 (결제 문자·이용내역 화면)</button>` : ''}
       <div class="seg">${[['out', '지출'], ['in', '수입'], ['transfer', '이체']].map(([k, l]) => `<button class="${type === k ? 'on' : ''}" onclick="A.txType('${k}')">${l}</button>`).join('')}</div>
       <input class="in-f amt num" id="t-amt" inputmode="numeric" placeholder="0원" value="${t.amount ? won(t.amount) : ''}" oninput="A.fmt(this)" aria-label="금액">
       <div class="fgrid"><label class="f"><span>날짜</span><input class="in-f" type="date" id="t-date" value="${t.date}"></label><label class="f"><span>시간 (선택)</span><input class="in-f" type="time" id="t-time" value="${t.time || ''}"></label></div>
@@ -879,12 +880,19 @@
       A._imp = { all: true, cap: images.length || 1, items: C.planSmsImportAll(S, msgs, P.parse, '', ''), scanned: msgs.length, fin: msgs.length, unk: 0 };
       A.smsImportView(); return msgs.length;
     },
-    async importImages() {
-      const acctId = val('ri-acct'); if (!acctId) return toast('계좌를 먼저 추가해 주세요');
+    // + 입력 화면에서: 결제 문자 캡처는 카드 자동 연결, 이용내역 캡처는 지금 고른 결제 수단으로
+    captureAdd() {
+      const sel = val('t-acct'); const a = acc(sel);
+      const acctId = a && a.kind !== 'cash' ? a.id : ((S.accounts.find(x => x.kind === 'card') || S.accounts.find(x => x.kind === 'prepaid') || a || {}).id);
+      A.importImages(acctId, true);
+    },
+    async importImages(acctIdArg, fromAdd) {
+      const acctId = acctIdArg || val('ri-acct'); if (!acctId) return toast('계좌를 먼저 추가해 주세요');
       if (!HAS_NATIVE) return toast('캡처 인식은 휴대폰 앱에서 사용할 수 있어요');
+      const draft = txDraft;
       sheet('캡처 인식', '<div class="empty">이미지를 고른 뒤 글자를 읽는 중이에요…</div>');
       const r = await nativeAsync('pickImagesOcr');
-      if (!r.ok) { if (r.error === 'cancel') return A.sheetImport(acctId); closeSheet(); return toast('이미지를 읽지 못했어요'); }
+      if (!r.ok) { if (r.error === 'cancel') return fromAdd ? txSheet(draft) : A.sheetImport(acctId); closeSheet(); return toast('이미지를 읽지 못했어요'); }
       // 카드 결제 문자 화면이면 문자 방식으로 처리(카드사·카드 자동 연결)
       const allLines = []; (r.images || []).forEach((im, k) => (im.lines || []).forEach(l => allLines.push({ ...l, y: l.y + k * 100000 })));
       if (I.msgBlocks(allLines).some(m => { const p = P.parse(m.text, new Date()); return p && p.kind === 'card'; })) return A.msgCaptureReview(r.images || []);
