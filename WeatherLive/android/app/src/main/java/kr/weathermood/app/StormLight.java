@@ -488,6 +488,12 @@ final class StormLight {
             new ClipPlayer("sc7/%03d.webp", 70, 1, 4f, 0, 1920, 1080, (sh, tile, out) -> out.set(0, 0, 1920, 1080)),
             new ClipPlayer("sc8/%03d.webp", 64, 1, 4f, 0, 1920, 1080, (sh, tile, out) -> out.set(0, 0, 1920, 1080)),
             new ClipPlayer("sc10/%03d.webp", 104, 1, 3f, 0, 2560, 1440, (sh, tile, out) -> out.set(0, 0, 2560, 1440))};
+    {
+        for (ClipPlayer c : layerClips) {
+            c.keepSoftEdges();
+        }
+    }
+
     private static final float[] SC_W = {1.0f, 1.12f, 1.3f};
     private static final float[] SC_A = {0.72f, 0.88f, 1f};
     private static final float[] SC_X = {-30f, 40f, 0f};

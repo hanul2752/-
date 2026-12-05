@@ -221,7 +221,7 @@ final class ClipPlayer {
             return;
         }
         if (cutPaint.getXfermode() == null) {
-            cutPaint.setColorFilter(new ColorMatrixColorFilter(new float[]{
+            if (trim) cutPaint.setColorFilter(new ColorMatrixColorFilter(new float[]{
                     1f, 0f, 0f, 0f, 0f,
                     0f, 1f, 0f, 0f, 0f,
                     0f, 0f, 1f, 0f, 0f,
@@ -299,6 +299,14 @@ final class ClipPlayer {
     }
 
     /** Colour grading for the whole clip (4x5 colour matrix; alpha row is kept as the fringe trim). */
+    /** For clips keyed cleanly ahead of time: no fringe trim, so soft edges stay soft. */
+    void keepSoftEdges() {
+        trim = false;
+        paint.setColorFilter(null);
+    }
+
+    private boolean trim = true;
+
     void setGrade(float[] m) {
         float[] g = m.clone();
         g[15] = 0f;
