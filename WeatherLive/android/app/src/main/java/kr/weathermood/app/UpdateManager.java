@@ -41,7 +41,8 @@ final class UpdateManager {
     }
 
     static boolean available(SharedPreferences prefs) {
-        return prefs.getInt("updateVersionCode", 0) > BuildConfig.VERSION_CODE;
+        // The Play Store build updates through the store only.
+        return BuildConfig.SELF_UPDATE && prefs.getInt("updateVersionCode", 0) > BuildConfig.VERSION_CODE;
     }
 
     static String newVersion(SharedPreferences prefs) {
@@ -54,6 +55,9 @@ final class UpdateManager {
 
     /** Reads latest.json in the background, at most every few hours unless forced. */
     static void check(Context context, boolean force) {
+        if (!BuildConfig.SELF_UPDATE) {
+            return;
+        }
         Context app = context.getApplicationContext();
         SharedPreferences prefs = Settings.get(app);
         if (!force && System.currentTimeMillis() - prefs.getLong("updateCheckedAt", 0L) < CHECK_MS) {

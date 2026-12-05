@@ -15,14 +15,28 @@ if (keystorePropsFile.exists()) {
 
 android {
     namespace "kr.weathermood.app"
-    compileSdk 35
+    compileSdk 36
 
     defaultConfig {
         applicationId "kr.weathermood.live"
         minSdk 26
-        targetSdk 35
+        targetSdk 36
         versionCode 158
         versionName "1.5.7"
+    }
+
+    // direct: the APK shared outside the store, which updates itself from latest.json.
+    // play: the Google Play build, with no self-updater and no overlay/usage-stats path.
+    flavorDimensions "store"
+    productFlavors {
+        direct {
+            dimension "store"
+            buildConfigField "boolean", "SELF_UPDATE", "true"
+        }
+        play {
+            dimension "store"
+            buildConfigField "boolean", "SELF_UPDATE", "false"
+        }
     }
 
     signingConfigs {
