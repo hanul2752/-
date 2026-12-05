@@ -270,6 +270,25 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   await p.evaluate(() => A.sheetImport()); await p.click('text=캡처 화면 선택 (여러 장 가능)'); await p.waitForTimeout(150);
   ok(await p.isVisible('.sheet >> text=/카드 결제 문자 2건/') && await p.isVisible('text=선택한 0건 등록'), '일반 캡처 가져오기에서도 문자 캡처 자동 인식 (모두 이미 등록됨)');
   await p.evaluate(() => A.closeSheet());
+  // 20. 복사한 결제 문자 감지
+  const md0 = await p.evaluate(() => { const d = new Date(); return (d.getMonth() + 1) + '/' + String(d.getDate()).padStart(2, '0'); });
+  await p.evaluate(() => App.onClip('오늘 저녁 7시에 만나요'));
+  ok(!(await p.isVisible('.sheet')), '결제 문자가 아닌 복사는 무시');
+  await p.evaluate(md => App.onClip(`[Web발신]\nNH카드1*3*승인\n안*우\n9,900원 일시불\n${md} 00:07\n청주 빵집\n[Web발신]\nNH카드1*3*승인\n안*우\n18,000원 일시불\n${md} 00:03\n공주칼국수`), md0);
+  await p.waitForTimeout(80);
+  ok(await p.isVisible('.sheet >> text=/복사한 문자에서 카드 결제 2건/') && await p.isVisible('text=선택한 1건 등록'), '여러 개 복사 → 2건 인식, 이미 등록된 1건 제외');
+  await p.click('text=선택한 1건 등록'); await p.waitForTimeout(80);
+  ok(await p.evaluate(() => JSON.parse(window.__store).tx.some(t => t.merchant === '청주 빵집' && t.amount === 9900 && t.src === 'clip')), '복사한 결제 등록');
+  await p.waitForTimeout(700); await p.evaluate(() => A.closeSheet());
+  await p.evaluate(() => A.sheetAll());
+  await p.evaluate(md => App.onClip(`[Web발신]\nNH카드1*3*승인\n안*우\n2,500원 일시불\n${md} 00:09\n동네 문구`), md0);
+  ok(!(await p.isVisible('.sheet >> text=/복사한 문자에서/')), '다른 창이 열려 있으면 기다림');
+  await p.evaluate(() => A.closeSheet()); await p.waitForTimeout(400);
+  ok(await p.isVisible('.sheet >> text=/복사한 문자에서 카드 결제 1건/'), '창을 닫으면 이어서 물어봄');
+  await p.evaluate(() => A.closeSheet());
+  await p.evaluate(() => { A.go('settings'); }); await p.click('#s-clip + span');
+  await p.evaluate(md => App.onClip(`[Web발신]\nNH카드1*3*승인\n안*우\n3,300원 일시불\n${md} 00:11\n꽃집`), md0);
+  ok(!(await p.isVisible('.sheet')) && await p.evaluate(() => JSON.parse(window.__store).settings.autoRecord.clip === false), '설정 끄면 감지 안 함');
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();

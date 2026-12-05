@@ -442,6 +442,8 @@
       <div class="card stack">
         <div class="check"><span>카드 결제 문자 인식 <small class="muted">${ps.sms == null ? '' : ps.sms ? '· 권한 허용됨' : '· 권한 필요'}</small></span>${sw('s-sms', st.autoRecord.sms, 'A.toggleAuto(\'sms\',this.checked)')}</div>
         <div class="check"><span>카드·은행 앱 알림 인식 <small class="muted">${ps.noti == null ? '' : ps.noti ? '· 접근 허용됨' : '· 접근 허용 필요'}</small></span>${sw('s-noti', st.autoRecord.noti, 'A.toggleAuto(\'noti\',this.checked)')}</div>
+        <div class="check"><span>복사한 결제 문자 감지 <small class="muted">· 채팅+ 문자용</small></span>${sw('s-clip', st.autoRecord.clip, 'A.toggleClip(this.checked)')}</div>
+        <small class="muted">메시지 앱에서 카드 결제 문자를 '복사'하고 가계부를 열면 등록할지 물어봐요. 결제 문자가 아닌 복사 내용은 무시하고 저장하지 않아요.</small>
         <button class="btn small primary" onclick="A.sheetCheck()">자동 기록 점검 (안 될 때 원인 보기)</button>
         <button class="btn small" onclick="A.sheetImport()">다른 앱 내역 가져오기 (내보내기 파일·캡처)</button>
         <div class="btns"><button class="btn small" onclick="A.sheetAuto()">문자 붙여넣기·인식 기록</button><button class="btn small" onclick="A.sheetReview()">분류 확인</button></div>
@@ -456,7 +458,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.2.6';
+  const APP_VERSION = '1.2.7';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -482,7 +484,7 @@
     const y = sh.scrollTop; sh.setAttribute('aria-label', title); sh.innerHTML = `<div class="grip"></div><h2>${esc(title)}</h2>${body}`; sh.scrollTop = y;
   }
   function sheet(title, body) { $('layer').innerHTML = `<div class="sheet-bg" onclick="if(event.target===this)A.closeSheet()"><div class="sheet" role="dialog" aria-label="${esc(title)}"><div class="grip"></div><h2>${esc(title)}</h2>${body}</div></div>`; }
-  function closeSheet() { $('layer').innerHTML = ''; }
+  function closeSheet() { $('layer').innerHTML = ''; if (A._clipWait) { const w = A._clipWait; A._clipWait = null; setTimeout(() => window.App.onClip(w), 300); } }
   function toast(msg, ms = 2200) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), ms); }
   // 확인 대화상자 (WebView의 confirm 대신 화면 안에서 처리)
   function ask(msg, okLabel, onOk, danger) {
@@ -797,6 +799,18 @@
         ${tips.map(t => `<small class="muted">· ${t}</small>`).join('')}
         <button class="btn" onclick="A.closeSheet()">닫기</button></div>`);
     },
+    toggleClip(on) { S.settings.autoRecord.clip = on; save(); render(); },
+    // 복사한 글에서 카드 결제 문자 찾기 (여러 개를 한 번에 복사한 경우 [Web발신] 기준으로 나눔)
+    clipReview(text) {
+      const parts = String(text).split(/(?=\[Web발신\])/).map(x => x.trim()).filter(Boolean);
+      const now = Date.now();
+      const msgs = parts.map((t, k) => ({ text: t, ts: now + k })).filter(m => { const p = P.parse(m.text, new Date()); return p && p.kind === 'card'; });
+      if (!msgs.length) return false;
+      const items = C.planSmsImportAll(S, msgs, P.parse, '', '');
+      if (!items.some(i => i.checked)) { toast('복사한 결제 문자는 이미 등록돼 있어요'); return true; }
+      A._imp = { all: true, clip: true, items, scanned: msgs.length, fin: msgs.length, unk: 0 };
+      A.smsImportView(); return true;
+    },
     fixSms() { S.settings.autoRecord.sms = true; save(); closeSheet(); A.enableSms(); },
     fixNoti() { S.settings.autoRecord.noti = true; save(); A.sheetNoti(); },
     notiOff() { S.settings.autoRecord.noti = false; save(); closeSheet(); render(); toast('설정 > 자동 기록에서 다시 켤 수 있어요'); },
@@ -805,7 +819,7 @@
       const badge = i => i.status === 'dup' ? '<span class="tag">이미 등록됨</span>' : i.status === 'similar' ? '<span class="tag warn">비슷한 거래 있음</span>' : '';
       const newCards = imp.all ? [...new Set(items.filter(i => i.newCard && i.checked).map(i => i.acctName))] : [];
       (A._impOpen ? resheet : sheet)(imp.all ? '이번 달 카드 문자' : card.name + ' · 이번 달 문자', `<div class="stack">
-        <small class="muted">${imp.cap ? `캡처 ${imp.cap}장에서 카드 결제 문자 ${items.length}건을 찾았어요. 금액·가맹점이 맞는지 확인해 주세요.` : imp.all ? `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 카드 결제·취소는 ${items.length}건이에요.` : `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 이 카드 내역은 ${items.length}건이에요.${card.last4 ? ' (끝 4자리 ' + esc(card.last4) + ' 기준)' : ''}`}</small>
+        <small class="muted">${imp.clip ? `복사한 문자에서 카드 결제 ${items.length}건을 찾았어요. 등록할까요?` : imp.cap ? `캡처 ${imp.cap}장에서 카드 결제 문자 ${items.length}건을 찾았어요. 금액·가맹점이 맞는지 확인해 주세요.` : imp.all ? `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 카드 결제·취소는 ${items.length}건이에요.` : `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 이 카드 내역은 ${items.length}건이에요.${card.last4 ? ' (끝 4자리 ' + esc(card.last4) + ' 기준)' : ''}`}</small>
         ${imp.all && imp.unk && items.length ? `<small class="muted">형식을 몰라 빠진 결제 문자 ${imp.unk}건은 '인식하지 못한 메시지'에 남겨 두었어요.</small>` : ''}
         ${newCards.length ? `<small class="muted">등록되지 않은 카드는 새로 추가해요: <b>${newCards.map(esc).join(', ')}</b> (결제일은 나중에 카드 화면에서 고칠 수 있어요)</small>` : ''}
         ${items.length ? `<div class="card tight">${items.map((i, k) => `<label class="tx" style="cursor:pointer"><input type="checkbox" ${i.checked ? 'checked' : ''} onchange="A.smsImportCheck(${k},this.checked)" style="width:20px;height:20px;flex:0 0 auto"><div class="t"><b>${esc(i.p.merchant || '(상호 없음)')}${i.p.cancel ? '<span class="tag warn">취소</span>' : ''}${badge(i)}</b><small>${imp.all ? esc(i.acctName) + (i.newCard ? ' (새 카드)' : '') + ' · ' : ''}${i.p.date.slice(5).replace('-', '/')} ${i.p.time || ''}${i.p.installment ? ' · ' + esc(i.p.installment) : ''}${i.note && i.status === 'similar' ? ' · ' + esc(i.note) : ''}</small></div><div class="a num">${i.p.cancel ? '+' : '−'}${won(i.p.amount)}</div></label>`).join('')}</div>`
@@ -813,13 +827,13 @@
           : imp.all ? `<div class="empty">${!imp.scanned ? '이번 달 문자를 하나도 읽지 못했어요.' : imp.unk ? `결제처럼 보이는 문자 ${imp.unk}건을 찾았지만 형식을 인식하지 못했어요.<br>'자동 기록 점검 > 인식 실패'에 남겨 두었어요. 그 내용을 알려 주시면 규칙을 추가할게요.` : `문자함에서 읽은 이번 달 문자 ${imp.scanned}건 안에는 카드 결제 문자가 없어요.`}<br>카드 결제 문자가 '채팅+'(RCS) 메시지로 오면 문자함에 저장되지 않아 이 방법으로는 읽을 수 없어요.<br>문자 화면을 캡처해서 가져오거나, 앞으로 오는 결제는 '알림 접근'을 켜면 자동 기록돼요.</div>
             <button class="btn primary" onclick="A.importMsgImages()">문자 화면 캡처로 가져오기</button>` : `<div class="empty">이 카드의 이번 달 결제 문자를 찾지 못했어요.<br>카드사${card.last4 ? '와 끝 4자리' : ''}가 맞는지 확인해 주세요.</div>`}
         <small class="muted">이미 등록된 결제는 빼고, 직접 입력한 거래와 날짜·금액이 같은 건 체크를 꺼 두었어요. 취소 문자는 원래 결제를 찾아 취소 처리해요.</small>
-        ${imp.all && !imp.cap && items.length ? `<button class="link" style="text-align:left" onclick="A.importMsgImages()">채팅+로 온 문자는 화면 캡처로 가져오기 ›</button>` : ''}
+        ${imp.all && !imp.cap && !imp.clip && items.length ? `<button class="link" style="text-align:left" onclick="A.importMsgImages()">채팅+로 온 문자는 화면 캡처로 가져오기 ›</button>` : ''}
         <div class="btns"><button class="btn" onclick="A.closeSheet()">닫기</button>${items.length ? `<button class="btn primary" onclick="A.smsImportDo()" ${n ? '' : 'disabled'}>선택한 ${n}건 등록</button>` : ''}</div></div>`);
     },
     smsImportCheck(k, on) { A._imp.items[k].checked = on; A._impOpen = true; A.smsImportView(); A._impOpen = false; },
     smsImportDo() {
       const imp = A._imp; const card = imp.all ? null : acc(imp.cardId); if (!imp.all && !card) return;
-      const r = imp.all ? C.importPlannedAll(S, imp.items, imp.cap ? 'capture' : 'sms') : C.importPlanned(S, imp.items, card, 'sms'); A._imp = null;
+      const r = imp.all ? C.importPlannedAll(S, imp.items, imp.clip ? 'clip' : imp.cap ? 'capture' : 'sms') : C.importPlanned(S, imp.items, card, 'sms'); A._imp = null;
       save(); checkBudget(); closeSheet(); render();
       toast(`${r.added}건 등록${r.cancelled ? ', 취소 ' + r.cancelled + '건 반영' : ''}${r.dup ? ', 중복 ' + r.dup + '건 제외' : ''}${r.newCards ? ', 카드 ' + r.newCards + '장 추가' : ''}`);
       if (S.tx.some(t => t.review && (imp.all || t.acct === card.id))) setTimeout(() => { if (!document.querySelector('#layer .sheet')) A.sheetReview(); }, 600);
@@ -1292,7 +1306,7 @@
     else if (explicit || pinBuf.length === 8) { pinBuf = ''; drawLock('비밀번호가 맞지 않아요'); }
   }
   A.bioUnlock = async () => { const r = await nativeAsync('biometric', '잠금 해제'); if (r.ok) unlock(); };
-  function unlock() { locked = false; pinBuf = ''; const el = $('lock'); if (el) el.remove(); }
+  function unlock() { locked = false; pinBuf = ''; const el = $('lock'); if (el) el.remove(); if (A._clipWait && !$('layer').innerHTML) { const w = A._clipWait; A._clipWait = null; setTimeout(() => window.App.onClip(w), 300); } }
 
   // ---------- 네이티브에서 호출 ----------
   window.App = {
@@ -1307,6 +1321,11 @@
     onResume(awayMs) {
       if (S.settings.lock.pinHash && !locked && awayMs > 30000) showLock();
       housekeeping(); if (!$('layer').innerHTML) render();
+    },
+    onClip(text) {
+      if (!S.settings.autoRecord.clip || !text) return;
+      if (locked || $('layer').innerHTML) { A._clipWait = text; return; }  // 잠금·다른 창이 닫힌 뒤 처리
+      A.clipReview(text);
     },
     onPending() { processPending(); if (!$('layer').innerHTML) render(); },
     quickAdd() { if (!locked) A.newTx(today()); else setTimeout(() => window.App.quickAdd(), 800); }

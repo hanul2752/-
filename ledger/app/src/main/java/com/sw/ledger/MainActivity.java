@@ -6,6 +6,9 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ClipData;
+import android.content.ClipDescription;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -136,7 +139,7 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void onPageFinished(WebView view, String url) { pageReady = true; }
+            public void onPageFinished(WebView view, String url) { pageReady = true; main.postDelayed(MainActivity.this::checkClip, 1200); }
         });
         createChannel();
         web.loadUrl(START_URL);
@@ -164,6 +167,38 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         pausedAt = System.currentTimeMillis();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        // Android 10+는 앱이 화면 초점을 가진 동안에만 클립보드를 읽을 수 있음
+        if (hasFocus) main.postDelayed(this::checkClip, 400);
+    }
+
+    /** 새로 복사된 글(이전에 확인한 것과 시각이 다를 때만)을 화면(JS)에 넘김. 결제 문자인지는 JS가 판단하고, 아니면 무시. */
+    private void checkClip() {
+        try {
+            if (!pageReady || !hasWindowFocus()) return;
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip()) return;
+            ClipDescription d = cm.getPrimaryClipDescription();
+            if (d == null || !(d.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) || d.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML))) return;
+            long ts = d.getTimestamp();
+            SharedPreferences sp = getSharedPreferences("clip", Context.MODE_PRIVATE);
+            if (ts == sp.getLong("ts", -1)) return; // 이미 확인한 복사 (내용을 다시 읽지 않아 '붙여넣음' 안내도 반복되지 않음)
+            sp.edit().putLong("ts", ts).apply();
+            ClipData cd = cm.getPrimaryClip();
+            if (cd == null || cd.getItemCount() == 0) return;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < cd.getItemCount(); i++) {
+                CharSequence t = cd.getItemAt(i).coerceToText(this);
+                if (t != null) { if (sb.length() > 0) sb.append('\n'); sb.append(t); }
+            }
+            String text = sb.toString();
+            if (text.length() < 8 || text.length() > 8000) return;
+            js("App.onClip(" + JSONObject.quote(text) + ")");
+        } catch (Exception ignored) { }
     }
 
     @Override

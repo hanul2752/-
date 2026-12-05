@@ -60,7 +60,7 @@
         bottom: ['home', 'calendar', 'invest', 'assets'],
         homeCards: HOME_CARD_DEFS.map(c => ({ id: c.id, show: true })),
         budgetAlert: true,
-        autoRecord: { sms: true, noti: true },
+        autoRecord: { sms: true, noti: true, clip: true },
         kiwoom: { appKey: '', secretKey: '', mock: false, broker: '' }
       },
       cats: {
