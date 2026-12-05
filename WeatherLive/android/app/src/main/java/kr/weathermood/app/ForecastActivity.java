@@ -261,6 +261,10 @@ public class ForecastActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        // First use: once the location question has been answered, show what the live effects look like.
+        if (!prefs.getBoolean("tourShown", false) && (askedLocation || WeatherRepository.hasLocation(this))) {
+            handler.postDelayed(() -> EffectTour.showOnce(this), 600L);
+        }
         prefs.registerOnSharedPreferenceChangeListener(changes);
         effects.start();
         UpdateManager.check(this, false);
