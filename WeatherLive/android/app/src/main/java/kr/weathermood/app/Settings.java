@@ -15,7 +15,7 @@ final class Settings {
     }
 
     static int effectValue(SharedPreferences sharedPreferences, String str, String str2) {
-        return Math.max(0, Math.min(100, sharedPreferences.getInt(String.valueOf(str) + "." + str2, sharedPreferences.getInt(str, 45))));
+        return Math.max(0, Math.min(100, sharedPreferences.getInt(String.valueOf(str) + "." + str2, sharedPreferences.getInt(str, 50))));
     }
 
     /** In-app text size: -1 작게, 0 보통, 1 크게 (default), 2 아주 크게. */

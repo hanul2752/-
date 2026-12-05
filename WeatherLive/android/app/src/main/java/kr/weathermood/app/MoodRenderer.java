@@ -212,7 +212,6 @@ final class MoodRenderer {
      * across the screen, and a lightning flash lights them all up.
      */
     private void downpour(Canvas canvas, float f, int n, float flash) {
-        this.paint.setStyle(Paint.Style.STROKE);
         this.paint.setStrokeCap(Paint.Cap.ROUND);
         float h = this.sceneHeight;
         float slant = -0.24f + 0.06f * (float) Math.sin(this.t * 0.37f);
@@ -222,22 +221,61 @@ final class MoodRenderer {
             float d2 = d * d;
             float speed = h * (1.5f + 1.7f * d);
             float len = 16f + 46f * d2;
-            float span = h + len + 40f;
-            float y = wrap(this.t * speed + rnd(i, 33) * span, span) - len;
-            if (this.t - (y + len) / speed > this.retireCutoff) {
+            // Nearer drops land lower on the screen (closer ground); far ones fall out of view.
+            boolean lands = d > 0.35f;
+            float ground = lands ? h * (0.66f + 0.32f * (d - 0.35f) / 0.65f + 0.04f * (rnd(i, 35) - 0.5f)) : h + len + 40f;
+            float fall = (ground + len) / speed;
+            float splash = lands ? 0.2f + 0.08f * d : 0f;
+            float period = fall + splash;
+            float tt = wrap(this.t + rnd(i, 33) * period, period);
+            if (this.t - tt > this.retireCutoff) {
                 continue;
             }
-            float x = rnd(i, 32) * (400f + h * 0.3f) - 20f + y * slant;
-            // Gusts: denser sheets of rain sweeping across.
-            float gust = 0.45f + 0.55f * (0.5f + 0.5f * (float) Math.sin(x * 0.018f - y * 0.006f + this.t * 1.4f + rnd(i, 34)));
-            float a = (0.17f + 0.42f * d2) * f * gust * lit;
-            if (a <= 0.004f) {
-                continue;
+            float x0 = rnd(i, 32) * (400f + h * 0.3f) - 20f;
+            if (tt < fall) {
+                float y = tt * speed - len;
+                float x = x0 + y * slant;
+                // Gusts: denser sheets of rain sweeping across.
+                float gust = 0.45f + 0.55f * (0.5f + 0.5f * (float) Math.sin(x * 0.018f - y * 0.006f + this.t * 1.4f + rnd(i, 34)));
+                float a = (0.17f + 0.42f * d2) * f * gust * lit;
+                if (a <= 0.004f) {
+                    continue;
+                }
+                this.paint.setStyle(Paint.Style.STROKE);
+                this.paint.setStrokeWidth(0.6f + 1.3f * d2);
+                this.paint.setColor(flash > 0.05f ? 0xFFEEF1FF : 0xFFD8E0EA);
+                this.paint.setAlpha(Math.max(0, Math.min(255, (int) (Math.min(1f, a) * 255f))));
+                canvas.drawLine(x - slant * len, y - len, x, y, this.paint);
+            } else {
+                // Splash where it hits the ground: a flat ring spreading out and a
+                // small crown of droplets thrown up and falling back.
+                float u = (tt - fall) / splash;
+                float gx = x0 + ground * slant;
+                float sc = 0.5f + 1.1f * d;
+                float fade = (1f - u) * (1f - u);
+                float a = (0.3f + 0.45f * d) * f * lit * fade;
+                if (a <= 0.004f) {
+                    continue;
+                }
+                int color = flash > 0.05f ? 0xFFF2F4FF : 0xFFE2E8F0;
+                float rx = sc * (2f + 9f * (float) Math.sqrt(u));
+                this.paint.setStyle(Paint.Style.STROKE);
+                this.paint.setStrokeWidth(0.5f + 0.6f * d);
+                this.paint.setColor(color);
+                this.paint.setAlpha(Math.max(0, Math.min(255, (int) (Math.min(1f, a * 0.8f) * 255f))));
+                canvas.drawOval(gx - rx, ground - rx * 0.22f, gx + rx, ground + rx * 0.22f, this.paint);
+                this.paint.setStyle(Paint.Style.FILL);
+                this.paint.setAlpha(Math.max(0, Math.min(255, (int) (Math.min(1f, a) * 255f))));
+                int drops = 3 + (int) (rnd(i, 36) * 3f);
+                for (int k = 0; k < drops; k++) {
+                    float dir = (k + 0.5f) / drops * 2f - 1f + 0.25f * (rnd(i, 40 + k) - 0.5f);
+                    float vx = dir * sc * (7f + 6f * rnd(i, 46 + k));
+                    float vy = sc * (9f + 8f * rnd(i, 52 + k)) * (1f - 0.5f * Math.abs(dir));
+                    float px = gx + vx * u;
+                    float py = ground - vy * 4f * u * (1f - u);
+                    canvas.drawCircle(px, py, (0.45f + 0.5f * d) * (1f - 0.4f * u), this.paint);
+                }
             }
-            this.paint.setStrokeWidth(0.6f + 1.3f * d2);
-            this.paint.setColor(flash > 0.05f ? 0xFFEEF1FF : 0xFFD8E0EA);
-            this.paint.setAlpha(Math.max(0, Math.min(255, (int) (Math.min(1f, a) * 255f))));
-            canvas.drawLine(x - slant * len, y - len, x, y, this.paint);
         }
         this.paint.setStyle(Paint.Style.FILL);
     }
@@ -658,6 +696,8 @@ final class MoodRenderer {
                 windowFlakes(canvas, f, amount);
                 break;
             case "rain":
+                // An overcast sky (the same clouds as 흐림) drifting above the rain.
+                clouds(canvas, f, amount);
                 wind(canvas, f * 1.5625f, -(max * 2));
                 // Drops running down the window glass.
                 if (Float.isInfinite(this.retireCutoff)) {

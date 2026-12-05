@@ -325,7 +325,7 @@ public final class HomeEffectsService extends Service {
             stopSelf();
             return;
         }
-        if (this.prefs.getInt("amount", 45) <= 0) {
+        if (this.prefs.getInt("amount", 50) <= 0) {
             this.gate.clear();
             show(false);
             return;
@@ -441,7 +441,7 @@ public final class HomeEffectsService extends Service {
         }
         long asLong = this.clock.getAsLong();
         if (z) {
-            if (this.gate.visible(asLong, z3, !z3, true) && ((!this.lowBattery || this.charging) && this.prefs.getInt("amount", 45) > 0)) {
+            if (this.gate.visible(asLong, z3, !z3, true) && ((!this.lowBattery || this.charging) && this.prefs.getInt("amount", 50) > 0)) {
                 z2 = true;
             }
         }

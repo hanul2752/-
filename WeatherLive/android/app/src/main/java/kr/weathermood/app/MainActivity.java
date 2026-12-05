@@ -472,8 +472,8 @@ public final class MainActivity extends Activity {
         // Sliders right under the preview, compact, so the change shows while adjusting.
         LinearLayout card = card(livePage);
         card.setPadding(dp(14.0f), dp(6.0f), dp(10.0f), dp(6.0f));
-        slider("효과의 양", "amount", 45, card);
-        slider("움직임 속도", "speed", 45, card);
+        slider("효과의 양", "amount", 50, card);
+        slider("움직임 속도", "speed", 50, card);
         slider("효과 투명도", "transparency", 50, card);
         space(livePage, 12);
 
