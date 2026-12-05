@@ -216,7 +216,7 @@ final class MoodRenderer {
         this.paint.setStrokeCap(Paint.Cap.ROUND);
         float h = this.sceneHeight;
         float slant = -0.24f + 0.06f * (float) Math.sin(this.t * 0.37f);
-        float lit = 1f + 2.4f * flash;
+        float lit = 1f + 1.6f * flash;
         for (int i = 0; i < n; i++) {
             float d = rnd(i, 31);                       // 0 far .. 1 near
             float d2 = d * d;
@@ -230,12 +230,12 @@ final class MoodRenderer {
             float x = rnd(i, 32) * (400f + h * 0.3f) - 20f + y * slant;
             // Gusts: denser sheets of rain sweeping across.
             float gust = 0.45f + 0.55f * (0.5f + 0.5f * (float) Math.sin(x * 0.018f - y * 0.006f + this.t * 1.4f + rnd(i, 34)));
-            float a = (0.07f + 0.26f * d2) * f * gust * lit;
+            float a = (0.17f + 0.42f * d2) * f * gust * lit;
             if (a <= 0.004f) {
                 continue;
             }
-            this.paint.setStrokeWidth(0.45f + 1.15f * d2);
-            this.paint.setColor(flash > 0.05f ? 0xFFE6EAFF : 0xFFC4CED9);
+            this.paint.setStrokeWidth(0.6f + 1.3f * d2);
+            this.paint.setColor(flash > 0.05f ? 0xFFEEF1FF : 0xFFD8E0EA);
             this.paint.setAlpha(Math.max(0, Math.min(255, (int) (Math.min(1f, a) * 255f))));
             canvas.drawLine(x - slant * len, y - len, x, y, this.paint);
         }
