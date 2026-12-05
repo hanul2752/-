@@ -1,7 +1,7 @@
 {
-  "versionCode": 160,
-  "versionName": "1.5.9",
-  "apk": "WeatherLive-1.5.9.apk",
-  "sha256": "48dc1128a67662700cbca0656bb0ee6919a2772ec087e5ad87a37c32ac885aaf",
-  "notes": "새로고침 버튼을 화면 위쪽 설정 옆으로 옮기고 아이콘으로 바꿨어요."
+  "versionCode": 161,
+  "versionName": "1.6.0",
+  "apk": "WeatherLive-1.6.0.apk",
+  "sha256": "457c9d59b96db8f797396eb32be483b7c94921022ad5b6bfbc1671c2775ede07",
+  "notes": "새로고침 버튼을 현재 기온 오른쪽으로 옮겼어요."
 }

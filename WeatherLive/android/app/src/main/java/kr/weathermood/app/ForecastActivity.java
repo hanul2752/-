@@ -156,18 +156,6 @@ public class ForecastActivity extends Activity {
         middle.setPadding(dp(8), 0, dp(8), 0);
         middle.addView(pill, new LinearLayout.LayoutParams(-2, dp(40)));
         bar.addView(middle, new LinearLayout.LayoutParams(0, -2, 1.0f));
-        // Refresh: a round icon button next to 설정, spinning while it reloads.
-        FrameLayout refreshTop = iconButton(NavIconView.REFRESH, TEXT, 0x14FFFFFF, "새로고침");
-        refreshTop.setOnClickListener(v -> {
-            View icon = refreshTop.getChildAt(0);
-            icon.animate().cancel();
-            icon.setRotation(0f);
-            icon.animate().rotation(360f).setDuration(700).start();
-            refreshNow();
-        });
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(dp(44), dp(44));
-        rlp.setMargins(0, 0, dp(8), 0);
-        bar.addView(refreshTop, rlp);
         // Settings: a labelled pill (앱 설정 and 날씨라이브 effects inside).
         LinearLayout menu = new LinearLayout(this);
         menu.setGravity(Gravity.CENTER_VERTICAL);
@@ -920,6 +908,27 @@ public class ForecastActivity extends Activity {
         }
     }
 
+    private long refreshSpinAt;
+
+    /** Round refresh button; the spin carries over when the screen is rebuilt mid-turn. */
+    private FrameLayout refreshButton() {
+        FrameLayout f = iconButton(NavIconView.REFRESH, TEXT, 0x1FFFFFFF, "새로고침");
+        View icon = f.getChildAt(0);
+        long spun = System.currentTimeMillis() - refreshSpinAt;
+        if (spun < 700) {
+            icon.setRotation(360f * spun / 700f);
+            icon.animate().rotation(360f).setDuration(700 - spun).start();
+        }
+        f.setOnClickListener(v -> {
+            refreshSpinAt = System.currentTimeMillis();
+            icon.animate().cancel();
+            icon.setRotation(0f);
+            icon.animate().rotation(360f).setDuration(700).start();
+            refreshNow();
+        });
+        return f;
+    }
+
     private FrameLayout iconButton(int kind, int iconColor, int fill, String description) {
         FrameLayout f = new FrameLayout(this);
         f.setBackground(round(fill, 22));
@@ -1425,7 +1434,16 @@ public class ForecastActivity extends Activity {
         TextView big = ctext(Double.isNaN(temp) ? "--°" : Math.round(temp) + "°", 104, TEXT);
         big.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         big.setIncludeFontPadding(false);
-        hero.addView(big);
+        // Temperature stays centred: an empty slot on the left balances the refresh button on the right.
+        LinearLayout tempRow = new LinearLayout(this);
+        tempRow.setGravity(Gravity.CENTER_HORIZONTAL);
+        tempRow.addView(new View(this), new LinearLayout.LayoutParams(dp(44), dp(44)));
+        tempRow.addView(big, new LinearLayout.LayoutParams(-2, -2));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(dp(44), dp(44));
+        rlp.gravity = Gravity.BOTTOM;
+        rlp.setMargins(0, 0, 0, dp(18));
+        tempRow.addView(refreshButton(), rlp);
+        hero.addView(tempRow, new LinearLayout.LayoutParams(-2, -2));
         JSONObject range = todayRange(forecast);
         if (range != null) {
             hero.addView(ctext(String.format(Locale.KOREA, "최고 %d° · 최저 %d°", Math.round(range.optDouble("TMX")), Math.round(range.optDouble("TMN"))), 15, SOFT));
