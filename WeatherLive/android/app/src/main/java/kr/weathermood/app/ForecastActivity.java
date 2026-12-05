@@ -103,6 +103,7 @@ public class ForecastActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        Settings.applyInstallDefaults(this);
         prefs = Settings.get(this);
         tab = savedInstanceState != null ? savedInstanceState.getInt("tab", 0) : 0;
         media = savedInstanceState != null ? savedInstanceState.getInt("media", 0) : 0;

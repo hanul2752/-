@@ -1,7 +1,7 @@
 {
-  "versionCode": 158,
-  "versionName": "1.5.7",
-  "apk": "WeatherLive-1.5.7.apk",
-  "sha256": "8e90e696cc30c7148e09c56d2e952c3ac76dca2c334e81a5fb8155a1d2c9b55c",
-  "notes": "처음 실행 시 효과 둘러보기 팝업(날씨라이브 탭에서 다시 보기 가능), 천둥번개 빗방울이 바닥에 튐, 빗방울 효과에 흐린 구름 추가, 처음 설치 시 효과 양·속도 50%, 날씨라이브 탭 상단에 모드 안내."
+  "versionCode": 159,
+  "versionName": "1.5.8",
+  "apk": "WeatherLive-1.5.8.apk",
+  "sha256": "0c042d3581b9f4663f38062f02ecb0e04a1f6c4fddcf7e90583f10debab258bd",
+  "notes": "새로 설치하면 랜덤 모드로 시작해요. 저장된 위치 안내 문구를 다듬었어요."
 }

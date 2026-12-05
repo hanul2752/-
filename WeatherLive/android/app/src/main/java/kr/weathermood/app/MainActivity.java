@@ -145,6 +145,7 @@ public final class MainActivity extends Activity {
     @Override // android.app.Activity
     public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        Settings.applyInstallDefaults(this);
         if (Build.VERSION.SDK_INT >= 33) {
             this.releaseBackCallback = BackApi33.install(this);
         }

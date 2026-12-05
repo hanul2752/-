@@ -118,6 +118,24 @@ final class Settings {
         sharedPreferences.edit().putBoolean("auto", false).putBoolean("random", true).putLong("randomSeed", nextLong).putLong("randomWakeSlot", 0L).putBoolean("randomWakePending", false).apply();
     }
 
+    /** Fresh install starts in 랜덤 mode; an update keeps whatever mode the user had. */
+    static void applyInstallDefaults(Context context) {
+        SharedPreferences prefs = get(context);
+        if (prefs.getBoolean("installDefaults", false)) {
+            return;
+        }
+        prefs.edit().putBoolean("installDefaults", true).apply();
+        try {
+            android.content.pm.PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            if (info.firstInstallTime != info.lastUpdateTime || prefs.contains("auto") || prefs.contains("random")) {
+                return;
+            }
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return;
+        }
+        startRandom(prefs);
+    }
+
     static void randomScreenOff(SharedPreferences sharedPreferences) {
         sharedPreferences.edit().putBoolean("frostWakePending", true).apply();
         if (random(sharedPreferences)) {
