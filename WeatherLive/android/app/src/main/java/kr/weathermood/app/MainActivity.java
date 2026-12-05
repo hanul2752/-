@@ -216,7 +216,8 @@ public final class MainActivity extends Activity {
         final LinearLayout livePage = new LinearLayout(this);
         livePage.setOrientation(LinearLayout.VERTICAL);
         this.content.addView(livePage, new LinearLayout.LayoutParams(-1, -2));
-        final boolean startLive = bundle != null && bundle.getBoolean("liveTab", false);
+        // Opens on 날씨라이브; a rotation keeps whichever tab was showing.
+        final boolean startLive = bundle == null || bundle.getBoolean("liveTab", true);
         this.liveTabShown = startLive;
         appTab.setActivated(!startLive);
         liveTab.setActivated(startLive);
