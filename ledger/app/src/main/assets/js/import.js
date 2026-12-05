@@ -234,6 +234,32 @@
     return out.filter(r => r.merchant || r.amount);
   }
 
-  const Importer = { parseDateStr, parseAmountStr, parseCSV, decodeText, parseXLSX, detectHeader, rowsToRecords, fromFile, groupRows, fromOcr };
+  // 문자 앱 화면 캡처(채팅+ 등으로 와서 문자함에서 못 읽는 카드 결제 문자): 말풍선마다 문자 원문으로 복원.
+  // 반환: [{text, ts}] → 문자 불러오기와 같은 방식(Parser)으로 처리
+  function msgBlocks(lines) {
+    const noise = t => /^(오전|오후)\s*\d{1,2}:\d{2}$/.test(t) || /^\d{1,2}월\s*\d{1,2}일\s*.요일$/.test(t) || /^\d{4}년\s*\d{1,2}월\s*\d{1,2}일$/.test(t) ||
+      /확인된\s*발신번호|챗봇|상담하기/.test(t) || /^알림$/.test(t);
+    const rows = groupRows(lines.filter(l => l && l.text && !noise(l.text.trim())));
+    const blocks = []; let cur = null;
+    const isStart = t => /Web\s*발신/i.test(t) || (/카드/.test(t) && /승인|취소/.test(t));
+    for (const r of rows) {
+      // 같은 높이에 겹친 날짜 칩 등 잡음 제거, OCR이 쉼표를 점으로 읽은 금액 보정(21.000원 → 21,000원)
+      let t = r.text.replace(/\d{4}년\s*\d{1,2}월\s*\d{1,2}일/g, '').replace(/(\d)[.](\d{3})(?=\s*원)/g, '$1,$2').trim();
+      if (!t) continue;
+      if (isStart(t) && !(cur && cur.length === 1 && /Web\s*발신/i.test(cur[0]) && !/Web\s*발신/i.test(t))) { cur = []; blocks.push(cur); }
+      if (cur) cur.push(t);
+    }
+    const seen = {}; const out = [];
+    for (const b of blocks) {
+      const text = b.join('\n');
+      // 잘린 말풍선(날짜나 금액이 없음)은 날짜를 오늘로 잘못 잡을 수 있어 제외
+      if (!/\d{1,2}\/\d{1,2}/.test(text) || !/\d\s*원/.test(text)) continue;
+      if (seen[text]) continue; seen[text] = 1;
+      out.push({ text, ts: Date.now() });
+    }
+    return out;
+  }
+
+  const Importer = { parseDateStr, parseAmountStr, parseCSV, decodeText, parseXLSX, detectHeader, rowsToRecords, fromFile, groupRows, fromOcr, msgBlocks };
   if (typeof module !== 'undefined' && module.exports) module.exports = Importer; else root.Importer = Importer;
 })(typeof window !== 'undefined' ? window : globalThis);

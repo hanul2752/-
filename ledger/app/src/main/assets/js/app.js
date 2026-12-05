@@ -456,7 +456,7 @@
       <div class="card"><small class="muted">가계부 v${APP_VERSION} · 거래 ${S.tx.length}건 · 계좌 ${S.accounts.length}개</small></div>
     </div></div>`;
   }
-  const APP_VERSION = '1.2.5';
+  const APP_VERSION = '1.2.6';
 
   // ---------- 렌더 ----------
   const PAGES = { home: pageHome, calendar: pageCalendar, list: pageList, stats: pageStats, budget: pageBudget, fixed: pageFixed, assets: pageAssets, debts: pageDebts, invest: pageInvest, dividend: pageDividend, cards: pageCards, settings: pageSettings };
@@ -805,18 +805,21 @@
       const badge = i => i.status === 'dup' ? '<span class="tag">이미 등록됨</span>' : i.status === 'similar' ? '<span class="tag warn">비슷한 거래 있음</span>' : '';
       const newCards = imp.all ? [...new Set(items.filter(i => i.newCard && i.checked).map(i => i.acctName))] : [];
       (A._impOpen ? resheet : sheet)(imp.all ? '이번 달 카드 문자' : card.name + ' · 이번 달 문자', `<div class="stack">
-        <small class="muted">${imp.all ? `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 카드 결제·취소는 ${items.length}건이에요.` : `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 이 카드 내역은 ${items.length}건이에요.${card.last4 ? ' (끝 4자리 ' + esc(card.last4) + ' 기준)' : ''}`}</small>
+        <small class="muted">${imp.cap ? `캡처 ${imp.cap}장에서 카드 결제 문자 ${items.length}건을 찾았어요. 금액·가맹점이 맞는지 확인해 주세요.` : imp.all ? `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 카드 결제·취소는 ${items.length}건이에요.` : `문자 ${imp.scanned}건 중 결제 관련 ${imp.fin}건을 확인했고, 이 카드 내역은 ${items.length}건이에요.${card.last4 ? ' (끝 4자리 ' + esc(card.last4) + ' 기준)' : ''}`}</small>
         ${imp.all && imp.unk && items.length ? `<small class="muted">형식을 몰라 빠진 결제 문자 ${imp.unk}건은 '인식하지 못한 메시지'에 남겨 두었어요.</small>` : ''}
         ${newCards.length ? `<small class="muted">등록되지 않은 카드는 새로 추가해요: <b>${newCards.map(esc).join(', ')}</b> (결제일은 나중에 카드 화면에서 고칠 수 있어요)</small>` : ''}
         ${items.length ? `<div class="card tight">${items.map((i, k) => `<label class="tx" style="cursor:pointer"><input type="checkbox" ${i.checked ? 'checked' : ''} onchange="A.smsImportCheck(${k},this.checked)" style="width:20px;height:20px;flex:0 0 auto"><div class="t"><b>${esc(i.p.merchant || '(상호 없음)')}${i.p.cancel ? '<span class="tag warn">취소</span>' : ''}${badge(i)}</b><small>${imp.all ? esc(i.acctName) + (i.newCard ? ' (새 카드)' : '') + ' · ' : ''}${i.p.date.slice(5).replace('-', '/')} ${i.p.time || ''}${i.p.installment ? ' · ' + esc(i.p.installment) : ''}${i.note && i.status === 'similar' ? ' · ' + esc(i.note) : ''}</small></div><div class="a num">${i.p.cancel ? '+' : '−'}${won(i.p.amount)}</div></label>`).join('')}</div>`
-          : imp.all ? `<div class="empty">${!imp.scanned ? '이번 달 문자를 하나도 읽지 못했어요.' : imp.unk ? `결제처럼 보이는 문자 ${imp.unk}건을 찾았지만 형식을 인식하지 못했어요.<br>'자동 기록 점검 > 인식 실패'에 남겨 두었어요. 그 내용을 알려 주시면 규칙을 추가할게요.` : `문자 ${imp.scanned}건 중 카드 결제 문자를 찾지 못했어요.`}<br>결제 문자가 '채팅+'(RCS)·카카오톡으로 오면 문자함에서 읽을 수 없어요.</div>` : `<div class="empty">이 카드의 이번 달 결제 문자를 찾지 못했어요.<br>카드사${card.last4 ? '와 끝 4자리' : ''}가 맞는지 확인해 주세요.</div>`}
+          : imp.cap ? `<div class="empty">캡처에서 카드 결제 문자를 찾지 못했어요.<br>결제 문자 말풍선이 잘리지 않게 캡처해 주세요.</div>`
+          : imp.all ? `<div class="empty">${!imp.scanned ? '이번 달 문자를 하나도 읽지 못했어요.' : imp.unk ? `결제처럼 보이는 문자 ${imp.unk}건을 찾았지만 형식을 인식하지 못했어요.<br>'자동 기록 점검 > 인식 실패'에 남겨 두었어요. 그 내용을 알려 주시면 규칙을 추가할게요.` : `문자함에서 읽은 이번 달 문자 ${imp.scanned}건 안에는 카드 결제 문자가 없어요.`}<br>카드 결제 문자가 '채팅+'(RCS) 메시지로 오면 문자함에 저장되지 않아 이 방법으로는 읽을 수 없어요.<br>문자 화면을 캡처해서 가져오거나, 앞으로 오는 결제는 '알림 접근'을 켜면 자동 기록돼요.</div>
+            <button class="btn primary" onclick="A.importMsgImages()">문자 화면 캡처로 가져오기</button>` : `<div class="empty">이 카드의 이번 달 결제 문자를 찾지 못했어요.<br>카드사${card.last4 ? '와 끝 4자리' : ''}가 맞는지 확인해 주세요.</div>`}
         <small class="muted">이미 등록된 결제는 빼고, 직접 입력한 거래와 날짜·금액이 같은 건 체크를 꺼 두었어요. 취소 문자는 원래 결제를 찾아 취소 처리해요.</small>
+        ${imp.all && !imp.cap && items.length ? `<button class="link" style="text-align:left" onclick="A.importMsgImages()">채팅+로 온 문자는 화면 캡처로 가져오기 ›</button>` : ''}
         <div class="btns"><button class="btn" onclick="A.closeSheet()">닫기</button>${items.length ? `<button class="btn primary" onclick="A.smsImportDo()" ${n ? '' : 'disabled'}>선택한 ${n}건 등록</button>` : ''}</div></div>`);
     },
     smsImportCheck(k, on) { A._imp.items[k].checked = on; A._impOpen = true; A.smsImportView(); A._impOpen = false; },
     smsImportDo() {
       const imp = A._imp; const card = imp.all ? null : acc(imp.cardId); if (!imp.all && !card) return;
-      const r = imp.all ? C.importPlannedAll(S, imp.items, 'sms') : C.importPlanned(S, imp.items, card, 'sms'); A._imp = null;
+      const r = imp.all ? C.importPlannedAll(S, imp.items, imp.cap ? 'capture' : 'sms') : C.importPlanned(S, imp.items, card, 'sms'); A._imp = null;
       save(); checkBudget(); closeSheet(); render();
       toast(`${r.added}건 등록${r.cancelled ? ', 취소 ' + r.cancelled + '건 반영' : ''}${r.dup ? ', 중복 ' + r.dup + '건 제외' : ''}${r.newCards ? ', 카드 ' + r.newCards + '장 추가' : ''}`);
       if (S.tx.some(t => t.review && (imp.all || t.acct === card.id))) setTimeout(() => { if (!document.querySelector('#layer .sheet')) A.sheetReview(); }, 600);
@@ -848,12 +851,29 @@
       if (out.error) return toast('날짜·금액 열을 찾지 못했어요. 이용내역 파일이 맞는지 확인해 주세요');
       A.importReview(acctId, out.records, '파일 ' + (name || ''));
     },
+    // 문자 앱 화면 캡처 → 카드 결제 말풍선 인식 (채팅+로 와서 문자함에서 못 읽는 경우)
+    async importMsgImages() {
+      if (!HAS_NATIVE) return toast('캡처 인식은 휴대폰 앱에서 사용할 수 있어요');
+      sheet('문자 캡처 인식', '<div class="empty">카드 결제 문자 캡처를 고르면 글자를 읽어요…</div>');
+      const r = await nativeAsync('pickImagesOcr');
+      if (!r.ok) { closeSheet(); return toast(r.error === 'cancel' ? '취소했어요' : '이미지를 읽지 못했어요'); }
+      A.msgCaptureReview(r.images || []);
+    },
+    msgCaptureReview(images) {
+      const lines = []; images.forEach((im, k) => (im.lines || []).forEach(l => lines.push({ ...l, y: l.y + k * 100000 })));
+      const msgs = I.msgBlocks(lines).filter(m => { const p = P.parse(m.text, new Date()); return p && p.kind === 'card'; });
+      A._imp = { all: true, cap: images.length || 1, items: C.planSmsImportAll(S, msgs, P.parse, '', ''), scanned: msgs.length, fin: msgs.length, unk: 0 };
+      A.smsImportView(); return msgs.length;
+    },
     async importImages() {
       const acctId = val('ri-acct'); if (!acctId) return toast('계좌를 먼저 추가해 주세요');
       if (!HAS_NATIVE) return toast('캡처 인식은 휴대폰 앱에서 사용할 수 있어요');
       sheet('캡처 인식', '<div class="empty">이미지를 고른 뒤 글자를 읽는 중이에요…</div>');
       const r = await nativeAsync('pickImagesOcr');
       if (!r.ok) { if (r.error === 'cancel') return A.sheetImport(acctId); closeSheet(); return toast('이미지를 읽지 못했어요'); }
+      // 카드 결제 문자 화면이면 문자 방식으로 처리(카드사·카드 자동 연결)
+      const allLines = []; (r.images || []).forEach((im, k) => (im.lines || []).forEach(l => allLines.push({ ...l, y: l.y + k * 100000 })));
+      if (I.msgBlocks(allLines).some(m => { const p = P.parse(m.text, new Date()); return p && p.kind === 'card'; })) return A.msgCaptureReview(r.images || []);
       const recs = []; (r.images || []).forEach(im => I.fromOcr(im.lines || [], new Date()).forEach(x => recs.push(x)));
       A.importReview(acctId, recs, '캡처 ' + (r.images || []).length + '장');
     },

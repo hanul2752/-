@@ -251,6 +251,25 @@ let fail = 0; const ok = (c, m) => { if (!c) { fail++; console.log('FAIL', m); }
   await p.evaluate(() => { A.closeSheet(); A.sheetCheck(); });
   ok(await p.isVisible('.sheet >> text=/1건 자동 기록/'), '점검 화면에 문자함 확인 결과 표시');
   await p.evaluate(() => A.closeSheet());
+  // 19. 채팅+ 문자: 문자함에 없을 때 안내 → 문자 화면 캡처로 가져오기
+  await p.evaluate(() => { window.__readSms = { ok: true, scanned: 14, msgs: [] }; A.go('home'); });
+  await p.click('text=카드 문자 불러오기 (이번 달)'); await p.waitForTimeout(100);
+  ok(await p.isVisible('.sheet >> text=/이번 달 문자 14건 안에는 카드 결제 문자가 없어요/') && await p.isVisible('.sheet >> text=/채팅\+/'), '문자함에 없으면 채팅+ 이유 안내');
+  await p.evaluate(() => { const L = (text, x, y, w = 100, h = 20) => ({ text, x, y, w, h }); const d = new Date(); const md = (d.getMonth() + 1) + '/' + String(d.getDate()).padStart(2, '0');
+    window.__ocr = [{ lines: [L('확인된 발신번호', 50, 200), L('알림', 45, 240), L('[Web발신]', 45, 270), L('NH카드1*3*승인', 45, 292), L('안*우', 45, 314),
+      L('31.000원 일시불', 45, 336), L(md + ' 00:05', 45, 358), L('청주 오리집', 45, 380), L('오후 12:05', 30, 410),
+      L('[Web발신]', 45, 460), L('NH카드1*3*승인', 45, 482), L('안*우', 45, 504), L('18,000원 일시불', 45, 526), L(md + ' 00:03', 45, 548), L('공주칼국수', 45, 570)] }]; });
+  await p.click('.sheet >> text=문자 화면 캡처로 가져오기'); await p.waitForTimeout(150);
+  ok(await p.isVisible('.sheet >> text=/캡처 1장에서 카드 결제 문자 2건/'), '문자 캡처에서 말풍선 2건 인식');
+  ok(await p.isVisible('text=선택한 1건 등록') && await p.$$eval('.sheet .tag', t => t.some(x => x.textContent === '이미 등록됨')), '이미 기록된 공주칼국수는 제외');
+  await p.click('text=선택한 1건 등록'); await p.waitForTimeout(80);
+  st = await p.evaluate(() => JSON.parse(window.__store));
+  ok(st.tx.some(t => t.merchant === '청주 오리집' && t.amount === 31000 && t.acct === st.accounts.find(a => a.issuer === '농협' && a.kind === 'card').id), '캡처 결제 NH카드로 등록 (쉼표 오인식 보정)');
+  await p.waitForTimeout(700); await p.evaluate(() => A.closeSheet());
+  // 일반 '캡처 화면 선택'에 문자 캡처를 넣어도 문자 방식으로 처리
+  await p.evaluate(() => A.sheetImport()); await p.click('text=캡처 화면 선택 (여러 장 가능)'); await p.waitForTimeout(150);
+  ok(await p.isVisible('.sheet >> text=/카드 결제 문자 2건/') && await p.isVisible('text=선택한 0건 등록'), '일반 캡처 가져오기에서도 문자 캡처 자동 인식 (모두 이미 등록됨)');
+  await p.evaluate(() => A.closeSheet());
   ok(errs.length === 0, '스크립트 오류 없음 ' + errs.join(' | '));
   await b.close(); console.log(fail ? fail + ' failures' : 'e2e: all passed'); process.exit(fail ? 1 : 0);
 })();
