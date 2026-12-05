@@ -9,7 +9,7 @@ import android.view.View;
 
 /** Line icons of the bottom menu and the top bar, drawn on a 24-unit grid. */
 final class NavIconView extends View {
-    static final int TODAY = 0, WEEK = 1, MAP = 2, AIR = 3, MEDIA = 4, MENU = 5, PLUS = 6, PIN = 7;
+    static final int TODAY = 0, WEEK = 1, MAP = 2, AIR = 3, MEDIA = 4, MENU = 5, PLUS = 6, PIN = 7, REFRESH = 8;
     private final int kind;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -104,6 +104,24 @@ final class NavIconView extends View {
                 path.arcTo(oval, 180, 180);
                 path.cubicTo(19, 14.8f, 12, 21, 12, 21);
                 canvas.drawCircle(12, 9.5f, 2.4f, paint);
+                break;
+            case REFRESH:
+                // Circular arrow: an open ring with the arrowhead at its top-right end.
+                paint.setStrokeWidth(2f);
+                oval.set(4.5f, 4.5f, 19.5f, 19.5f);
+                path.arcTo(oval, -75, -270, true);
+                canvas.drawPath(path, paint);
+                // Solid arrowhead at the ring's top-right end, pointing clockwise.
+                path.reset();
+                path.moveTo(19.0f, 7.4f);
+                path.lineTo(13.4f, 7.6f);
+                path.lineTo(16.6f, 2.4f);
+                path.close();
+                paint.setStyle(Paint.Style.FILL_AND_STROKE);
+                paint.setStrokeWidth(1f);
+                canvas.drawPath(path, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                path.reset();
                 break;
             default:
                 break;

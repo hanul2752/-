@@ -156,6 +156,18 @@ public class ForecastActivity extends Activity {
         middle.setPadding(dp(8), 0, dp(8), 0);
         middle.addView(pill, new LinearLayout.LayoutParams(-2, dp(40)));
         bar.addView(middle, new LinearLayout.LayoutParams(0, -2, 1.0f));
+        // Refresh: a round icon button next to 설정, spinning while it reloads.
+        FrameLayout refreshTop = iconButton(NavIconView.REFRESH, TEXT, 0x14FFFFFF, "새로고침");
+        refreshTop.setOnClickListener(v -> {
+            View icon = refreshTop.getChildAt(0);
+            icon.animate().cancel();
+            icon.setRotation(0f);
+            icon.animate().rotation(360f).setDuration(700).start();
+            refreshNow();
+        });
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(dp(44), dp(44));
+        rlp.setMargins(0, 0, dp(8), 0);
+        bar.addView(refreshTop, rlp);
         // Settings: a labelled pill (앱 설정 and 날씨라이브 effects inside).
         LinearLayout menu = new LinearLayout(this);
         menu.setGravity(Gravity.CENTER_VERTICAL);
@@ -1550,7 +1562,7 @@ public class ForecastActivity extends Activity {
         tiles.addView(tile("자외선", uv >= 0 ? AirRepository.uvGrade(uv) + " · " + uv : uvMissing(airData)), new LinearLayout.LayoutParams(0, -2, 1.0f));
         content.addView(tiles, tilesLp);
 
-        // Sun times, update time and refresh.
+        // Sun times and update time (refresh is the top-bar button).
         StringBuilder foot = new StringBuilder();
         ZonedDateTime[] sun = SunTimes.of(LocalDate.now(KmaLogic.KST), active.lat, active.lon, KmaLogic.KST);
         if (sun != null) {
@@ -1563,12 +1575,8 @@ public class ForecastActivity extends Activity {
         }
         LinearLayout footRow = new LinearLayout(this);
         footRow.setGravity(Gravity.CENTER_VERTICAL);
-        footRow.setPadding(dp(4), dp(12), 0, 0);
+        footRow.setPadding(dp(4), dp(14), 0, dp(4));
         footRow.addView(text(foot.toString(), 12, 0xFF8E9DAD), new LinearLayout.LayoutParams(0, -2, 1.0f));
-        TextView refresh = text("새로고침", 13, GOLD);
-        refresh.setPadding(dp(12), dp(10), dp(4), dp(10));
-        refresh.setOnClickListener(v -> refreshNow());
-        footRow.addView(refresh);
         content.addView(footRow);
         if (active.here()) {
             String status = prefs.getString("weatherError", "");

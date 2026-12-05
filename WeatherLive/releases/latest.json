@@ -1,7 +1,7 @@
 {
-  "versionCode": 159,
-  "versionName": "1.5.8",
-  "apk": "WeatherLive-1.5.8.apk",
-  "sha256": "0c042d3581b9f4663f38062f02ecb0e04a1f6c4fddcf7e90583f10debab258bd",
-  "notes": "새로 설치하면 랜덤 모드로 시작해요. 저장된 위치 안내 문구를 다듬었어요."
+  "versionCode": 160,
+  "versionName": "1.5.9",
+  "apk": "WeatherLive-1.5.9.apk",
+  "sha256": "48dc1128a67662700cbca0656bb0ee6919a2772ec087e5ad87a37c32ac885aaf",
+  "notes": "새로고침 버튼을 화면 위쪽 설정 옆으로 옮기고 아이콘으로 바꿨어요."
 }
