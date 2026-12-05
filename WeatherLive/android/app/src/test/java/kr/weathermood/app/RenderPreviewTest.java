@@ -655,4 +655,32 @@ public class RenderPreviewTest {
         root.draw(new Canvas(b));
         save(b, "today.png");
     }
+
+    @Test
+    public void renderTabs() throws Exception {
+        assumeTrue(System.getenv("PREVIEW_DIR") != null && System.getenv("LIVE_DIR") != null);
+        Application app = seed("rain");
+        org.robolectric.Shadows.shadowOf(app).grantPermissions("android.permission.ACCESS_COARSE_LOCATION", "android.permission.ACCESS_FINE_LOCATION");
+        ForecastActivity a = Robolectric.buildActivity(ForecastActivity.class).setup().get();
+        View root = a.getWindow().getDecorView();
+        String[] tabs = {"오늘", "주간", "전국", "대기", "영상"};
+        for (int i = 0; i < tabs.length; i++) {
+            java.util.ArrayList<View> found = new java.util.ArrayList<>();
+            root.findViewsWithText(found, tabs[i], View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            for (View v : found) {
+                if (v.isClickable()) {
+                    v.performClick();
+                    break;
+                }
+            }
+            ShadowLooper.idleMainLooper();
+            int w = root.getResources().getDisplayMetrics().widthPixels;
+            int h = root.getResources().getDisplayMetrics().heightPixels;
+            root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, w, h);
+            Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            root.draw(new Canvas(b));
+            save(b, "tab" + i + ".png");
+        }
+    }
 }
