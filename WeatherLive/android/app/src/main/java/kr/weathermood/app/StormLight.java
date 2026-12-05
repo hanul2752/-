@@ -239,7 +239,7 @@ final class StormLight {
      */
     private void drawBolt(Canvas canvas, Paint paint, Bolt bolt, float b, float grow, float height, float t) {
         // Sized to the screen: on a short (unfolded, near-square) screen the flash stays smaller.
-        float burst = (bolt.hidden ? 160f : 170f) * bolt.scale * Math.min(1f, height / 800f);
+        float burst = (bolt.hidden ? 145f : 150f) * bolt.scale * Math.min(1f, height / 800f);
         // The layer must hold the whole channel, slanting ones and their forks included.
         float l = bolt.topX - burst * 1.3f;
         float top = bolt.topY - burst;
@@ -267,9 +267,9 @@ final class StormLight {
         canvas.restore();
         // The air and rain right under the cloud base light up wide and white.
         canvas.save();
-        canvas.translate(bolt.topX, bolt.topY + burst * 0.32f);
-        canvas.scale(burst * 1.25f, burst * 0.5f);
-        paint.setAlpha(clamp255(fa));
+        canvas.translate(bolt.topX, bolt.topY + burst * 0.28f);
+        canvas.scale(burst * 1.05f, burst * 0.38f);
+        paint.setAlpha(clamp255(0.6f * fa));
         canvas.drawCircle(0f, 0f, 1f, paint);
         canvas.restore();
         // A smaller, white-hot core so the centre burns out like the footage.
@@ -280,6 +280,7 @@ final class StormLight {
         canvas.drawCircle(0f, 0f, 1f, paint);
         canvas.restore();
         paint.setShader(null);
+        cutFlash(canvas, bolt.depth, height, t);
         if (!bolt.hidden) {
             // 2. A soft column of light along the channel.
             int n = bolt.px.length - 1;
@@ -495,6 +496,13 @@ final class StormLight {
     private void layerRect(int layer, float height) {
         float w = 400f * SC_W[layer];
         float h = w * 1080f / 1920f;
+        // On a tall (folded) screen the deck must reach the very top: grow the
+        // clip with the layer's depth on the screen, keeping its shape.
+        float need = layerEdge(layer, height) * 1.45f;
+        if (h < need) {
+            h = need;
+            w = h * 1920f / 1080f;
+        }
         float bottom = layerEdge(layer, height) + h * 0.08f;
         float cx = 200f + SC_X[layer];
         layerRect.set(cx - w / 2f, bottom - h, cx + w / 2f, bottom);
@@ -520,9 +528,9 @@ final class StormLight {
 
     /** Fills {@link #swirlM} for this copy and returns how visible it is. */
     private float swirlMatrix(int layer, int copy, float height, float t) {
-        float u = t / SC_PERIOD[layer] + copy * 0.5f + layer * 0.21f;
+        float u = t / SC_PERIOD[layer] + copy / (float) COPIES + layer * 0.21f;
         u -= (float) Math.floor(u);
-        float side = SC_SIDE[layer] * (copy == 0 ? 1f : -1f);
+        float side = SC_SIDE[layer] * (copy % 2 == 0 ? 1f : -1f);
         float k = 1f - (1f - u) * (1f - u);                // quick at first, easing
         // Recedes (smaller) while it gathers and swells now and then.
         float swell = 1f + 0.14f * (float) Math.sin(t * 0.21f + layer * 1.9f + copy * 3.1f);
@@ -530,7 +538,9 @@ final class StormLight {
         // Near the end it loosens and spreads sideways as it thins out.
         float spread = 1f + 0.4f * Math.max(0f, (u - 0.6f) / 0.4f);
         float sy = scale * (1f + (spread - 1f) * 0.3f);
-        float cx = 200f + side * (230f - 210f * k);
+        // Comes in from its own side and drifts on past the middle, so the masses
+        // of one layer never all end up together in the centre.
+        float cx = 200f + side * (230f - 290f * k);
         // Keep the mass in the top part of the screen: its soft lower edge sits
         // near the layer edge, and it climbs a little as it recedes.
         float cy = layerEdge(layer, height) - layerRect.height() * sy * 0.36f + height * 0.05f * (1f - k);
@@ -544,11 +554,32 @@ final class StormLight {
         float out = Math.min(1f, (1f - u) / 0.3f);
         // Denser while swollen, thinner while it shrinks or spreads.
         float dense = 0.84f + 0.16f * (swell - 0.86f) / 0.28f;
-        return in * in * (3f - 2f * in) * out * out * (3f - 2f * out) * dense / spread;
+        return 0.85f * in * in * (3f - 2f * in) * out * out * (3f - 2f * out) * dense / spread;
+    }
+
+    /** Cloud masses per layer; staggered in time so one is always well in view. */
+    private static final int COPIES = 3;
+
+    /**
+     * Hides the flash behind the clouds of the layers in front of the strike, so
+     * it shows only through their gaps and under their base, shaped by them.
+     */
+    private void cutFlash(Canvas canvas, int front, float height, float t) {
+        for (int layer = front; layer < LAYERS; layer++) {
+            for (int copy = 0; copy < COPIES; copy++) {
+                layerRect(layer, height);
+                canvas.save();
+                float a = swirl(canvas, layer, copy, height, t);
+                if (a > 0.003f) {
+                    layerClips[layer].cutOut(canvas, layerRect, Math.min(1f, 1.15f * a * SC_A[layer]));
+                }
+                canvas.restore();
+            }
+        }
     }
 
     private void drawLayer(Canvas canvas, float height, float t, float f, int layer) {
-        for (int copy = 0; copy < 2; copy++) {
+        for (int copy = 0; copy < COPIES; copy++) {
             layerRect(layer, height);
             canvas.save();
             float a = swirl(canvas, layer, copy, height, t);
@@ -568,7 +599,7 @@ final class StormLight {
         if (alpha <= 0.003f) {
             return;
         }
-        for (int copy = 0; copy < 2; copy++) {
+        for (int copy = 0; copy < COPIES; copy++) {
             layerRect(layer, height);
             float[] local = mapToLayer(layer, copy, height, t, x, y);
             canvas.save();

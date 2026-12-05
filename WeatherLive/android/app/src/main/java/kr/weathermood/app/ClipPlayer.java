@@ -212,6 +212,25 @@ final class ClipPlayer {
         litPaint.setShader(null);
     }
 
+    private final Paint cutPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    /** Erases what is under the clouds of the frame now shown (as solid as they are drawn). */
+    void cutOut(Canvas canvas, RectF dest, float alpha) {
+        Sheet s = current;
+        if (s == null || alpha <= 0.003f) {
+            return;
+        }
+        if (cutPaint.getXfermode() == null) {
+            cutPaint.setColorFilter(new ColorMatrixColorFilter(new float[]{
+                    1f, 0f, 0f, 0f, 0f,
+                    0f, 1f, 0f, 0f, 0f,
+                    0f, 0f, 1f, 0f, 0f,
+                    0f, 0f, 0f, 1.3f, -76f}));
+            cutPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+        }
+        drawTile(canvas, s.bitmap, shownTile, dest, null, 1f, cutPaint, alpha);
+    }
+
     private Bitmap litShaderFor;
     private android.graphics.BitmapShader litBitmap;
     private Shader litCompose;
