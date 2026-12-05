@@ -28,7 +28,7 @@ final class StormLight {
     void overcast(Canvas canvas, Paint paint, float height, float t, float f, boolean storm) {
         if (tint == null || tintHeight != height || tintStorm != storm) {
             tint = storm
-                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xC8041038, 0xB0081A44, 0x48081436, 0x28081436}, new float[]{0f, 0.4f, 0.55f, 1f}, Shader.TileMode.CLAMP)
+                    ? new LinearGradient(0f, 0f, 0f, height, new int[]{0xC40C1016, 0xAC10151C, 0x4410141A, 0x2410141A}, new float[]{0f, 0.4f, 0.55f, 1f}, Shader.TileMode.CLAMP)
                     : new LinearGradient(0f, 0f, 0f, height, new int[]{0x302A3442, 0x20303842, 0x1830363E}, new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP);
             tintHeight = height;
             tintStorm = storm;
@@ -57,21 +57,11 @@ final class StormLight {
         paint.setShader(null);
     }
 
-    /** Storm: Pexels clip 3671663 (from 6.4 s: dark masses with gaps of sky), graded ahead of time; lightning drawn on top. */
-    private final ClipPlayer stormClip = new ClipPlayer("storm/%03d.webp", 93, 1, 10f, 0, 1540, 2160,
-            (sheet, tile, out) -> out.set(0, 0, 1540, 2160));
-
-    {
-    }
-
-    /** Overcast: Pexels clip 31363708 (sky part only), 144 frames looping seamlessly, 4 per sheet. */
-    {
-        stormClip.setRaggedBase(true);
-        stormClip.setTone(1.12f);
-    }
-
     private final ClipPlayer greyClip = new ClipPlayer("sky/%03d.webp", 285, 1, 16f, 0, 1080, 1192,
             (sheet, tile, out) -> out.set(0, 0, 1080, 1192));
+    /** The same overcast footage cut wide and sharper, for wide (unfolded) screens. */
+    private final ClipPlayer greyWide = new ClipPlayer("skyw/%03d.webp", 144, 1, 8f, 0, 2560, 1360,
+            (sheet, tile, out) -> out.set(0, 0, 2560, 1360));
     private final android.graphics.Rect crop = new android.graphics.Rect();
     private final android.graphics.RectF dest = new android.graphics.RectF();
 
@@ -92,8 +82,13 @@ final class StormLight {
             // Top 60% of the screen, fading into the photo over its lower half.
             float h = height * 0.6f;
             dest.set(0f, 0f, 400f, h);
-            skyCrop(h, 1080, 1192);
-            greyClip.draw(assets, canvas, t, dest, 0.3f, crop, solid(f));
+            if (h < 330f) {
+                skyCrop(h, 2560, 1360);
+                greyWide.draw(assets, canvas, t, dest, 0.3f, crop, solid(f));
+            } else {
+                skyCrop(h, 1080, 1192);
+                greyClip.draw(assets, canvas, t, dest, 0.3f, crop, solid(f));
+            }
         }
     }
 
