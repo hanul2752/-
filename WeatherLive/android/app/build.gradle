@@ -32,10 +32,12 @@ android {
         direct {
             dimension "store"
             buildConfigField "boolean", "SELF_UPDATE", "true"
+            buildConfigField "boolean", "SESSION_SERVICE", "true"
         }
         play {
             dimension "store"
             buildConfigField "boolean", "SELF_UPDATE", "false"
+            buildConfigField "boolean", "SESSION_SERVICE", "false"
         }
     }
 

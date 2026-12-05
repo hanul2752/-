@@ -97,7 +97,7 @@ final class WeatherRepository {
                     sharedPreferences.edit().putLong("attemptAt", System.currentTimeMillis()).apply();
                     if (!z4 && !hasBackground(applicationContext) && !HomeEffectsService.locationActive && !WallpaperSessionService.locationActive) {
                         if (sharedPreferences.contains("lat")) {
-                            fetch(applicationContext, sharedPreferences.getFloat("lat", 0.0f), sharedPreferences.getFloat("lon", 0.0f), "저장된 위치 · 이동 반영은 앱 열기 또는 위치 항상 허용");
+                            fetch(applicationContext, sharedPreferences.getFloat("lat", 0.0f), sharedPreferences.getFloat("lon", 0.0f), "저장된 위치 · 앱을 열면 현재 위치로 갱신");
                             return;
                         } else {
                             status(applicationContext, "앱을 열어 현재 위치를 연결해 주세요.");

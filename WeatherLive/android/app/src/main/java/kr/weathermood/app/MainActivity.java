@@ -681,7 +681,7 @@ public final class MainActivity extends Activity {
     private void beginEnable() {
         this.prefs.edit().putBoolean("wallpaperEnabled", true).putBoolean("overlayEnabled", false).apply();
         stopService(new Intent(this, (Class<?>) HomeEffectsService.class));
-        try {
+        if (BuildConfig.SESSION_SERVICE) try {
             startForegroundService(new Intent(this, (Class<?>) WallpaperSessionService.class));
         } catch (IllegalStateException | SecurityException e) {
             toast("효과 유지 서비스를 시작하지 못했습니다. 권한과 휴대폰의 배경 실행 설정을 확인해 주세요.");
@@ -810,7 +810,7 @@ public final class MainActivity extends Activity {
     }
 
     private void refreshServiceLocation() {
-        if (this.active && this.prefs.getBoolean("wallpaperEnabled", false) && WeatherRepository.hasLocation(this) && WeatherRepository.configured(this.prefs)) {
+        if (BuildConfig.SESSION_SERVICE && this.active && this.prefs.getBoolean("wallpaperEnabled", false) && WeatherRepository.hasLocation(this) && WeatherRepository.configured(this.prefs)) {
             try {
                 startForegroundService(new Intent(this, (Class<?>) WallpaperSessionService.class));
             } catch (IllegalStateException | SecurityException e) {

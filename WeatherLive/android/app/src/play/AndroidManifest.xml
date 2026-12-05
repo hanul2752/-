@@ -5,8 +5,13 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove"/>
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:node="remove"/>
+    <!-- No background session: location is taken only while the app is open (or a saved place is used). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove"/>
     <application>
         <receiver android:name="kr.weathermood.app.UpdateReceiver" tools:node="remove"/>
         <service android:name="kr.weathermood.app.HomeEffectsService" tools:node="remove"/>
+        <service android:name="kr.weathermood.app.WallpaperSessionService" tools:node="remove"/>
     </application>
 </manifest>
