@@ -396,6 +396,18 @@ public final class MainActivity extends Activity {
         });
 
         // ---- 날씨라이브 ----
+        // A short guide first: what the effects are and when each one shows.
+        LinearLayout guide = card(livePage);
+        guide.setPadding(dp(16.0f), dp(12.0f), dp(16.0f), dp(12.0f));
+        text("날씨라이브는?", 14, GOLD, guide).setTypeface(Typeface.create("sans-serif-medium", 0));
+        TextView guideBody = text("홈·잠금화면 배경 위에 지금 날씨를 움직이는 효과로 보여줘요.\n"
+                + "· 날씨 자동: 비 오면 빗방울, 천둥이 치면 천둥번개, 눈 오면 함박눈, 구름 끼면 흐림. 맑은 날은 계절에 따라 봄꽃·맑음·가을, 맑은 밤은 잔잔하게\n"
+                + "· 내 기분: 고른 효과를 날씨와 상관없이 계속 보여줘요\n"
+                + "· 랜덤: 화면을 켤 때마다 다른 효과가 나와요\n"
+                + "· 서리꽃: 기온이 정한 온도보다 낮으면 화면 가장자리에 서리가 피어요", 12, MUTED, guide);
+        guideBody.setLineSpacing(dp(3.0f), 1.0f);
+        guideBody.setPadding(0, dp(4.0f), 0, 0);
+        space(livePage, 12);
         // Applying to the home and lock screens comes first.
         LinearLayout applyCard = card(livePage);
         applyCard.setPadding(dp(16.0f), dp(4.0f), dp(16.0f), dp(4.0f));
