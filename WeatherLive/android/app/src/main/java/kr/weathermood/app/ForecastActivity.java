@@ -728,7 +728,7 @@ public class ForecastActivity extends Activity {
             AirBarsView bars = new AirBarsView(this);
             bars.setAir(air);
             card.addView(bars, new LinearLayout.LayoutParams(-1, -2));
-            TextView legend = text("● 좋음  ● 보통  ● 나쁨  ● 매우나쁨   ·   기준: 환경부 대기환경기준", 12, MUTED);
+            TextView legend = text("● 좋음  ● 보통  ● 나쁨  ● 매우나쁨   ·   기준: 환경부 대기환경기준\n자료: 한국환경공단 에어코리아 (실시간 자료는 미확정 측정값)", 12, MUTED);
             android.text.SpannableString span = new android.text.SpannableString(legend.getText());
             int at = 0;
             for (int i = 0; i < 4; i++) {

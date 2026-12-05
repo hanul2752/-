@@ -395,6 +395,14 @@ public final class MainActivity extends Activity {
             }
         });
 
+        divider(card3);
+        listRow("자료 출처", card3).setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("자료 출처")
+                .setMessage("날씨·예보·특보·레이더·위성·낙뢰·자외선: 기상청 (공공데이터포털 제공)\n"
+                        + "미세먼지·대기질: 한국환경공단 에어코리아 (공공데이터포털 제공)\n\n"
+                        + "에어코리아 실시간 자료는 측정소 현지 사정이나 자료 수신 상태에 따라 바뀔 수 있는 미확정 측정값입니다.\n\n"
+                        + "이 앱은 기상청·한국환경공단과 관계없는 개인 개발 앱이며, 자료를 가공해 보여줍니다.")
+                .setPositiveButton("확인", null).show());
+
         // ---- 날씨라이브 ----
         // A short guide first: the three ways to choose, and a tour of the effects.
         LinearLayout guide = card(livePage);
@@ -641,8 +649,18 @@ public final class MainActivity extends Activity {
 
     /* renamed from: lambda$13$kr-weathermood-app-MainActivity, reason: not valid java name */
     /* synthetic */ void m15lambda$13$krweathermoodappMainActivity(View view) {
-        new AlertDialog.Builder(this).setTitle("라이브 배경화면과 권한").setMessage("사진은 사용자가 선택한 파일만 앱 안에 저장합니다. 시스템 적용 화면에서 홈 및 잠금화면을 선택해야 합니다. 다른 앱 위에 표시·사용정보 접근·접근성 권한은 이 방식에 필요하지 않습니다.\n\n자동 날씨와 서리는 일반 위치 권한 및 기상청 자료가 필요합니다. 앱을 열 때와 효과 실행 중 잠금 해제 때 위치를 최대 15초 확인하고 날씨를 갱신합니다. 새 위치를 받지 못하면 이전 위치 사용 여부를 표시합니다. 위치·날씨 새로고침 버튼으로 직접 갱신할 수 있습니다. 화면이 꺼지면 모션을 멈추며 잠금을 해제하지 않습니다. 앱 화면을 닫아도 효과는 유지됩니다. 상단 버튼에서 OFF로 바꾸면 효과만 멈춥니다.").setPositiveButton("확인", (DialogInterface.OnClickListener) null).show();
+        new AlertDialog.Builder(this).setTitle("라이브 배경화면과 권한").setMessage("사진은 사용자가 선택한 파일만 앱 안에 저장합니다. 시스템 적용 화면에서 홈 및 잠금화면을 선택해야 합니다. 다른 앱 위에 표시·사용정보 접근·접근성 권한은 이 방식에 필요하지 않습니다.\n\n자동 날씨와 서리는 일반 위치 권한 및 기상청 자료가 필요합니다. 앱을 열 때와 효과 실행 중 잠금 해제 때 위치를 최대 15초 확인하고 날씨를 갱신합니다. 새 위치를 받지 못하면 이전 위치 사용 여부를 표시합니다. 위치·날씨 새로고침 버튼으로 직접 갱신할 수 있습니다. 화면이 꺼지면 모션을 멈추며 잠금을 해제하지 않습니다. 앱 화면을 닫아도 효과는 유지됩니다. 상단 버튼에서 OFF로 바꾸면 효과만 멈춥니다.").setPositiveButton("확인", (DialogInterface.OnClickListener) null)
+                .setNeutralButton(PRIVACY_URL.isEmpty() ? null : "개인정보처리방침", (d, w) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(PRIVACY_URL)));
+                    } catch (RuntimeException e) {
+                        toast("브라우저를 열 수 없습니다");
+                    }
+                }).show();
     }
+
+    /** The hosted privacy policy (docs/privacy.html); the button shows once this is set. */
+    static final String PRIVACY_URL = "";
 
     /* renamed from: lambda$14$kr-weathermood-app-MainActivity, reason: not valid java name */
     /* synthetic */ void m16lambda$14$krweathermoodappMainActivity(View view) {
